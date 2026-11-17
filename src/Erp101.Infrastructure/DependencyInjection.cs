@@ -68,9 +68,15 @@ public static class DependencyInjection
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
     }
 
-    /// <summary>Built-in roles, the administrator and (with <c>Seed:Demo</c>) demo data. See <see cref="PeopleSeeder"/>.</summary>
-    public static Task SeedDatabaseAsync(this IServiceProvider services, IConfiguration configuration) =>
-        PeopleSeeder.SeedAsync(services, configuration);
+    /// <summary>
+    /// What every installation needs (built-in roles, the administrator, the company) and, with <c>Seed:Demo</c>,
+    /// demo data. One seeder per part, in dependency order.
+    /// </summary>
+    public static async Task SeedDatabaseAsync(this IServiceProvider services, IConfiguration configuration)
+    {
+        await PeopleSeeder.SeedAsync(services, configuration);
+        await OrganizationSeeder.SeedAsync(services, configuration);
+    }
 
     /// <summary>Applies pending EF Core migrations. Used at startup in development and docker-compose.</summary>
     public static async Task ApplyMigrationsAsync(this IServiceProvider services)

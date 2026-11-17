@@ -1,0 +1,140 @@
+### الجزء 02: البرامج والمشاريع
+### نفّذ الطلبات بالترتيب. الدخول أول شي بيحفظ التوكن بـ {{token}}.
+### القراءة بتحتاج projects.view، والكتابة projects.manage (المدير عنده الاثنين).
+### الحالات بتنكتب kebab-case: planning | active | on-hold | completed، والوحدات: planned | in-production | testing | delivered.
+
+@host = http://localhost:8080
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@factory.example", "password": "Admin12345" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### ─── الشركة والهيكل ─────────────────────────────────────────
+
+### الهيكل كامل: الشركة ← البرامج ← المشاريع ← الموديلات (مع عدد الوحدات بكل حالة)
+GET {{api}}/hierarchy
+Authorization: Bearer {{token}}
+
+###
+# @name company
+GET {{api}}/company
+Authorization: Bearer {{token}}
+
+###
+PUT {{api}}/company
+Authorization: Bearer {{token}}
+If-Match: {{company.response.headers.ETag}}
+Content-Type: application/json
+
+{ "code": "RAD", "name": "شركة الرافدين للصناعات" }
+
+### ─── البرامج ───────────────────────────────────────────────
+
+GET {{api}}/programs
+Authorization: Bearer {{token}}
+
+###
+# @name program
+POST {{api}}/programs
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "code": "C", "name": "برنامج الأتمتة", "description": "خطوط آلية ولوحات تحكم" }
+
+###
+PUT {{api}}/programs/{{program.response.body.id}}
+Authorization: Bearer {{token}}
+If-Match: {{program.response.headers.ETag}}
+Content-Type: application/json
+
+{ "code": "C", "name": "برنامج الأتمتة والتحكم", "description": "خطوط آلية ولوحات تحكم" }
+
+### ─── المشاريع ──────────────────────────────────────────────
+
+### بحث وترقيم: q (رمز/اسم/زبون)، programId، status، page، pageSize
+GET {{api}}/projects?status=active&page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+###
+# @name project
+POST {{api}}/projects
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "code": "PLC-10",
+  "name": "لوحة تحكم PLC-10",
+  "customer": "معمل الجنوب للنسيج",
+  "programId": "{{program.response.body.id}}",
+  "productionQuantity": 4,
+  "dueDate": "2027-03-31"
+}
+
+### تعديل: الرمز ما بيتغيّر، programId = null بيطلّعه من البرنامج، الحالة حرّة
+PUT {{api}}/projects/{{project.response.body.id}}
+Authorization: Bearer {{token}}
+If-Match: {{project.response.headers.ETag}}
+Content-Type: application/json
+
+{
+  "name": "لوحة تحكم PLC-10",
+  "customer": "معمل الجنوب للنسيج",
+  "programId": "{{program.response.body.id}}",
+  "productionQuantity": 6,
+  "dueDate": "2027-04-30",
+  "status": "active"
+}
+
+### ─── الموديلات والوحدات ────────────────────────────────────
+
+GET {{api}}/projects/{{project.response.body.id}}/models
+Authorization: Bearer {{token}}
+
+### بدون code: الخادم بيقترح PLC-10.1
+# @name model
+POST {{api}}/projects/{{project.response.body.id}}/models
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "مع شاشة لمس", "description": "" }
+
+### إضافة 3 وحدات: PLC-10.1-1 … PLC-10.1-3. الرد هو الموديل كامل مع ETag جديد
+# @name units
+POST {{api}}/models/{{model.response.body.id}}/units
+Authorization: Bearer {{token}}
+If-Match: {{model.response.headers.ETag}}
+Content-Type: application/json
+
+{ "count": 3 }
+
+### تعديل حالة أول وحدة (If-Match تبع الموديل من الرد اللي قبله)
+PUT {{api}}/models/{{model.response.body.id}}/units/{{units.response.body.units[0].id}}
+Authorization: Bearer {{token}}
+If-Match: {{units.response.headers.ETag}}
+Content-Type: application/json
+
+{ "status": "in-production", "note": "بدأ التجميع" }
+
+### ─── أخطاء متوقعة ──────────────────────────────────────────
+
+### رمز مكرر ← 409 Project.CodeTaken
+POST {{api}}/projects
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "code": "ATL-200", "name": "x", "customer": "x", "programId": null, "productionQuantity": 1, "dueDate": "2027-01-01" }
+
+### حذف مشروع شغّال ← 422 Project.NotDeletable (رقم النسخة خوده من GET /projects/{id})
+DELETE {{api}}/projects/01970000-0000-7000-8005-000000000001
+Authorization: Bearer {{token}}
+If-Match: "0"
+
+### حالة غلط بالبحث ← 400 Request.InvalidEnum
+GET {{api}}/projects?status=cancelled
+Authorization: Bearer {{token}}

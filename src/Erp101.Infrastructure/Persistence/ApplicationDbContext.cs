@@ -1,5 +1,6 @@
 using Erp101.Application.Abstractions.Data;
 using Erp101.Domain.Common;
+using Erp101.Domain.Organization;
 using Erp101.Domain.People;
 using Erp101.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Identity;
@@ -23,6 +24,14 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Employee> Employees => Set<Employee>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<CompanyProfile> CompanyProfiles => Set<CompanyProfile>();
+
+    public DbSet<Domain.Organization.Program> Programs => Set<Domain.Organization.Program>();
+
+    public DbSet<Project> Projects => Set<Project>();
+
+    public DbSet<ProjectModel> ProjectModels => Set<ProjectModel>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -53,6 +62,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         foreach (var type in roots)
         {
             var entity = modelBuilder.Entity(type);
+
+            // Ids are UUIDv7 made by the domain, never by the database. Without this, EF treats a new child
+            // added to a loaded collection (e.g. a serial unit) as an existing row and issues an UPDATE.
+            entity.Property(nameof(Entity.Id)).ValueGeneratedNever();
             entity.Ignore(nameof(Entity.DomainEvents));
             entity.Property(nameof(Entity.Version)).IsRowVersion();
         }

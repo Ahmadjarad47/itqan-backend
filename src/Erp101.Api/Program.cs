@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Erp101.Api.Endpoints;
 using Erp101.Api.Endpoints.People.Auth.Common;
@@ -15,6 +17,10 @@ builder.Host.UseSerilog((context, logger) => logger.ReadFrom.Configuration(conte
 builder.Services
     .AddApplication()
     .AddInfrastructure(builder.Configuration);
+
+// Enums travel as kebab-case text, the same as the front end's string unions and the database (on-hold, in-production).
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower, allowIntegerValues: false)));
 
 builder.Services.AddArabicProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();

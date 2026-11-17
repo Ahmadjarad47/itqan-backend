@@ -72,6 +72,10 @@ How parts are delivered (fixed phases, one part at a time): [`docs/MODULE-PIPELI
 - **Docs:** `/docs` (Scalar) over `/openapi/v1.json`, enabled by `OpenApi:Enabled`. Give each part's endpoints a tag (`.WithTags("…")`) so they appear as their own group.
 - **Authentication:** everything under `/api/v1` requires `Authorization: Bearer <accessToken>` (from `POST /api/v1/auth/login`) unless the endpoint says `.AllowAnonymous()`. The employee is the ASP.NET Core Identity user. Access tokens (15 min) carry identity only; permissions come from Redis (`perm:{employeeId}`) and are cleared on every change, so they apply on the next request. Refresh tokens (7 days) live in an HttpOnly cookie and rotate on every use.
 - **Permissions:** an endpoint names one of the 20 keys in `Domain/People/Permissions.cs` as its policy: `.RequireAuthorization(Permissions.AdminUsers)`. No policy registration needed.
+- **Enums** are kebab-case text everywhere: JSON (`JsonStringEnumConverter` with `KebabCaseLower`, in `Program.cs`), the database (`.HasConversion<KebabCaseEnumConverter<T>>()` plus a CHECK constraint from `KebabCaseEnumConverter<T>.AllTexts`) and query strings (`KebabCaseEnum.ParseQuery<T>`, because minimal APIs bind query enums with `Enum.TryParse`).
+- **Ids** are UUIDv7 made by the domain (`ValueGeneratedNever`), so a new child added to a loaded collection is inserted, not updated.
+- **Aggregates with children** (a model and its serial units): children have no ETag of their own; every child change goes through the root and bumps a revision column on it, so the root's `xmin` (ETag) changes too.
+- **Unique codes:** handlers check first and return a named 409; a race that slips past becomes `409 Conflict.Duplicate` (`GlobalExceptionHandler`).
 
 ## Configuration
 

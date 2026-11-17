@@ -4,6 +4,7 @@ using Erp101.Domain.Common;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Erp101.Api.Infrastructure;
 
@@ -34,6 +35,14 @@ public sealed partial class GlobalExceptionHandler(
                 Status = StatusCodes.Status412PreconditionFailed,
                 Detail = Error.StaleVersion.Description,
                 Extensions = { ["code"] = Error.StaleVersion.Code },
+            },
+
+            // Handlers check uniqueness first; this only catches two requests racing for the same code.
+            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } => new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Detail = "توجد قيمة مكررة لحقل يجب أن يكون فريداً (مثل الرمز). حدّث البيانات وأعد المحاولة.",
+                Extensions = { ["code"] = "Conflict.Duplicate" },
             },
 
             BadHttpRequestException bad => new ProblemDetails
