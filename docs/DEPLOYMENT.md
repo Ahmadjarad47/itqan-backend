@@ -50,11 +50,25 @@ docker compose -f docker-compose.prod.yml up -d --build
 curl https://api.company.com/health
 ```
 
-## تحديث لنسخة جديدة
+## تحديث لنسخة جديدة (أمر واحد من جهازك)
+اعمل commit لتعديلاتك، وبعدين من PowerShell بمجلد المشروع:
 ```bash
-git pull && docker compose -f docker-compose.prod.yml up -d --build
+powershell -ExecutionPolicy Bypass -File .\deploy\deploy.ps1 -Server khattab@192.168.88.198 -Internal
 ```
-البيانات محفوظة بـ volumes، وما بتنمسح بالتحديث.
+(`-Internal` للسيرفر الداخلي. لسيرفر عليه دومين عام شيلها.)
+
+| الخطوة | وين | شو بيصير |
+|---|---|---|
+| 1 | جهازك (`deploy.ps1`) | بيتأكد إنه ما في تعديلات مش محفوظة. بيرفع آخر commit بس |
+| 2 | جهازك | `git archive` ← ملف `tar.gz` ← `scp` للسيرفر |
+| 3 | السيرفر | بيفك الملفات فوق القديمة. `.env` ما بيتأثر لأنه مش بـ git |
+| 4 | السيرفر (`update.sh`) | نسخة احتياطية لقاعدة البيانات بـ `~/erp101-backups`، وبيضل آخر 10 بس |
+| 5 | السيرفر | `docker compose up -d --build`: بيبني صورة الـ API وبيبدّلها. الـ migrations بتنطبّق لحالها |
+| 6 | السيرفر | بيستنى `/health` لدقيقتين. إذا ما ردّ، بيطبع سجل الـ API وبيفشل |
+
+البيانات محفوظة بـ volumes، وما بتنمسح بالتحديث. بدون مفتاح SSH، رح ينسألك كلمة السر مرتين (scp وssh).
+
+**إذا النسخة الجديدة خربت قاعدة البيانات:** رجّع آخر نسخة احتياطية (شوف «النسخ الاحتياطي»)، وبعدين ارفع الـ commit القديم.
 
 ## السجلات
 ```bash
@@ -73,6 +87,28 @@ docker compose -f docker-compose.prod.yml exec -T postgres pg_dump -U erp101 -Fc
 ```bash
 docker compose -f docker-compose.prod.yml exec -T postgres pg_restore -U erp101 -d erp101 --clean < erp101-YYYY-MM-DD.dump
 ```
+
+## سيرفر داخلي (عنوان IP، بدون دومين)
+- **`API_DOMAIN`** = عنوان IP تبع السيرفر (متل `192.168.88.198`).
+- **الشهادة:** Caddy بيعملها من شهادة جذر محلية تبعه (`deploy/Caddyfile.internal`)، لأن Let's Encrypt ما بيعطي شهادات لعناوين داخلية.
+- **البورت:** إذا 80 و443 مستعملين لتطبيق تاني عالسيرفر، Caddy بيشتغل على `HTTPS_PORT`، والافتراضي `8443`. الرابط بيصير `https://192.168.88.198:8443`.
+
+التشغيل بملفين: ملف الإنتاج، وفوقه ملف السيرفر الداخلي:
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.internal.yml up -d --build
+```
+كل أوامر `docker compose` بعدين بتاخد نفس الـ `-f` التنتين.
+
+**حتى المتصفح يثق بالشهادة:** طلّع الشهادة الجذرية من السيرفر:
+```bash
+docker compose -f docker-compose.prod.yml -f docker-compose.internal.yml cp caddy:/data/caddy/pki/authorities/local/root.crt ~/caddy-root.crt
+```
+بعدها على كل جهاز ويندوز رح يفتح النظام، اسحبها لعنده:
+```bash
+scp khattab@192.168.88.198:~/caddy-root.crt .
+```
+وثبّتها: دبل كليك ← Install Certificate ← Local Machine ← Trusted Root Certification Authorities.
+الشهادة الجذرية محفوظة بـ volume اسمه `caddydata`. إذا انمسح، بتنعمل شهادة جديدة، ولازم تثبّتها من جديد.
 
 ## ملاحظات
 - **`.env` ما بينحط بـ git أبداً** (موجود بـ `.gitignore`).

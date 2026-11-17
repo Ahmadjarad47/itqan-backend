@@ -1,0 +1,15 @@
+# Internal server: API_DOMAIN is the server's IP, and the certificate comes from Caddy's own local CA
+# (no internet, no Let's Encrypt). Devices trust it once their copy of the root certificate is installed
+# (docs/DEPLOYMENT.md, "سيرفر داخلي").
+{
+	# Clients connecting to an IP send no SNI. Without this Caddy picks the certificate by the
+	# container's own address (172.x), finds none, and the handshake fails.
+	default_sni {$API_DOMAIN}
+}
+
+{$API_DOMAIN} {
+	# Explicit, so Caddy creates a TLS connection policy and applies default_sni to it.
+	tls internal
+	encode zstd gzip
+	reverse_proxy api:8080
+}

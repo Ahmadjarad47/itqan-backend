@@ -1,0 +1,14 @@
+# Internal (LAN) server: add on top of docker-compose.prod.yml.
+#   docker compose -f docker-compose.prod.yml -f docker-compose.internal.yml up -d --build
+# - API_DOMAIN in .env is the server's IP; Caddy issues the certificate from its own local CA (Caddyfile.internal).
+# - Ports 80/443 are often taken by another app on a shared server, so only HTTPS_PORT (default 8443) is published.
+#   Port 80 is not published: Caddy's http→https redirect would point at 443, which belongs to the other app.
+services:
+  caddy:
+    ports: !override
+      - "${HTTPS_PORT:-8443}:443"
+      - "${HTTPS_PORT:-8443}:443/udp"
+    volumes: !override
+      - ./deploy/Caddyfile.internal:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
