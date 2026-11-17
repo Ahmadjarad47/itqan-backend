@@ -97,6 +97,8 @@ dotnet test                               # unit, architecture and integration t
 
 `/health` · `/docs` · `/openapi/v1.json`. In Development the API applies pending migrations at startup (`Database:MigrateOnStartup`).
 
+**Deploying to a server:** `docker-compose.prod.yml` (Caddy with automatic HTTPS → API → PostgreSQL, Redis, Seq; secrets from `.env`, see `.env.example`). Step by step for Ubuntu: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Behind a proxy set `ForwardedHeaders:Enabled` so the per-IP rate limit sees the real client address.
+
 Adding a migration after changing entities (`MigrationTests` fails if you forget):
 
 ```bash

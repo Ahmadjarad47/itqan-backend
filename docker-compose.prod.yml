@@ -1,0 +1,80 @@
+# Production stack for one Ubuntu server: Caddy (HTTPS) → API → PostgreSQL, Redis, Seq.
+#   cp .env.example .env    (fill it in)
+#   docker compose -f docker-compose.prod.yml up -d --build
+# Only Caddy is reachable from outside (80/443). Seq listens on 127.0.0.1 only: open it over an SSH tunnel.
+name: erp101
+
+services:
+  caddy:
+    image: caddy:2.8
+    restart: unless-stopped
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in .env}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    depends_on: [api]
+
+  api:
+    build: .
+    image: erp101-api:prod
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Database: Host=postgres;Port=5432;Database=erp101;Username=erp101;Password=${POSTGRES_PASSWORD};Gss Encryption Mode=Disable
+      ConnectionStrings__Cache: redis:6379,password=${REDIS_PASSWORD}
+      Serilog__WriteTo__1__Args__serverUrl: http://seq
+      Database__MigrateOnStartup: "true"
+      ForwardedHeaders__Enabled: "true"
+      OpenApi__Enabled: ${OPENAPI_ENABLED:-false}
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY in .env}
+      Seed__AdminEmail: ${ADMIN_EMAIL:?set ADMIN_EMAIL in .env}
+      Seed__AdminPassword: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      Seed__CompanyCode: ${COMPANY_CODE:-RAD}
+      Seed__CompanyName: ${COMPANY_NAME:-الشركة}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      seq: { condition: service_started }
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: erp101
+      POSTGRES_USER: erp101
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U erp101 -d erp101"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+  seq:
+    image: datalust/seq:2024.3
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+    ports: ["127.0.0.1:5341:80"]
+    volumes: [seqdata:/data]
+
+volumes:
+  pgdata:
+  redisdata:
+  seqdata:
+  caddydata:
+  caddyconfig:

@@ -6,6 +6,7 @@ using Erp101.Api.Endpoints.People.Auth.Common;
 using Erp101.Api.Infrastructure;
 using Erp101.Application;
 using Erp101.Infrastructure;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 using Serilog;
@@ -44,6 +45,21 @@ builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document,
 }));
 builder.Services.AddEndpoints(typeof(Program).Assembly);
 
+// Behind a reverse proxy (Caddy in docker-compose.prod.yml) the client IP and scheme come from X-Forwarded-*.
+// The proxy's address inside the Docker network is not fixed, so known proxies are cleared; this is safe only
+// because the API port is not published and every request reaches it through the proxy.
+var behindProxy = builder.Configuration.GetValue<bool>("ForwardedHeaders:Enabled");
+if (behindProxy)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.ForwardLimit = 1;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
+}
+
 // Spec 01 §5: brute-force protection on sign-in and refresh, per client IP.
 builder.Services.AddRateLimiter(options =>
 {
@@ -67,6 +83,11 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 if (app.Configuration.GetValue<bool>("Seed:OnStartup"))
 {
     await app.Services.SeedDatabaseAsync(app.Configuration);
+}
+
+if (behindProxy)
+{
+    app.UseForwardedHeaders();
 }
 
 app.UseExceptionHandler();
