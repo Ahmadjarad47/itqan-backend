@@ -3,6 +3,7 @@ using Erp101.Domain.Bom;
 using Erp101.Domain.Common;
 using Erp101.Domain.Organization;
 using Erp101.Domain.People;
+using Erp101.Domain.Production;
 using Erp101.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -35,6 +36,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<ProjectModel> ProjectModels => Set<ProjectModel>();
 
     public DbSet<BomNode> BomNodes => Set<BomNode>();
+
+    public DbSet<Workstation> Workstations => Set<Workstation>();
+
+    public DbSet<RoutingOperation> Operations => Set<RoutingOperation>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

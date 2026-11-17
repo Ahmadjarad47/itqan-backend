@@ -28,6 +28,13 @@ internal sealed class DeleteDepartmentCommandHandler(IApplicationDbContext db, I
             return DepartmentErrors.HasEmployees(employees); // R8
         }
 
+        var workstations = await db.Workstations.CountAsync(w => w.DepartmentId == command.Id, cancellationToken);
+        var operations = await db.Operations.CountAsync(o => o.DepartmentId == command.Id, cancellationToken);
+        if (workstations + operations > 0)
+        {
+            return DepartmentErrors.HasProduction(workstations, operations);
+        }
+
         db.Departments.Remove(department);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Success();

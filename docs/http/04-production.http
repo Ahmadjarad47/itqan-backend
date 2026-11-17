@@ -1,0 +1,171 @@
+### الجزء 04: الإنتاج (محطات العمل ومسارات التصنيع)
+### نفّذ الطلبات بالترتيب. الدخول أول شي بيحفظ التوكن بـ {{token}}.
+### القراءة: production.view. الكتابة (المحطات والعمليات والتقدّم والجودة): routing.edit.
+### المكان: internal | company | external. التقدّم: percent | quantity. الجودة: pending | passed | rejected.
+### حالة الحوض: unplanned | running | late | done. المُدخل: component | operation.
+
+@host = http://localhost:8080
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@factory.example", "password": "Admin12345" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### ─── محطات العمل ────────────────────────────────────────────
+
+# @name stations
+GET {{api}}/workstations
+Authorization: Bearer {{token}}
+
+###
+# @name departments
+GET {{api}}/departments
+Authorization: Bearer {{token}}
+
+###
+# @name station
+POST {{api}}/workstations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "code": "WS-PNT-01", "name": "كابينة دهان", "hourlyRate": 26, "departmentId": "{{departments.response.body.$[0].id}}" }
+
+### ─── المتابعة ───────────────────────────────────────────────
+
+### حوض التصنيع: كل مكوّنات make وحالة مسارها، مع عدّاد لكل حالة
+GET {{api}}/production/pool?state=late
+Authorization: Bearer {{token}}
+
+### جانت لمشروع ATL-200 خلال فترة
+GET {{api}}/production/schedule?projectId=01970000-0000-7000-8005-000000000001&from=2026-11-01&to=2026-12-31
+Authorization: Bearer {{token}}
+
+### ─── مسار تصنيع مكوّن جديد ──────────────────────────────────
+### مشروع جديد (جذره make) ومكوّن تحته بنقرّر إنه make
+
+# @name project
+POST {{api}}/projects
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "code": "BOX-10", "name": "صندوق تحكم BOX-10", "customer": "زبون", "programId": null, "productionQuantity": 5, "dueDate": "2027-05-31" }
+
+###
+# @name frame
+POST {{api}}/nodes/{{project.response.body.rootNodeId}}/children
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "هيكل الصندوق", "discipline": "mechanical", "quantity": 1, "unit": "pcs" }
+
+###
+# @name frameMake
+PUT {{api}}/nodes/{{frame.response.body.id}}/decision
+Authorization: Bearer {{token}}
+If-Match: {{frame.response.headers.ETag}}
+Content-Type: application/json
+
+{ "decision": "make", "purchaseUnitPrice": null }
+
+### عملية بدون بيانات: تسلسل 10، تبلّش اليوم لمدة 3 أيام
+# @name cut
+POST {{api}}/nodes/{{frame.response.body.id}}/operations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### عملية تانية على محطة: تسلسل 20، تبلّش بعد الأولى. مُدخلها مخرج العملية 10
+# @name weld
+POST {{api}}/nodes/{{frame.response.body.id}}/operations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "لحام الهيكل",
+  "location": "internal",
+  "workstationId": "{{station.response.body.id}}",
+  "plannedHours": 6,
+  "setupMinutes": 20,
+  "runMinutesPerUnit": 45,
+  "inputs": [{ "kind": "operation", "refId": "{{cut.response.body.id}}", "quantity": 1 }]
+}
+
+### المسار كامل: حجم الدفعة = 5 × 1
+GET {{api}}/nodes/{{frame.response.body.id}}/operations
+Authorization: Bearer {{token}}
+
+### تعديل التخطيط: مقاول خارجي للدهان
+PUT {{api}}/operations/{{cut.response.body.id}}
+Authorization: Bearer {{token}}
+If-Match: {{cut.response.headers.ETag}}
+Content-Type: application/json
+
+{
+  "sequence": 10,
+  "name": "قص الصفائح",
+  "description": "",
+  "location": "external",
+  "workstationId": null,
+  "departmentId": null,
+  "companyHourlyRate": 0,
+  "subcontractor": "ورشة الدقة للخراطة",
+  "externalUnitCost": 12,
+  "earliestStart": "2026-11-17",
+  "latestFinish": "2026-11-19",
+  "plannedHours": 4,
+  "setupMinutes": 0,
+  "runMinutesPerUnit": 0,
+  "instructions": "",
+  "inputs": []
+}
+
+### تحديث التقدّم (ETag من GET /operations/{id})
+# @name weldNow
+GET {{api}}/operations/{{weld.response.body.id}}
+Authorization: Bearer {{token}}
+
+###
+# @name progress
+PUT {{api}}/operations/{{weld.response.body.id}}/progress
+Authorization: Bearer {{token}}
+If-Match: {{weldNow.response.headers.ETag}}
+Content-Type: application/json
+
+{ "progressMode": "percent", "progressPercent": 60, "completedQuantity": 0, "actualHours": 3.5, "onTime": false, "delayReason": "تأخر سلك اللحام" }
+
+### الإنجاز (بدون actualFinish: اليوم)
+# @name done
+PUT {{api}}/operations/{{weld.response.body.id}}/completion
+Authorization: Bearer {{token}}
+If-Match: {{progress.response.headers.ETag}}
+Content-Type: application/json
+
+{ "completed": true }
+
+### رفض الجودة والرجوع للعملية 10
+POST {{api}}/operations/{{weld.response.body.id}}/qc/reject
+Authorization: Bearer {{token}}
+If-Match: {{done.response.headers.ETag}}
+Content-Type: application/json
+
+{ "reworkSequence": 10, "note": "انحراف 1.5 مم عن الأبعاد" }
+
+### ─── أخطاء متوقعة ──────────────────────────────────────────
+
+### تسلسل مكرر ← 409 Operation.SequenceTaken
+POST {{api}}/nodes/{{frame.response.body.id}}/operations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "sequence": 10 }
+
+### حذف محطة مستعملة ← 409 Workstation.InUse
+DELETE {{api}}/workstations/{{station.response.body.id}}
+Authorization: Bearer {{token}}
+If-Match: {{station.response.headers.ETag}}

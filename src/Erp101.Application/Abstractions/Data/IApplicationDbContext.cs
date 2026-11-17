@@ -1,6 +1,7 @@
 using Erp101.Domain.Bom;
 using Erp101.Domain.Organization;
 using Erp101.Domain.People;
+using Erp101.Domain.Production;
 using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Abstractions.Data;
@@ -29,4 +30,10 @@ public interface IApplicationDbContext
 
     // Part 03 — product tree. One row per component; a tree is all the nodes of a project.
     DbSet<BomNode> BomNodes { get; }
+
+    // Part 04 — production.
+    DbSet<Workstation> Workstations { get; }
+
+    /// <summary>Inputs are loaded and changed through their operation (<c>Include(o => o.Inputs)</c>).</summary>
+    DbSet<RoutingOperation> Operations { get; }
 }

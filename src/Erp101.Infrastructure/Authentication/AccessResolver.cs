@@ -30,13 +30,13 @@ internal static class AccessResolver
             return known;
         }
 
-        var sub = (principal ?? context.User).FindFirst("sub")?.Value;
+        string? sub = (principal ?? context.User).FindFirst("sub")?.Value;
         if (!Guid.TryParse(sub, out var id))
         {
             return null;
         }
 
-        var result = await access.GetAsync(id, context.RequestAborted);
+        UserAccess? result = await access.GetAsync(id, context.RequestAborted);
         context.Items[ItemKey] = result;
         return result;
     }

@@ -1,14 +1,15 @@
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Bom.Nodes.Common;
+using Erp101.Application.Features.Production.Operations.Common;
 using Erp101.Domain.Bom;
 using Erp101.Domain.Common;
 
 namespace Erp101.Application.Features.Bom.Nodes.Commands.DeleteBomNode;
 
 /// <summary>
-/// The subtree is removed node by node (not left to the database cascade) so every deleted row is written to
-/// audit_log. Later parts add their own data to this (routings, tasks, purchase requests).
+/// The subtree and its routes (spec 04, R12) are removed row by row (not left to the database cascade) so every
+/// deleted row is written to audit_log. Later parts add their own data to this (tasks, purchase requests).
 /// </summary>
 internal sealed class DeleteBomNodeCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork)
     : ICommandHandler<DeleteBomNodeCommand, DeleteBomNodeResponse>
@@ -33,6 +34,7 @@ internal sealed class DeleteBomNodeCommandHandler(IApplicationDbContext db, IUni
         }
 
         var removed = tree.Descendants(node.Id).Append(node).ToList(); // B3
+        await RoutingCleanup.RemoveForNodesAsync(db, [.. removed.Select(n => n.Id)], cancellationToken);
         db.BomNodes.RemoveRange(removed);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new DeleteBomNodeResponse(node.ParentId!.Value, removed.Count);

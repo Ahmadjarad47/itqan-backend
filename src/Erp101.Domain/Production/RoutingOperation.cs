@@ -1,0 +1,221 @@
+using Erp101.Domain.Common;
+
+namespace Erp101.Domain.Production;
+
+/// <summary>
+/// One step of a make component's manufacturing route (10, 20, 30…). Each operation has its own version (ETag);
+/// its inputs belong to it and bump <see cref="InputsRevision"/>, so the version changes with them.
+/// </summary>
+public sealed class RoutingOperation : AuditableEntity
+{
+    public const int NameMaxLength = 200;
+    public const int TextMaxLength = 2000;
+    public const int SubcontractorMaxLength = 200;
+    public const int SequenceStep = 10;
+
+    /// <summary>R9: operations sent back for rework keep at most this much progress.</summary>
+    public const decimal ReworkProgressCap = 50;
+
+    private readonly List<OperationInput> _inputs = [];
+
+    private RoutingOperation() { }
+
+    private RoutingOperation(Guid id) : base(id) { }
+
+    public Guid NodeId { get; private set; }
+
+    public int Sequence { get; private set; }
+
+    public string Name { get; private set; } = string.Empty;
+
+    public string Description { get; private set; } = string.Empty;
+
+    public OperationLocation Location { get; private set; }
+
+    /// <summary>For operations on the factory floor.</summary>
+    public Guid? WorkstationId { get; private set; }
+
+    /// <summary>Executing department, for operations done inside the company.</summary>
+    public Guid? DepartmentId { get; private set; }
+
+    /// <summary>Hourly labour rate for in-company operations.</summary>
+    public decimal CompanyHourlyRate { get; private set; }
+
+    public string Subcontractor { get; private set; } = string.Empty;
+
+    /// <summary>Cost per unit for subcontracted operations.</summary>
+    public decimal ExternalUnitCost { get; private set; }
+
+    public DateOnly EarliestStart { get; private set; }
+
+    public DateOnly LatestFinish { get; private set; }
+
+    public decimal PlannedHours { get; private set; }
+
+    public decimal ActualHours { get; private set; }
+
+    public decimal SetupMinutes { get; private set; }
+
+    public decimal RunMinutesPerUnit { get; private set; }
+
+    public string Instructions { get; private set; } = string.Empty;
+
+    public ProgressMode ProgressMode { get; private set; }
+
+    public decimal ProgressPercent { get; private set; }
+
+    public decimal CompletedQuantity { get; private set; }
+
+    public bool Completed { get; private set; }
+
+    public DateOnly? ActualFinish { get; private set; }
+
+    public bool OnTime { get; private set; } = true;
+
+    public string DelayReason { get; private set; } = string.Empty;
+
+    public QcStatus QcStatus { get; private set; }
+
+    public string QcNote { get; private set; } = string.Empty;
+
+    /// <summary>Sequence the work went back to after a quality rejection.</summary>
+    public int? ReworkSequence { get; private set; }
+
+    /// <summary>Incremented whenever the inputs change, so the operation's version (ETag) changes with them.</summary>
+    public int InputsRevision { get; private set; }
+
+    public IReadOnlyCollection<OperationInput> Inputs => _inputs.AsReadOnly();
+
+    /// <summary>R14: not completed and past its latest finish.</summary>
+    public bool IsLateOn(DateOnly today) => !Completed && LatestFinish < today;
+
+    /// <summary><paramref name="id"/> is only given by the seed.</summary>
+    public static RoutingOperation Create(Guid nodeId, OperationPlan plan, Guid? id = null)
+    {
+        var operation = id is { } fixedId ? new RoutingOperation(fixedId) : new RoutingOperation();
+        operation.NodeId = nodeId;
+        operation.UpdatePlan(plan);
+        return operation;
+    }
+
+    /// <summary>R2–R4. References (workstation, department) are checked by the handler.</summary>
+    public void UpdatePlan(OperationPlan plan)
+    {
+        if (plan.Sequence < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(plan), "Sequence must be at least 1.");
+        }
+
+        if (plan.EarliestStart > plan.LatestFinish)
+        {
+            throw new ArgumentOutOfRangeException(nameof(plan), "Earliest start must not be after latest finish.");
+        }
+
+        if (plan.CompanyHourlyRate < 0 || plan.ExternalUnitCost < 0 || plan.PlannedHours < 0 || plan.SetupMinutes < 0 || plan.RunMinutesPerUnit < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(plan), "Hours, minutes and costs cannot be negative.");
+        }
+
+        Sequence = plan.Sequence;
+        Name = plan.Name.Trim();
+        Description = plan.Description.Trim();
+        Location = plan.Location;
+        WorkstationId = plan.WorkstationId;
+        DepartmentId = plan.DepartmentId;
+        CompanyHourlyRate = plan.CompanyHourlyRate;
+        Subcontractor = plan.Subcontractor.Trim();
+        ExternalUnitCost = plan.ExternalUnitCost;
+        EarliestStart = plan.EarliestStart;
+        LatestFinish = plan.LatestFinish;
+        PlannedHours = plan.PlannedHours;
+        SetupMinutes = plan.SetupMinutes;
+        RunMinutesPerUnit = plan.RunMinutesPerUnit;
+        Instructions = plan.Instructions.Trim();
+    }
+
+    /// <summary>Replaces all inputs. R10 (which components and operations are allowed) is checked by the handler.</summary>
+    public void SetInputs(IEnumerable<(OperationInputKind Kind, Guid RefId, decimal Quantity)> inputs)
+    {
+        var replacement = inputs.Select(i => new OperationInput(Id, i.Kind, i.RefId, i.Quantity)).ToList(); // validates before touching the list
+        _inputs.Clear();
+        _inputs.AddRange(replacement);
+        InputsRevision++;
+    }
+
+    /// <summary>Drops inputs pointing at deleted components or operations. True when something was removed.</summary>
+    public bool RemoveInputsReferencing(IReadOnlySet<Guid> deletedIds)
+    {
+        if (_inputs.RemoveAll(i => deletedIds.Contains(i.RefId)) == 0)
+        {
+            return false;
+        }
+
+        InputsRevision++;
+        return true;
+    }
+
+    /// <summary>Back on time clears the delay reason (as the front end).</summary>
+    public void UpdateProgress(ProgressMode mode, decimal percent, decimal completedQuantity, decimal actualHours, bool onTime, string delayReason)
+    {
+        if (percent is < 0 or > 100)
+        {
+            throw new ArgumentOutOfRangeException(nameof(percent), "Progress must be between 0 and 100.");
+        }
+
+        if (completedQuantity < 0 || actualHours < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(completedQuantity), "Quantities and hours cannot be negative.");
+        }
+
+        ProgressMode = mode;
+        ProgressPercent = percent;
+        CompletedQuantity = completedQuantity;
+        ActualHours = actualHours;
+        OnTime = onTime;
+        DelayReason = onTime ? string.Empty : delayReason.Trim();
+    }
+
+    /// <summary>
+    /// R7: completing sets progress to 100% and the actual finish (given, else the existing one, else today); the
+    /// operation is on time when it finished by its latest finish. Undoing clears the actual finish.
+    /// </summary>
+    public void SetCompleted(bool completed, DateOnly? actualFinish, DateOnly today)
+    {
+        if (!completed)
+        {
+            Completed = false;
+            ActualFinish = null;
+            return;
+        }
+
+        Completed = true;
+        ProgressPercent = 100;
+        ActualFinish = actualFinish ?? ActualFinish ?? today;
+        OnTime = ActualFinish <= LatestFinish;
+    }
+
+    /// <summary>R8.</summary>
+    public void PassQuality()
+    {
+        QcStatus = QcStatus.Passed;
+        ReworkSequence = null;
+    }
+
+    /// <summary>R9, this operation's side: rejected, not completed, remembering where the work went back to.</summary>
+    public void RejectQuality(int reworkSequence, string note)
+    {
+        QcStatus = QcStatus.Rejected;
+        QcNote = note.Trim();
+        ReworkSequence = reworkSequence;
+        Completed = false;
+        ActualFinish = null;
+    }
+
+    /// <summary>R9, the other operations from the rework target on: not completed, progress capped at 50%.</summary>
+    public void SendBackForRework()
+    {
+        Completed = false;
+        ActualFinish = null;
+        ProgressPercent = Math.Min(ProgressPercent, ReworkProgressCap);
+    }
+}

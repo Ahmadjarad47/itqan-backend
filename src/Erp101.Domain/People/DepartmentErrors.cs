@@ -13,4 +13,9 @@ public static class DepartmentErrors
     public static Error HasEmployees(int count) => Error.Conflict(
         "Department.HasEmployees",
         $"لا يمكن حذف القسم: يوجد فيه {count} موظف. انقلهم إلى قسم آخر أولاً.");
+
+    /// <summary>Spec 04: workstations and in-company operations point at their department.</summary>
+    public static Error HasProduction(int workstations, int operations) => Error.Conflict(
+        "Department.HasProduction",
+        $"لا يمكن حذف القسم: تتبعه {workstations} محطة عمل و{operations} عملية تصنيع. انقلها إلى قسم آخر أولاً.");
 }

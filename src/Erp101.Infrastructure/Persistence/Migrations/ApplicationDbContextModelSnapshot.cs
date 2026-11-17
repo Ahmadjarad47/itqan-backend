@@ -727,6 +727,319 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Erp101.Domain.Production.OperationInput", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("RefId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ref_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_operation_inputs");
+
+                    b.HasIndex("OperationId")
+                        .HasDatabaseName("ix_operation_inputs_operation_id");
+
+                    b.HasIndex("RefId")
+                        .HasDatabaseName("ix_operation_inputs_ref_id");
+
+                    b.ToTable("operation_inputs", "production", t =>
+                        {
+                            t.HasCheckConstraint("ck_operation_inputs_kind", "kind IN ('component', 'operation')");
+
+                            t.HasCheckConstraint("ck_operation_inputs_quantity", "quantity > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Production.RoutingOperation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly?>("ActualFinish")
+                        .HasColumnType("date")
+                        .HasColumnName("actual_finish");
+
+                    b.Property<decimal>("ActualHours")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("actual_hours");
+
+                    b.Property<decimal>("CompanyHourlyRate")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("company_hourly_rate");
+
+                    b.Property<bool>("Completed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("completed");
+
+                    b.Property<decimal>("CompletedQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("completed_quantity");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DelayReason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("delay_reason");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description");
+
+                    b.Property<DateOnly>("EarliestStart")
+                        .HasColumnType("date")
+                        .HasColumnName("earliest_start");
+
+                    b.Property<decimal>("ExternalUnitCost")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("external_unit_cost");
+
+                    b.Property<int>("InputsRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("inputs_revision");
+
+                    b.Property<string>("Instructions")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("instructions");
+
+                    b.Property<DateOnly>("LatestFinish")
+                        .HasColumnType("date")
+                        .HasColumnName("latest_finish");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("location");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("NodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("node_id");
+
+                    b.Property<bool>("OnTime")
+                        .HasColumnType("boolean")
+                        .HasColumnName("on_time");
+
+                    b.Property<decimal>("PlannedHours")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("planned_hours");
+
+                    b.Property<string>("ProgressMode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("progress_mode");
+
+                    b.Property<decimal>("ProgressPercent")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("progress_percent");
+
+                    b.Property<string>("QcNote")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("qc_note");
+
+                    b.Property<string>("QcStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("qc_status");
+
+                    b.Property<int?>("ReworkSequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("rework_sequence");
+
+                    b.Property<decimal>("RunMinutesPerUnit")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("run_minutes_per_unit");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("sequence");
+
+                    b.Property<decimal>("SetupMinutes")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("setup_minutes");
+
+                    b.Property<string>("Subcontractor")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("subcontractor");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid?>("WorkstationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workstation_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_operations");
+
+                    b.HasIndex("DepartmentId")
+                        .HasDatabaseName("ix_operations_department_id");
+
+                    b.HasIndex("WorkstationId")
+                        .HasDatabaseName("ix_operations_workstation_id");
+
+                    b.HasIndex("EarliestStart", "LatestFinish")
+                        .HasDatabaseName("ix_operations_earliest_start_latest_finish");
+
+                    b.HasIndex("NodeId", "Sequence")
+                        .IsUnique()
+                        .HasDatabaseName("ix_operations_node_id_sequence");
+
+                    b.ToTable("operations", "production", t =>
+                        {
+                            t.HasCheckConstraint("ck_operations_location", "location IN ('internal', 'company', 'external')");
+
+                            t.HasCheckConstraint("ck_operations_non_negative", "company_hourly_rate >= 0 AND external_unit_cost >= 0 AND planned_hours >= 0 AND actual_hours >= 0 AND setup_minutes >= 0 AND run_minutes_per_unit >= 0 AND completed_quantity >= 0");
+
+                            t.HasCheckConstraint("ck_operations_progress", "progress_percent BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("ck_operations_progress_mode", "progress_mode IN ('percent', 'quantity')");
+
+                            t.HasCheckConstraint("ck_operations_qc_status", "qc_status IN ('pending', 'passed', 'rejected')");
+
+                            t.HasCheckConstraint("ck_operations_sequence", "sequence >= 1");
+
+                            t.HasCheckConstraint("ck_operations_window", "earliest_start <= latest_finish");
+                        });
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Production.Workstation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<decimal>("HourlyRate")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("hourly_rate");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_workstations");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_workstations_code");
+
+                    b.HasIndex("DepartmentId")
+                        .HasDatabaseName("ix_workstations_department_id");
+
+                    b.ToTable("workstations", "production", t =>
+                        {
+                            t.HasCheckConstraint("ck_workstations_hourly_rate", "hourly_rate >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Erp101.Infrastructure.Authentication.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -974,6 +1287,48 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_employees_roles_role_id");
                 });
 
+            modelBuilder.Entity("Erp101.Domain.Production.OperationInput", b =>
+                {
+                    b.HasOne("Erp101.Domain.Production.RoutingOperation", null)
+                        .WithMany("Inputs")
+                        .HasForeignKey("OperationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_operation_inputs_operations_operation_id");
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Production.RoutingOperation", b =>
+                {
+                    b.HasOne("Erp101.Domain.People.Department", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_operations_departments_department_id");
+
+                    b.HasOne("Erp101.Domain.Bom.BomNode", null)
+                        .WithMany()
+                        .HasForeignKey("NodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_operations_nodes_node_id");
+
+                    b.HasOne("Erp101.Domain.Production.Workstation", null)
+                        .WithMany()
+                        .HasForeignKey("WorkstationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_operations_workstations_workstation_id");
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Production.Workstation", b =>
+                {
+                    b.HasOne("Erp101.Domain.People.Department", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_workstations_departments_department_id");
+                });
+
             modelBuilder.Entity("Erp101.Infrastructure.Authentication.RefreshToken", b =>
                 {
                     b.HasOne("Erp101.Domain.People.Employee", null)
@@ -1017,6 +1372,11 @@ namespace Erp101.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Erp101.Domain.Organization.ProjectModel", b =>
                 {
                     b.Navigation("Units");
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Production.RoutingOperation", b =>
+                {
+                    b.Navigation("Inputs");
                 });
 #pragma warning restore 612, 618
         }
