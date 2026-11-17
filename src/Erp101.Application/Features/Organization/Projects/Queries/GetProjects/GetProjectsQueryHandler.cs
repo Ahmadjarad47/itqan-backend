@@ -1,6 +1,7 @@
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Common.Pagination;
+using Erp101.Domain.Bom;
 using Erp101.Domain.Common;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,25 +30,52 @@ internal sealed class GetProjectsQueryHandler(IApplicationDbContext db) : IQuery
         }
 
         var total = await projects.CountAsync(cancellationToken);
-        var items = await (
+        var page = await (
                 from p in projects
                 join g in db.Programs on p.ProgramId equals g.Id into programs
                 from g in programs.DefaultIfEmpty()
                 orderby p.Code
-                select new ProjectListItem(
+                select new
+                {
                     p.Id,
                     p.Code,
                     p.Name,
                     p.Customer,
                     p.ProgramId,
-                    g == null ? null : g.Code,
+                    ProgramCode = g == null ? null : g.Code,
                     p.ProductionQuantity,
                     p.DueDate,
                     p.Status,
-                    db.ProjectModels.Count(m => m.ProjectId == p.Id)))
+                    ModelCount = db.ProjectModels.Count(m => m.ProjectId == p.Id),
+                })
             .Skip(query.Page.Skip)
             .Take(query.Page.Take)
             .ToListAsync(cancellationToken);
+
+        // Tree figures for the projects on this page only: one query, computed in memory.
+        var ids = page.Select(p => p.Id).ToList();
+        var trees = (await db.BomNodes.AsNoTracking().Where(n => ids.Contains(n.ProjectId)).ToListAsync(cancellationToken))
+            .GroupBy(n => n.ProjectId)
+            .ToDictionary(g => g.Key, g => new BomTree(g));
+
+        var items = page.Select(p =>
+        {
+            var root = trees.TryGetValue(p.Id, out var tree) ? tree.Root : null;
+            return new ProjectListItem(
+                p.Id,
+                p.Code,
+                p.Name,
+                p.Customer,
+                p.ProgramId,
+                p.ProgramCode,
+                p.ProductionQuantity,
+                p.DueDate,
+                p.Status,
+                p.ModelCount,
+                root?.Id,
+                root is null ? 0 : tree!.Depth() + 1,
+                root is null ? 0 : tree!.Children(root.Id).Count);
+        }).ToList();
 
         return new PagedList<ProjectListItem>(items, Math.Max(query.Page.Page, 1), query.Page.Take, total);
     }

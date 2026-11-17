@@ -31,6 +31,6 @@ internal sealed class UpdateProjectCommandHandler(IApplicationDbContext db, IUni
 
         project.Update(command.Name, command.Customer, command.ProgramId, command.ProductionQuantity, command.DueDate, command.Status);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return project.ToResponse();
+        return project.ToResponse(await ProjectRoots.IdAsync(db, project.Id, cancellationToken));
     }
 }

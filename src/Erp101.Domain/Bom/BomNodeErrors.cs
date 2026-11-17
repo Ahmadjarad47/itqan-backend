@@ -1,0 +1,19 @@
+using Erp101.Domain.Common;
+
+namespace Erp101.Domain.Bom;
+
+/// <summary>Rule numbers refer to docs/modules/03-bom.md §4.</summary>
+public static class BomNodeErrors
+{
+    public static readonly Error NotFound = Error.NotFound("BomNode.NotFound", "المكوّن غير موجود.");
+
+    /// <summary>B2.</summary>
+    public static readonly Error RootNotDeletable = Error.Failure(
+        "BomNode.RootNotDeletable", "لا يمكن حذف المنتج النهائي (المستوى 0). يُحذف مع مشروعه فقط.");
+
+    /// <summary>B4.</summary>
+    public static readonly Error CodeTaken = Error.Conflict("BomNode.CodeTaken", "رمز الجزء مستخدم مسبقاً. يجب أن يكون معرّف الجزء فريداً.");
+
+    /// <summary>B7.</summary>
+    public static readonly Error OwnerNotFound = Error.Failure("BomNode.OwnerNotFound", "الموظف المسؤول المختار غير موجود.");
+}

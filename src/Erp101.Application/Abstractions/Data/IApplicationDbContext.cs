@@ -1,3 +1,4 @@
+using Erp101.Domain.Bom;
 using Erp101.Domain.Organization;
 using Erp101.Domain.People;
 using Microsoft.EntityFrameworkCore;
@@ -25,4 +26,7 @@ public interface IApplicationDbContext
 
     /// <summary>Serial units are loaded and changed through their model (<c>Include(m => m.Units)</c>).</summary>
     DbSet<ProjectModel> ProjectModels { get; }
+
+    // Part 03 — product tree. One row per component; a tree is all the nodes of a project.
+    DbSet<BomNode> BomNodes { get; }
 }

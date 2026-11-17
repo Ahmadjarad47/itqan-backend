@@ -1,4 +1,5 @@
 using Erp101.Application.Features.Organization.Projects.Common;
+using Erp101.Domain.Bom;
 using Erp101.Domain.Organization;
 using FluentValidation;
 
@@ -13,5 +14,7 @@ internal sealed class CreateProjectCommandValidator : AbstractValidator<CreatePr
         RuleFor(c => c.Customer).ProjectCustomer();
         RuleFor(c => c.ProductionQuantity).ProductionQuantity();
         RuleFor(c => c.DueDate).NotEmpty();
+        RuleFor(c => c.Discipline).IsInEnum();
+        RuleFor(c => c.Description).NotNull().MaximumLength(BomNode.DescriptionMaxLength);
     }
 }

@@ -3,8 +3,8 @@ using Erp101.Domain.Common;
 namespace Erp101.Domain.Organization;
 
 /// <summary>
-/// A product made for a customer, in a quantity, by a due date. The product tree (part 03) hangs from it:
-/// <see cref="ProjectCreated"/> lets that part create the level 0 node without this one knowing about it.
+/// A product made for a customer, in a quantity, by a due date. Its product tree (part 03) is created with it,
+/// in the same save, by the create handler (spec 03, B1).
 /// </summary>
 public sealed class Project : AuditableEntity
 {

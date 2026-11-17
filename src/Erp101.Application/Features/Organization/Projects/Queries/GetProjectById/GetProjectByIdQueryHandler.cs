@@ -12,6 +12,6 @@ internal sealed class GetProjectByIdQueryHandler(IApplicationDbContext db) : IQu
     public async ValueTask<Result<ProjectResponse>> Handle(GetProjectByIdQuery query, CancellationToken cancellationToken)
     {
         var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Id == query.Id, cancellationToken);
-        return project is null ? ProjectErrors.NotFound : project.ToResponse();
+        return project is null ? ProjectErrors.NotFound : project.ToResponse(await ProjectRoots.IdAsync(db, project.Id, cancellationToken));
     }
 }

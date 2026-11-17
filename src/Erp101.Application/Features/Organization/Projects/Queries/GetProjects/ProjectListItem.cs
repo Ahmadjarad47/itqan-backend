@@ -2,6 +2,10 @@ using Erp101.Domain.Organization;
 
 namespace Erp101.Application.Features.Organization.Projects.Queries.GetProjects;
 
+/// <summary>
+/// <see cref="Levels"/> is the number of levels in the product tree (1 for the root alone) and
+/// <see cref="MainComponents"/> the root's direct children, as the front end's project list shows.
+/// </summary>
 public sealed record ProjectListItem(
     Guid Id,
     string Code,
@@ -12,4 +16,7 @@ public sealed record ProjectListItem(
     int ProductionQuantity,
     DateOnly DueDate,
     ProjectStatus Status,
-    int ModelCount);
+    int ModelCount,
+    Guid? RootNodeId,
+    int Levels,
+    int MainComponents);

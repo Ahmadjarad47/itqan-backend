@@ -23,10 +23,129 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Erp101.Domain.Bom.BomNode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Decision")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("decision");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Discipline")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("discipline");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid?>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_id");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<decimal?>("PurchaseUnitPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("purchase_unit_price");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("unit");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_nodes");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_nodes_code");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_nodes_owner_id");
+
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_nodes_parent_id");
+
+                    b.HasIndex("ProjectId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_nodes_project_root")
+                        .HasFilter("parent_id IS NULL");
+
+                    b.HasIndex("ProjectId", "ParentId")
+                        .HasDatabaseName("ix_nodes_project_id_parent_id");
+
+                    b.ToTable("nodes", "bom", t =>
+                        {
+                            t.HasCheckConstraint("ck_nodes_decision", "decision IS NULL OR decision IN ('make', 'buy')");
+
+                            t.HasCheckConstraint("ck_nodes_discipline", "discipline IN ('mechanical', 'electrical', 'electronic', 'pneumatic', 'hydraulic', 'software', 'other')");
+
+                            t.HasCheckConstraint("ck_nodes_purchase_unit_price", "purchase_unit_price IS NULL OR purchase_unit_price >= 0");
+
+                            t.HasCheckConstraint("ck_nodes_quantity", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_nodes_unit", "unit IN ('pcs', 'kg', 'm', 'm2', 'l', 'set', 'pack')");
+                        });
+                });
+
             modelBuilder.Entity("Erp101.Domain.Organization.CompanyProfile", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -76,7 +195,6 @@ namespace Erp101.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Erp101.Domain.Organization.Program", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -133,7 +251,6 @@ namespace Erp101.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Erp101.Domain.Organization.Project", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -216,7 +333,6 @@ namespace Erp101.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Erp101.Domain.Organization.ProjectModel", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -284,7 +400,6 @@ namespace Erp101.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Erp101.Domain.Organization.SerialUnit", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -358,7 +473,6 @@ namespace Erp101.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Erp101.Domain.People.Department", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -537,7 +651,6 @@ namespace Erp101.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Erp101.Domain.People.Role", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -791,6 +904,28 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasName("pk_employee_tokens");
 
                     b.ToTable("employee_tokens", "people");
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Bom.BomNode", b =>
+                {
+                    b.HasOne("Erp101.Domain.People.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_nodes_employees_owner_id");
+
+                    b.HasOne("Erp101.Domain.Bom.BomNode", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_nodes_nodes_parent_id");
+
+                    b.HasOne("Erp101.Domain.Organization.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_nodes_projects_project_id");
                 });
 
             modelBuilder.Entity("Erp101.Domain.Organization.Project", b =>

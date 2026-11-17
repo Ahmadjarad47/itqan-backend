@@ -4,7 +4,7 @@ namespace Erp101.Application.Features.Organization.Projects.Common;
 
 internal static class ProjectMapping
 {
-    public static ProjectResponse ToResponse(this Project project) => new(
+    public static ProjectResponse ToResponse(this Project project, Guid? rootNodeId) => new(
         project.Id,
         project.Code,
         project.Name,
@@ -13,6 +13,7 @@ internal static class ProjectMapping
         project.ProductionQuantity,
         project.DueDate,
         project.Status,
+        rootNodeId,
         project.CreatedAt,
         project.Version);
 }

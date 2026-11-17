@@ -1,0 +1,134 @@
+### الجزء 03: شجرة المنتج (BOM)
+### نفّذ الطلبات بالترتيب. الدخول أول شي بيحفظ التوكن بـ {{token}}.
+### القراءة: projects.view. الإضافة والتعديل والحذف: bom.edit. قرار التوريد والسعر: bom.decide.
+### التخصص: mechanical | electrical | electronic | pneumatic | hydraulic | software | other
+### الوحدة: pcs | kg | m | m2 | l | set | pack. القرار: make | buy | null
+
+@host = http://localhost:8080
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@factory.example", "password": "Admin12345" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### ─── شجرة مشروع تجريبي (ATL-200، 27 مكوّن) ─────────────────
+
+GET {{api}}/projects/01970000-0000-7000-8005-000000000001/tree
+Authorization: Bearer {{token}}
+
+### ─── مشروع جديد بييجي مع جذره ───────────────────────────────
+
+# @name project
+POST {{api}}/projects
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "code": "PLC-20",
+  "name": "لوحة تحكم PLC-20",
+  "customer": "معمل الجنوب للنسيج",
+  "programId": null,
+  "productionQuantity": 4,
+  "dueDate": "2027-03-31",
+  "discipline": "electrical",
+  "description": "لوحة تحكم آلية مع شاشة لمس"
+}
+
+###
+@root = {{project.response.body.rootNodeId}}
+
+### المكوّن مع مساره وأبناءه (ETag)
+GET {{api}}/nodes/{{root}}
+Authorization: Bearer {{token}}
+
+### الرمز المقترح لابن جديد: PLC-1
+GET {{api}}/nodes/{{root}}/suggested-code
+Authorization: Bearer {{token}}
+
+### إضافة مكوّن بدون رمز: الخادم بيعطيه PLC-1
+# @name cabinet
+POST {{api}}/nodes/{{root}}/children
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "خزانة كهربائية IP65",
+  "description": "",
+  "discipline": "electrical",
+  "ownerId": null,
+  "quantity": 1,
+  "unit": "pcs"
+}
+
+### مكوّن تحته: PLC-1.1، كمية كسرية
+# @name cable
+POST {{api}}/nodes/{{cabinet.response.body.id}}/children
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "كابلات التمديد الداخلي",
+  "discipline": "electrical",
+  "quantity": 12.5,
+  "unit": "m"
+}
+
+### تعديل البيانات (If-Match من الرد اللي قبله)
+# @name cableUpdated
+PUT {{api}}/nodes/{{cable.response.body.id}}
+Authorization: Bearer {{token}}
+If-Match: {{cable.response.headers.ETag}}
+Content-Type: application/json
+
+{
+  "code": "PLC-1.1",
+  "name": "كابلات التمديد الداخلي 2.5 مم",
+  "description": "",
+  "discipline": "electrical",
+  "ownerId": null,
+  "quantity": 15,
+  "unit": "m"
+}
+
+### قرار التوريد: شراء بسعر 3.2 للمتر
+PUT {{api}}/nodes/{{cable.response.body.id}}/decision
+Authorization: Bearer {{token}}
+If-Match: {{cableUpdated.response.headers.ETag}}
+Content-Type: application/json
+
+{ "decision": "buy", "purchaseUnitPrice": 3.2 }
+
+### الشجرة: مستويين تحت الجذر، quantityPerEndProduct للكابل = 1 × 15
+GET {{api}}/projects/{{project.response.body.id}}/tree
+Authorization: Bearer {{token}}
+
+### حذف الخزانة مع كل اللي تحتها: deletedCount = 2
+DELETE {{api}}/nodes/{{cabinet.response.body.id}}
+Authorization: Bearer {{token}}
+If-Match: {{cabinet.response.headers.ETag}}
+
+### ─── أخطاء متوقعة ──────────────────────────────────────────
+
+### رمز مستعمل بمشروع تاني ← 409 BomNode.CodeTaken
+POST {{api}}/nodes/{{root}}/children
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "code": "ATL-1", "name": "x", "discipline": "other", "quantity": 1, "unit": "pcs" }
+
+### كمية صفر ← 400 بالعربي
+POST {{api}}/nodes/{{root}}/children
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "x", "discipline": "other", "quantity": 0, "unit": "pcs" }
+
+### حذف الجذر ← 422 BomNode.RootNotDeletable (رقم النسخة خوده من GET /nodes/{root})
+DELETE {{api}}/nodes/{{root}}
+Authorization: Bearer {{token}}
+If-Match: "0"

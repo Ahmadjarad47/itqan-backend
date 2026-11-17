@@ -75,6 +75,7 @@ How parts are delivered (fixed phases, one part at a time): [`docs/MODULE-PIPELI
 - **Enums** are kebab-case text everywhere: JSON (`JsonStringEnumConverter` with `KebabCaseLower`, in `Program.cs`), the database (`.HasConversion<KebabCaseEnumConverter<T>>()` plus a CHECK constraint from `KebabCaseEnumConverter<T>.AllTexts`) and query strings (`KebabCaseEnum.ParseQuery<T>`, because minimal APIs bind query enums with `Enum.TryParse`).
 - **Ids** are UUIDv7 made by the domain (`ValueGeneratedNever`), so a new child added to a loaded collection is inserted, not updated.
 - **Aggregates with children** (a model and its serial units): children have no ETag of their own; every child change goes through the root and bumps a revision column on it, so the root's `xmin` (ETag) changes too.
+- **Trees** (the product tree): each node is its own record with its own ETag (not one aggregate), so edits to different components never conflict. Handlers load one project's nodes in a single query and use `Domain/Bom/BomTree` for levels, paths and quantities; levels are never stored. Deletes remove the subtree node by node so each row reaches `audit_log`.
 - **Unique codes:** handlers check first and return a named 409; a race that slips past becomes `409 Conflict.Duplicate` (`GlobalExceptionHandler`).
 
 ## Configuration
