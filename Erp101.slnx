@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Erp101.Api/Erp101.Api.csproj" />
+    <Project Path="src/Erp101.Application/Erp101.Application.csproj" />
+    <Project Path="src/Erp101.Domain/Erp101.Domain.csproj" />
+    <Project Path="src/Erp101.Infrastructure/Erp101.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Erp101.ArchitectureTests/Erp101.ArchitectureTests.csproj" />
+    <Project Path="tests/Erp101.Domain.UnitTests/Erp101.Domain.UnitTests.csproj" />
+    <Project Path="tests/Erp101.IntegrationTests/Erp101.IntegrationTests.csproj" />
+  </Folder>
+</Solution>
