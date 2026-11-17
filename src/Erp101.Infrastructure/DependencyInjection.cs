@@ -7,6 +7,7 @@ using Erp101.Infrastructure.Events;
 using Erp101.Infrastructure.Persistence;
 using Erp101.Infrastructure.Persistence.Auditing;
 using Erp101.Infrastructure.Persistence.Interceptors;
+using Erp101.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<IUserContext, UserContext>();
 
         AddPersistence(services, database);
+        services.AddEmployeeAuthentication(configuration);
 
         services.AddStackExchangeRedisCache(options =>
         {
@@ -63,7 +65,12 @@ public static class DependencyInjection
                 sp.GetRequiredService<DomainEventsInterceptor>()));
 
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<ApplicationDbContext>());
+        services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
     }
+
+    /// <summary>Built-in roles, the administrator and (with <c>Seed:Demo</c>) demo data. See <see cref="PeopleSeeder"/>.</summary>
+    public static Task SeedDatabaseAsync(this IServiceProvider services, IConfiguration configuration) =>
+        PeopleSeeder.SeedAsync(services, configuration);
 
     /// <summary>Applies pending EF Core migrations. Used at startup in development and docker-compose.</summary>
     public static async Task ApplyMigrationsAsync(this IServiceProvider services)

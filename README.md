@@ -28,14 +28,37 @@ Dependencies only point inward. `tests/Erp101.ArchitectureTests` fails the build
 
 ### Adding a use case (convention)
 
+Every operation is a folder, split into `Commands` and `Queries`, **one type per file**. The API mirrors it with one endpoint per folder. Part 01 is the reference (`Features/People/Roles`):
+
 ```
-Erp101.Application/Features/<Module>/<UseCase>/
-    CreateProjectCommand.cs          sealed record : ICommand<Guid>
-    CreateProjectCommandValidator.cs AbstractValidator<CreateProjectCommand>
-    CreateProjectCommandHandler.cs   sealed class : ICommandHandler<CreateProjectCommand, Guid>
-Erp101.Infrastructure/Persistence/Configurations/<Module>/ProjectConfiguration.cs   (ToTable("projects", Schemas.Organization))
-Erp101.Api/Endpoints/<Module>/CreateProject.cs                                         sealed class : IEndpoint
+Erp101.Application/Features/<Module>/<Resource>/
+├── Commands/
+│   └── CreateRole/
+│       ├── CreateRoleCommand.cs            sealed record : ICommand<RoleResponse>
+│       ├── CreateRoleCommandValidator.cs   AbstractValidator<CreateRoleCommand>    (only when there are fields)
+│       └── CreateRoleCommandHandler.cs     sealed class : ICommandHandler<…>
+├── Queries/
+│   └── GetRoles/
+│       ├── GetRolesQuery.cs                sealed record : IQuery<…>
+│       ├── GetRolesQueryHandler.cs
+│       └── RoleListItem.cs                 response used only by this query
+└── Common/                                 shared by several operations of the resource
+    ├── RoleResponse.cs
+    ├── RoleMapping.cs                      ToResponse()
+    └── RoleRules.cs                        FluentValidation rules reused by validators
+
+Erp101.Api/Endpoints/<Module>/<Resource>/<Operation>/
+    CreateRoleEndpoint.cs                   sealed class : IEndpoint — route, permission, tag; only sends to Mediator
+    CreateRoleRequest.cs                    request body (when there is one)
+
+Erp101.Domain/<Module>/                     Role.cs, RoleErrors.cs (Arabic business errors), Permissions.cs
+Erp101.Infrastructure/Persistence/Configurations/<Module>/RoleConfiguration.cs   ToTable("roles", Schemas.People)
 ```
+
+Names: `<Operation>Command` / `<Operation>Query` / `<Operation>Endpoint`, and the folder is `<Operation>` (`CreateRole`, `GetRoleById`). Queries are named `Get…`.
+Handlers read and write through `IApplicationDbContext` (each part adds its `DbSet`s) and commit with `IUnitOfWork`.
+
+`tests/Erp101.ArchitectureTests/FeatureStructureTests.cs` fails the build when a command or query is outside its folder, a handler or validator is not next to its message, an endpoint is not in its own operation folder, or a file under `Features/` or `Endpoints/` declares more than one type.
 
 Modules (one PostgreSQL schema each, see `Schemas.cs`): `org`, `bom`, `production`, `procurement`, `inventory`, `people`, `custom`.
 
@@ -47,6 +70,18 @@ How parts are delivered (fixed phases, one part at a time): [`docs/MODULE-PIPELI
 - **Optimistic concurrency:** `Entity.Version` is PostgreSQL `xmin`. Single-record reads send `ETag` (`response.SetETag(version)`); updates and deletes read `If-Match` (`request.ReadIfMatch(out problem)`) and the handler checks `entity.HasVersion(expected)`, returning `Error.StaleVersion` (412). Missing `If-Match` → 428. A lost race between read and save also becomes 412.
 - **Errors:** every error is `application/problem+json` with an Arabic `title` (`ProblemDetailsSetup`), an Arabic `detail`, a stable `code` and a `traceId`. FluentValidation's default messages are Arabic; field keys are camelCase.
 - **Docs:** `/docs` (Scalar) over `/openapi/v1.json`, enabled by `OpenApi:Enabled`. Give each part's endpoints a tag (`.WithTags("…")`) so they appear as their own group.
+- **Authentication:** everything under `/api/v1` requires `Authorization: Bearer <accessToken>` (from `POST /api/v1/auth/login`) unless the endpoint says `.AllowAnonymous()`. The employee is the ASP.NET Core Identity user. Access tokens (15 min) carry identity only; permissions come from Redis (`perm:{employeeId}`) and are cleared on every change, so they apply on the next request. Refresh tokens (7 days) live in an HttpOnly cookie and rotate on every use.
+- **Permissions:** an endpoint names one of the 20 keys in `Domain/People/Permissions.cs` as its policy: `.RequireAuthorization(Permissions.AdminUsers)`. No policy registration needed.
+
+## Configuration
+
+| Key | Development | Production |
+|---|---|---|
+| `ConnectionStrings:Database` / `:Cache` | docker-compose values (PostgreSQL on host port **55432**) | environment variables |
+| `Jwt:SigningKey` | dev key in `appsettings.Development.json` | `Jwt__SigningKey`, at least 32 characters (startup fails otherwise) |
+| `Seed:AdminEmail` / `Seed:AdminPassword` | `admin@factory.example` / `Admin12345` | required on first start; the administrator must change the password at first sign-in |
+| `Seed:Demo` / `Seed:DemoPassword` | `true` / `Demo12345` (11 departments, 13 employees: `u-pm`, `u-eng`, `u-buyer`, `u-store`, `e-1`…`e-9` `@factory.example`) | `false` |
+| `RateLimiting:AuthPerMinute` | 10 | 10 |
 
 ## Running locally
 

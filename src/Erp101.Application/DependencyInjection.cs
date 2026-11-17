@@ -1,5 +1,7 @@
 using System.Globalization;
+using Erp101.Application.Abstractions.Authentication;
 using Erp101.Application.Abstractions.Events;
+using Erp101.Application.Features.People.Access;
 using Erp101.Application.Behaviors;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,6 +32,8 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(typeof(AssemblyReference).Assembly, ServiceLifetime.Scoped, includeInternalTypes: true);
 
         AddDomainEventHandlers(services);
+
+        services.AddScoped<IAccessService, AccessService>();
 
         return services;
     }

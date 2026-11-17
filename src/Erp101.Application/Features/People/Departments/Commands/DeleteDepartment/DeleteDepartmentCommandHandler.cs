@@ -1,0 +1,35 @@
+using Erp101.Application.Abstractions.Data;
+using Erp101.Application.Abstractions.Messaging;
+using Erp101.Domain.Common;
+using Erp101.Domain.People;
+using Microsoft.EntityFrameworkCore;
+
+namespace Erp101.Application.Features.People.Departments.Commands.DeleteDepartment;
+
+internal sealed class DeleteDepartmentCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork)
+    : ICommandHandler<DeleteDepartmentCommand>
+{
+    public async ValueTask<Result> Handle(DeleteDepartmentCommand command, CancellationToken cancellationToken)
+    {
+        var department = await db.Departments.SingleOrDefaultAsync(d => d.Id == command.Id, cancellationToken);
+        if (department is null)
+        {
+            return DepartmentErrors.NotFound;
+        }
+
+        if (!department.HasVersion(command.ExpectedVersion))
+        {
+            return Error.StaleVersion;
+        }
+
+        var employees = await db.Employees.CountAsync(e => e.DepartmentId == command.Id, cancellationToken);
+        if (employees > 0)
+        {
+            return DepartmentErrors.HasEmployees(employees); // R8
+        }
+
+        db.Departments.Remove(department);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+}

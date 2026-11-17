@@ -9,6 +9,7 @@ public enum ErrorType
     Conflict = 3,
     Forbidden = 4,
     PreconditionFailed = 5,
+    Unauthorized = 6,
 }
 
 /// <summary>
@@ -30,6 +31,8 @@ public sealed record Error(string Code, string Description, ErrorType Type)
     public static Error Forbidden(string code, string description) => new(code, description, ErrorType.Forbidden);
 
     public static Error PreconditionFailed(string code, string description) => new(code, description, ErrorType.PreconditionFailed);
+
+    public static Error Unauthorized(string code, string description) => new(code, description, ErrorType.Unauthorized);
 
     /// <summary>The record was saved by someone else since the caller read it (stale ETag / version).</summary>
     public static readonly Error StaleVersion = PreconditionFailed(

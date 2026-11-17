@@ -15,8 +15,8 @@
 | 0 | **تحليل ومواصفة** | `docs/modules/NN-<part>.md`: الجداول، القواعد، الصلاحيات، الروابط مع الطلب والرد، سيناريوهات القبول | ✋ موافقة صاحب المشروع |
 | 1 | **المجال** | الكيانات وقواعدها في `Erp101.Domain` + اختبارات وحدة | الاختبارات ناجحة |
 | 2 | **التخزين** | إعداد EF Core للجداول، migration، قيود وفهارس، بيانات أولية (seed) | الـ migration بيطبّق على قاعدة فاضية |
-| 3 | **التطبيق** | أوامر واستعلامات (Mediator)، FluentValidation، الصلاحية لكل أمر | اختبارات الـ handlers ناجحة |
-| 4 | **الـ API** | الروابط، أخطاء problem+json بالعربي، ETag/If-Match، ترقيم + اختبارات تكامل على Postgres حقيقي | كل سيناريوهات المواصفة بتنجح |
+| 3 | **التطبيق** | أوامر واستعلامات (Mediator)، FluentValidation، الصلاحية لكل أمر. **كل عملية بمجلد لحالها** تحت `Commands/` أو `Queries/` (القسم 4) | اختبارات الـ handlers واختبارات البنية ناجحة |
+| 4 | **الـ API** | رابط واحد بكل مجلد، أخطاء problem+json بالعربي، ETag/If-Match، ترقيم + اختبارات تكامل على Postgres حقيقي | كل سيناريوهات المواصفة بتنجح |
 | 5 | **التسليم** | الروابط ظاهرة في صفحة التوثيق (OpenAPI)، ملف `docs/http/NN-<part>.http` فيه مثال لكل رابط، تحديث التوثيق، commit | ✋ موافقة صاحب المشروع، والروابط جاهزة للتسليم |
 
 ### قواعد بتنطبق على كل جزء
@@ -50,5 +50,33 @@
 |---|---|
 | مواصفة الجزء | `docs/modules/NN-<part>.md` |
 | أمثلة الروابط | `docs/http/NN-<part>.http` |
-| الكود | حسب الاتفاقية في `README.md` (قسم *Adding a use case*) |
+| الكود | حسب الاتفاقية بالقسم 4 تحت، وبالتفصيل في `README.md` (قسم *Adding a use case*) |
 | الجداول | schema لكل مجال (`Schemas.cs`)، الهيكل التنظيمي في `people` |
+
+## 4. بنية الكود لكل جزء (قاعدة ثابتة)
+
+كل عملية (إنشاء، تعديل، حذف، قراءة…) إلها **مجلد لحالها**، والأوامر مفصولة عن الاستعلامات، و**كل ملف فيه نوع واحد بس**.
+وطبقة الـ API ماشية على نفس التقسيم: رابط واحد بكل مجلد. المثال المرجعي هو الأدوار بالجزء 01:
+
+```
+Erp101.Application/Features/People/Roles/
+├── Commands/
+│   ├── CreateRole/          CreateRoleCommand.cs · CreateRoleCommandValidator.cs · CreateRoleCommandHandler.cs
+│   ├── UpdateRole/          UpdateRoleCommand.cs · UpdateRoleCommandValidator.cs · UpdateRoleCommandHandler.cs
+│   ├── SetRolePermissions/  …
+│   └── DeleteRole/          DeleteRoleCommand.cs · DeleteRoleCommandHandler.cs   (بدون validator لأنه ما في حقول)
+├── Queries/
+│   ├── GetRoles/            GetRolesQuery.cs · GetRolesQueryHandler.cs · RoleListItem.cs
+│   └── GetRoleById/         GetRoleByIdQuery.cs · GetRoleByIdQueryHandler.cs
+└── Common/                  RoleResponse.cs · RoleMapping.cs · RoleRules.cs   (المشترك بين أكتر من عملية)
+
+Erp101.Api/Endpoints/People/Roles/
+├── CreateRole/              CreateRoleEndpoint.cs · CreateRoleRequest.cs
+├── GetRoles/                GetRolesEndpoint.cs
+└── …
+```
+
+- **الأسماء:** المجلد هو اسم العملية (`CreateRole`)، وجوّاه `CreateRoleCommand` و`CreateRoleCommandHandler` و`CreateRoleEndpoint`. الاستعلامات بتبلّش بـ `Get`.
+- **الرد** اللي بيستعمله استعلام واحد بيقعد جنبه بمجلده. المشترك بين أكتر من عملية بيروح على `Common/`.
+- **الـ endpoint ما فيه منطق:** بيقرأ الطلب، وبيبعت الأمر لـ Mediator، وبيرجّع الرد. المنطق بالـ handler والكيان.
+- **مفروضة باختبار:** `tests/Erp101.ArchitectureTests/FeatureStructureTests.cs` بيفشّل البناء إذا انكسرت أي قاعدة من هدول.

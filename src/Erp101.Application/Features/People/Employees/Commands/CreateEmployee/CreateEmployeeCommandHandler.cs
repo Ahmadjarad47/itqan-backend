@@ -1,0 +1,41 @@
+using Erp101.Application.Abstractions.Data;
+using Erp101.Application.Abstractions.Messaging;
+using Erp101.Application.Features.People.Common;
+using Erp101.Application.Features.People.Employees.Common;
+using Erp101.Domain.Common;
+using Erp101.Domain.People;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace Erp101.Application.Features.People.Employees.Commands.CreateEmployee;
+
+internal sealed class CreateEmployeeCommandHandler(UserManager<Employee> users, IApplicationDbContext db, IUnitOfWork unitOfWork)
+    : ICommandHandler<CreateEmployeeCommand, EmployeeResponse>
+{
+    public async ValueTask<Result<EmployeeResponse>> Handle(CreateEmployeeCommand command, CancellationToken cancellationToken)
+    {
+        var references = await EmployeeChecks.ReferencesExistAsync(db, command.DepartmentId, command.RoleId, cancellationToken);
+        if (references.IsFailure)
+        {
+            return references.Error;
+        }
+
+        var normalized = users.NormalizeEmail(command.Email.Trim());
+        if (await db.Employees.AnyAsync(e => e.NormalizedEmail == normalized, cancellationToken))
+        {
+            return EmployeeErrors.EmailTaken; // R6
+        }
+
+        var employee = Employee.Create(command.Name, command.Title, command.Email, normalized, command.DepartmentId, command.RoleId);
+        var password = await Passwords.SetAsync(users, employee, command.Password);
+        if (password.IsFailure)
+        {
+            return password.Error;
+        }
+
+        employee.PasswordSetByAdministrator();
+        db.Employees.Add(employee);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return employee.ToResponse();
+    }
+}

@@ -56,7 +56,9 @@ public sealed class AuditLogInterceptor(IUserContext userContext, TimeProvider t
 
     private static AuditLogEntry? Describe(EntityEntry entry, DateTimeOffset now, Guid? userId)
     {
-        if (entry.Entity is not Entity entity)
+        // Works for Entity and for Employee (an Identity user): both have a single Guid key.
+        var key = entry.Metadata.FindPrimaryKey()?.Properties;
+        if (key is not [var keyProperty] || entry.Property(keyProperty.Name).CurrentValue is not Guid entityId)
         {
             return null;
         }
@@ -84,7 +86,7 @@ public sealed class AuditLogInterceptor(IUserContext userContext, TimeProvider t
         return new AuditLogEntry
         {
             Entity = schema is null ? table! : $"{schema}.{table}",
-            EntityId = entity.Id,
+            EntityId = entityId,
             Action = action,
             Before = before,
             After = after,

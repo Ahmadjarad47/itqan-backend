@@ -30,7 +30,8 @@ public sealed class ProbeEndpoints : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        var probe = app.MapGroup("_probe");
+        // Open: these test the foundation mechanics, not authentication.
+        var probe = app.MapGroup("_probe").AllowAnonymous();
 
         probe.MapGet("boom", IResult () => throw new InvalidOperationException("internal secret detail"));
 

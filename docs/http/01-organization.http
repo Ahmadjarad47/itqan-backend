@@ -1,0 +1,144 @@
+### الجزء 01: الهيكل التنظيمي + الدخول
+### يشتغل من VS Code (REST Client) أو Rider أو Visual Studio. نفّذ الطلبات بالترتيب:
+### تسجيل الدخول بيحفظ التوكن بـ {{token}} لكل اللي بعده.
+### بيانات التطوير (Seed:Demo): المدير admin@factory.example / Admin12345،
+### وباقي الموظفين <login>@factory.example / Demo12345 (u-pm، u-eng، u-buyer، u-store، e-1 … e-9).
+
+@host = http://localhost:8080
+@api = {{host}}/api/v1
+
+### ─── الدخول ────────────────────────────────────────────────
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@factory.example", "password": "Admin12345" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### المستخدم الحالي وصلاحياته
+GET {{api}}/me
+Authorization: Bearer {{token}}
+
+### الصلاحيات العشرين بأسمائها العربية
+GET {{api}}/permissions
+Authorization: Bearer {{token}}
+
+### تجديد الجلسة: الـ refresh token بيروح لحاله بالـ cookie (HttpOnly) اللي رجعت مع الدخول
+POST {{api}}/auth/refresh
+
+### تغيير كلمة السر (بيرجّع توكن جديد، والقديم بيبطل)
+POST {{api}}/me/password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "currentPassword": "Admin12345", "newPassword": "Admin12345New" }
+
+### تسجيل الخروج
+POST {{api}}/auth/logout
+Authorization: Bearer {{token}}
+
+### ─── الأقسام ───────────────────────────────────────────────
+
+GET {{api}}/departments
+Authorization: Bearer {{token}}
+
+###
+# @name department
+POST {{api}}/departments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "قسم الصيانة", "icon": "wrench" }
+
+### التعديل بيطلب If-Match = الـ ETag اللي رجع بالرد اللي قبله
+PUT {{api}}/departments/{{department.response.body.id}}
+Authorization: Bearer {{token}}
+If-Match: {{department.response.headers.ETag}}
+Content-Type: application/json
+
+{ "name": "قسم الصيانة الميكانيكية", "icon": "wrench" }
+
+### الحذف (ممنوع إذا فيه موظفين) — حدّث If-Match من آخر قراءة
+GET {{api}}/departments/{{department.response.body.id}}
+Authorization: Bearer {{token}}
+
+### ─── الأدوار ───────────────────────────────────────────────
+
+GET {{api}}/roles
+Authorization: Bearer {{token}}
+
+###
+# @name role
+POST {{api}}/roles
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "مراقب جودة", "description": "فحص القطع والتقارير", "color": "#33658a", "copyFromRoleId": "01970000-0000-7000-8000-000000000006" }
+
+### تحديد الصلاحيات (بتسري فوراً على كل موظفي الدور)
+PUT {{api}}/roles/{{role.response.body.id}}/permissions
+Authorization: Bearer {{token}}
+If-Match: {{role.response.headers.ETag}}
+Content-Type: application/json
+
+{ "permissions": ["dashboard.view", "production.view", "tasks.own"] }
+
+### ─── الموظفون ──────────────────────────────────────────────
+
+### بحث وترقيم: q (اسم/مسمى/بريد)، departmentId، roleId، active، page، pageSize
+GET {{api}}/employees?q=لحّام&page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+###
+# @name employee
+POST {{api}}/employees
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "سامي الحسن",
+  "title": "فني صيانة",
+  "email": "sami@factory.example",
+  "departmentId": "01970000-0000-7000-8001-000000000005",
+  "roleId": "01970000-0000-7000-8000-000000000006",
+  "password": "First12345"
+}
+
+### تعديل موظف
+PUT {{api}}/employees/{{employee.response.body.id}}
+Authorization: Bearer {{token}}
+If-Match: {{employee.response.headers.ETag}}
+Content-Type: application/json
+
+{
+  "name": "سامي الحسن",
+  "title": "رئيس فنيي الصيانة",
+  "email": "sami@factory.example",
+  "departmentId": "01970000-0000-7000-8001-000000000005",
+  "roleId": "01970000-0000-7000-8000-000000000006"
+}
+
+### تعيين كلمة سر جديدة من المدير (الموظف مجبور يغيّرها)
+POST {{api}}/employees/{{employee.response.body.id}}/reset-password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "newPassword": "Reset12345" }
+
+### تعطيل وتفعيل: اقرأ الموظف أولاً وخود الـ ETag
+GET {{api}}/employees/{{employee.response.body.id}}
+Authorization: Bearer {{token}}
+
+### ─── أخطاء متوقعة ──────────────────────────────────────────
+
+### بدون توكن ← 401 "يجب تسجيل الدخول"
+GET {{api}}/me
+
+### بريد أو كلمة سر غلط ← 401 Auth.InvalidCredentials (5 مرات ← قفل 15 دقيقة)
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@factory.example", "password": "wrong-password1" }

@@ -1,22 +1,43 @@
 using Erp101.Application.Abstractions.Data;
 using Erp101.Domain.Common;
+using Erp101.Domain.People;
+using Erp101.Infrastructure.Authentication;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Infrastructure.Persistence;
 
 /// <summary>
-/// The single EF Core context over PostgreSQL. Each business module maps its tables
-/// in its own schema through IEntityTypeConfiguration classes under Persistence/Configurations.
+/// The single EF Core context over PostgreSQL. It is also the ASP.NET Core Identity user store
+/// (<see cref="Employee"/> is the user; we don't use Identity roles, our <see cref="Role"/> carries permissions).
+/// Each business module maps its tables in its own schema through IEntityTypeConfiguration classes.
 /// </summary>
 public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
-    : DbContext(options), IUnitOfWork
+    : IdentityUserContext<Employee, Guid>(options), IUnitOfWork, IApplicationDbContext
 {
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    public DbSet<Department> Departments => Set<Department>();
+
+    public DbSet<Role> Roles => Set<Role>();
+
+    public DbSet<Employee> Employees => Set<Employee>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    protected override void OnModelCreating(ModelBuilder builder)
     {
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AssemblyReference).Assembly);
-        base.OnModelCreating(modelBuilder);
-        ApplyEntityConventions(modelBuilder);
+        // Identity's own mapping first, then ours (which renames its tables into the people schema).
+        base.OnModelCreating(builder);
+        builder.ApplyConfigurationsFromAssembly(typeof(AssemblyReference).Assembly);
+        MapIdentityTables(builder);
+        ApplyEntityConventions(builder);
     }
+
+    private static void MapIdentityTables(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<IdentityUserClaim<Guid>>().ToTable("employee_claims", Schemas.People);
+        modelBuilder.Entity<IdentityUserLogin<Guid>>().ToTable("employee_logins", Schemas.People);
+        modelBuilder.Entity<IdentityUserToken<Guid>>().ToTable("employee_tokens", Schemas.People);    }
 
     /// <summary>
     /// Rules every <see cref="Entity"/> gets without repeating them in each configuration:
