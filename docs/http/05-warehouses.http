@@ -1,0 +1,155 @@
+### الجزء 05: المستودعات (المستودعات وبطاقات المنتجات والحركات)
+### نفّذ الطلبات بالترتيب. الدخول أول شي بيحفظ التوكن بـ {{token}}.
+### القراءة: inventory.view. البطاقات والحركات: inventory.manage. المستودعات والرفوف والقوائم: warehouses.manage.
+### kind: raw | consumable | purchased. costMethod: fifo | average. marginType: amount | percent.
+### الحركات: receipt | issue | writeoff | transfer | adjustment. source: invoice | opening | return | other.
+
+@host = http://localhost:8080
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@factory.example", "password": "Admin12345" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### ─── المستودعات والرفوف ─────────────────────────────────────
+
+GET {{api}}/warehouses
+Authorization: Bearer {{token}}
+
+###
+# @name store
+POST {{api}}/warehouses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "code": "WH-TOOL", "name": "مستودع العدد", "address": "المبنى الإداري - القبو", "phones": "+963 11 555 0300", "managerId": null, "parentId": null }
+
+### 4 رفوف دفعة وحدة: TOOL-01 … TOOL-04
+# @name shelves
+POST {{api}}/warehouses/{{store.response.body.id}}/shelves
+Authorization: Bearer {{token}}
+If-Match: {{store.response.headers.ETag}}
+Content-Type: application/json
+
+{ "prefix": "TOOL", "count": 4 }
+
+### ─── القوائم المنسدلة ───────────────────────────────────────
+
+# @name options
+GET {{api}}/catalog-options?list=category
+Authorization: Bearer {{token}}
+
+### ─── بطاقات المنتجات ────────────────────────────────────────
+
+### فحص التكرار قبل الإنشاء
+GET {{api}}/materials/similar?text=صاج فولاذ 10 مم
+Authorization: Bearer {{token}}
+
+### الرمز المقترح حسب الفئة
+GET {{api}}/materials/suggested-code?categoryId={{options.response.body.$[0].id}}
+Authorization: Bearer {{token}}
+
+### بطاقة جديدة برصيد افتتاحي على رفين
+# @name card
+POST {{api}}/materials
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "ريشة مخرطة كربايد",
+  "kind": "consumable",
+  "unit": "pcs",
+  "minStock": 20,
+  "maxStock": 200,
+  "categoryId": "{{options.response.body.$[0].id}}",
+  "costMethod": "fifo",
+  "marginType": "percent",
+  "marginValue": 15,
+  "opening": [
+    { "warehouseId": "{{store.response.body.id}}", "shelfId": "{{shelves.response.body.shelves[0].id}}", "quantity": 40, "unitCost": 6 },
+    { "warehouseId": "{{store.response.body.id}}", "shelfId": "{{shelves.response.body.shelves[1].id}}", "quantity": 20, "unitCost": 6.5 }
+  ]
+}
+
+### البطاقات تحت الحد الأدنى
+GET {{api}}/materials?level=low
+Authorization: Bearer {{token}}
+
+### ─── الحركات ────────────────────────────────────────────────
+
+### وارد بفاتورة
+POST {{api}}/stock/receipts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "materialId": "{{card.response.body.id}}",
+  "warehouseId": "{{store.response.body.id}}",
+  "shelfId": "{{shelves.response.body.shelves[0].id}}",
+  "quantity": 50,
+  "unitCost": 7,
+  "date": "2026-11-18",
+  "source": "invoice",
+  "documentNo": "INV-3100",
+  "expiryDate": null
+}
+
+### صرف بدون مكان: من الرف الأكتر رصيداً أول (حركة لكل رف)
+POST {{api}}/stock/issues
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "materialId": "{{card.response.body.id}}", "type": "issue", "quantity": 70, "date": "2026-11-18", "reference": "طلب احتياج MR-2026-010", "documentNo": "MR-2026-010" }
+
+### مناقلة بين رفين
+POST {{api}}/stock/transfers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "materialId": "{{card.response.body.id}}",
+  "from": { "warehouseId": "{{store.response.body.id}}", "shelfId": "{{shelves.response.body.shelves[1].id}}" },
+  "to": { "warehouseId": "{{store.response.body.id}}", "shelfId": "{{shelves.response.body.shelves[2].id}}" },
+  "quantity": 5,
+  "date": "2026-11-18",
+  "reference": "إعادة ترتيب"
+}
+
+### تسوية جرد: المعدود على الرف الأول
+POST {{api}}/stock/adjustments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "materialId": "{{card.response.body.id}}", "warehouseId": "{{store.response.body.id}}", "shelfId": "{{shelves.response.body.shelves[0].id}}", "countedQuantity": 18, "date": "2026-11-18", "reference": "جرد شهري" }
+
+### دفتر الصنف: الرصيد والتكلفة بعد كل حركة، والدفعات الباقية
+GET {{api}}/materials/{{card.response.body.id}}/ledger
+Authorization: Bearer {{token}}
+
+### سجل الحركات بالمستودع
+GET {{api}}/stock/movements?warehouseId={{store.response.body.id}}&page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### ─── أخطاء متوقعة ──────────────────────────────────────────
+
+### صرف أكتر من الرصيد ← 422 Stock.Insufficient
+POST {{api}}/stock/issues
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "materialId": "{{card.response.body.id}}", "type": "writeoff", "quantity": 100000, "date": "2026-11-18", "reference": "إتلاف" }
+
+### حذف بطاقة إلها حركات ← 409 Material.HasMovements (ETag الحالي، لأنه كل حركة بتغيّره)
+# @name cardNow
+GET {{api}}/materials/{{card.response.body.id}}
+Authorization: Bearer {{token}}
+
+###
+DELETE {{api}}/materials/{{card.response.body.id}}
+Authorization: Bearer {{token}}
+If-Match: {{cardNow.response.headers.ETag}}

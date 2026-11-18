@@ -1,4 +1,5 @@
 using Erp101.Domain.Bom;
+using Erp101.Domain.Inventory;
 using Erp101.Domain.Organization;
 using Erp101.Domain.People;
 using Erp101.Domain.Production;
@@ -36,4 +37,14 @@ public interface IApplicationDbContext
 
     /// <summary>Inputs are loaded and changed through their operation (<c>Include(o => o.Inputs)</c>).</summary>
     DbSet<RoutingOperation> Operations { get; }
+
+    // Part 05 — warehouses. Shelves load through their warehouse, stock locations through their card.
+    DbSet<Warehouse> Warehouses { get; }
+
+    DbSet<CatalogOption> CatalogOptions { get; }
+
+    DbSet<Material> Materials { get; }
+
+    /// <summary>Append only (S7): handlers add movements, never change or remove them.</summary>
+    DbSet<StockMovement> StockMovements { get; }
 }
