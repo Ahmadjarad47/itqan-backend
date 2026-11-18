@@ -47,4 +47,7 @@ public interface IApplicationDbContext
 
     /// <summary>Append only (S7): handlers add movements, never change or remove them.</summary>
     DbSet<StockMovement> StockMovements { get; }
+
+    // Part 05b — material requisitions (lines load through their requisition).
+    DbSet<Requisition> Requisitions { get; }
 }

@@ -50,6 +50,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
 
+    public DbSet<Requisition> Requisitions => Set<Requisition>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         // Identity's own mapping first, then ours (which renames its tables into the people schema).

@@ -14,6 +14,10 @@ public static class MaterialErrors
     public static readonly Error HasMovements = Error.Conflict(
         "Material.HasMovements", "لا يمكن حذف بطاقة لها حركات مخزون. البطاقة تبقى للسجل.");
 
+    /// <summary>Spec 05b, P7.</summary>
+    public static readonly Error InUse = Error.Conflict(
+        "Material.InUse", "لا يمكن حذف البطاقة: مستخدمة في مسارات الإنتاج أو مواد المكوّنات أو طلبات الاحتياج.");
+
     public static readonly Error CategoryNotFound = Error.Failure("Material.CategoryNotFound", "الفئة المختارة غير موجودة في قائمة الفئات.");
 
     public static readonly Error NatureNotFound = Error.Failure("Material.NatureNotFound", "التصنيف المختار غير موجود في قائمة التصنيفات.");

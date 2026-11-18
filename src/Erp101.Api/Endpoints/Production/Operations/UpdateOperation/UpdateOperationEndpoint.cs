@@ -33,12 +33,14 @@ internal sealed class UpdateOperationEndpoint : IEndpoint
                     r.RunMinutesPerUnit,
                     r.Instructions ?? string.Empty,
                     r.Inputs ?? [],
+                    r.Consumables ?? [],
                     version);
                 return (await sender.Send(command, ct)).ToETagResult(http.Response, o => o.Version);
             })
             .RequireAuthorization(Permissions.RoutingEdit)
             .WithTags(ProductionTags.Operations)
             .WithSummary("تعديل بيانات التخطيط (If-Match)")
-            .WithDescription("التسلسل والاسم والمكان وحقوله والتواريخ والأزمنة والتعليمات والمدخلات (بتنبدّل كلها). "
+            .WithDescription("التسلسل والاسم والمكان وحقوله والتواريخ والأزمنة والتعليمات والمدخلات والمستهلكات (كل قائمة بتنبدّل كلها). "
+                + "inputs: kind component | operation | material (بطاقة raw). consumables: [{ materialId (بطاقة consumable), quantity لكل قطعة }]. "
                 + "المكوّن المُدخل لازم يكون تحت مكوّن العملية، والعملية المُدخلة قبلها بنفس المسار أو من مسار ابن مباشر.");
 }

@@ -37,6 +37,6 @@ internal sealed class UpdateBomNodeCommandHandler(IApplicationDbContext db, IUni
 
         node.Update(code, command.Name, command.Description, command.Discipline, command.OwnerId, command.Quantity, command.Unit);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return node.ToResponse(new BomTree(tree.Nodes)); // rebuilt: a new code can change the sibling order
+        return node.ToResponse(new BomTree(tree.Nodes), await NodeMaterials.LoadAsync(db, node, cancellationToken)); // rebuilt: a new code can change the sibling order
     }
 }

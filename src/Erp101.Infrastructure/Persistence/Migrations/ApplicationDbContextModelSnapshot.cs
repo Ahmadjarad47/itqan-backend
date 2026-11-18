@@ -60,6 +60,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("discipline");
 
+                    b.Property<int>("MaterialsRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("materials_revision");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -140,6 +144,47 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_nodes_quantity", "quantity > 0");
 
                             t.HasCheckConstraint("ck_nodes_unit", "unit IN ('pcs', 'kg', 'm', 'm2', 'l', 'set', 'pack')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Bom.NodeMaterial", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("MaterialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_id");
+
+                    b.Property<Guid>("NodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("node_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_node_materials");
+
+                    b.HasIndex("MaterialId")
+                        .HasDatabaseName("ix_node_materials_material_id");
+
+                    b.HasIndex("NodeId", "MaterialId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_node_materials_node_id_material_id");
+
+                    b.ToTable("node_materials", "bom", t =>
+                        {
+                            t.HasCheckConstraint("ck_node_materials_quantity", "quantity > 0");
                         });
                 });
 
@@ -335,6 +380,169 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Erp101.Domain.Inventory.Requisition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly?>("DeliveredAt")
+                        .HasColumnType("date")
+                        .HasColumnName("delivered_at");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<int>("LinesRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("lines_revision");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("origin");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<DateOnly>("RequestDate")
+                        .HasColumnType("date")
+                        .HasColumnName("request_date");
+
+                    b.Property<string>("Requester")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("requester");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid?>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_requisitions");
+
+                    b.HasIndex("DepartmentId")
+                        .HasDatabaseName("ix_requisitions_department_id");
+
+                    b.HasIndex("Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_requisitions_number");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_requisitions_project_id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_requisitions_status");
+
+                    b.HasIndex("WarehouseId")
+                        .HasDatabaseName("ix_requisitions_warehouse_id");
+
+                    b.ToTable("requisitions", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("ck_requisitions_dates", "due_date >= request_date");
+
+                            t.HasCheckConstraint("ck_requisitions_origin", "origin IN ('system', 'paper')");
+
+                            t.HasCheckConstraint("ck_requisitions_requester", "department_id IS NOT NULL OR requester <> ''");
+
+                            t.HasCheckConstraint("ck_requisitions_status", "status IN ('new', 'preparing', 'ready', 'delivered', 'cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Inventory.RequisitionLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("MaterialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_id");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("note");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("RequisitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requisition_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_requisition_lines");
+
+                    b.HasIndex("MaterialId")
+                        .HasDatabaseName("ix_requisition_lines_material_id");
+
+                    b.HasIndex("RequisitionId")
+                        .HasDatabaseName("ix_requisition_lines_requisition_id");
+
+                    b.ToTable("requisition_lines", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("ck_requisition_lines_quantity", "quantity > 0");
+                        });
+                });
+
             modelBuilder.Entity("Erp101.Domain.Inventory.Shelf", b =>
                 {
                     b.Property<Guid>("Id")
@@ -459,6 +667,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("material_id");
 
+                    b.Property<Guid?>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
                     b.Property<decimal>("Quantity")
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)")
@@ -469,6 +681,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("reference");
+
+                    b.Property<Guid?>("RequisitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requisition_id");
 
                     b.Property<decimal?>("SellPrice")
                         .HasPrecision(18, 4)
@@ -520,6 +736,12 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_stock_movements");
 
+                    b.HasIndex("OperationId")
+                        .HasDatabaseName("ix_stock_movements_operation_id");
+
+                    b.HasIndex("RequisitionId")
+                        .HasDatabaseName("ix_stock_movements_requisition_id");
+
                     b.HasIndex("ShelfId")
                         .HasDatabaseName("ix_stock_movements_shelf_id");
 
@@ -538,7 +760,7 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_stock_movements_source", "source IS NULL OR source IN ('invoice', 'opening', 'return', 'other')");
 
-                            t.HasCheckConstraint("ck_stock_movements_type", "type IN ('receipt', 'issue', 'writeoff', 'transfer', 'adjustment')");
+                            t.HasCheckConstraint("ck_stock_movements_type", "type IN ('receipt', 'issue', 'writeoff', 'transfer', 'adjustment', 'consumption')");
                         });
                 });
 
@@ -1206,6 +1428,47 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Erp101.Domain.Production.OperationConsumable", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("MaterialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_id");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_operation_consumables");
+
+                    b.HasIndex("MaterialId")
+                        .HasDatabaseName("ix_operation_consumables_material_id");
+
+                    b.HasIndex("OperationId", "MaterialId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_operation_consumables_operation_id_material_id");
+
+                    b.ToTable("operation_consumables", "production", t =>
+                        {
+                            t.HasCheckConstraint("ck_operation_consumables_quantity", "quantity > 0");
+                        });
+                });
+
             modelBuilder.Entity("Erp101.Domain.Production.OperationInput", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1248,7 +1511,7 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.ToTable("operation_inputs", "production", t =>
                         {
-                            t.HasCheckConstraint("ck_operation_inputs_kind", "kind IN ('component', 'operation')");
+                            t.HasCheckConstraint("ck_operation_inputs_kind", "kind IN ('component', 'operation', 'material')");
 
                             t.HasCheckConstraint("ck_operation_inputs_quantity", "quantity > 0");
                         });
@@ -1282,6 +1545,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("completed_quantity");
+
+                    b.Property<bool>("ConsumablesPosted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("consumables_posted");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1720,6 +1987,23 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_nodes_projects_project_id");
                 });
 
+            modelBuilder.Entity("Erp101.Domain.Bom.NodeMaterial", b =>
+                {
+                    b.HasOne("Erp101.Domain.Inventory.Material", null)
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_node_materials_materials_material_id");
+
+                    b.HasOne("Erp101.Domain.Bom.BomNode", null)
+                        .WithMany("Materials")
+                        .HasForeignKey("NodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_node_materials_nodes_node_id");
+                });
+
             modelBuilder.Entity("Erp101.Domain.Inventory.Material", b =>
                 {
                     b.HasOne("Erp101.Domain.Inventory.CatalogOption", null)
@@ -1733,6 +2017,44 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasForeignKey("NatureId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_materials_catalog_options_nature_id");
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Inventory.Requisition", b =>
+                {
+                    b.HasOne("Erp101.Domain.People.Department", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_requisitions_departments_department_id");
+
+                    b.HasOne("Erp101.Domain.Organization.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_requisitions_projects_project_id");
+
+                    b.HasOne("Erp101.Domain.Inventory.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_requisitions_warehouses_warehouse_id");
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Inventory.RequisitionLine", b =>
+                {
+                    b.HasOne("Erp101.Domain.Inventory.Material", null)
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_requisition_lines_materials_material_id");
+
+                    b.HasOne("Erp101.Domain.Inventory.Requisition", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("RequisitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_requisition_lines_requisitions_requisition_id");
                 });
 
             modelBuilder.Entity("Erp101.Domain.Inventory.Shelf", b =>
@@ -1776,6 +2098,18 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_stock_movements_materials_material_id");
+
+                    b.HasOne("Erp101.Domain.Production.RoutingOperation", null)
+                        .WithMany()
+                        .HasForeignKey("OperationId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_stock_movements_operations_operation_id");
+
+                    b.HasOne("Erp101.Domain.Inventory.Requisition", null)
+                        .WithMany()
+                        .HasForeignKey("RequisitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_stock_movements_requisitions_requisition_id");
 
                     b.HasOne("Erp101.Domain.Inventory.Shelf", null)
                         .WithMany()
@@ -1850,6 +2184,23 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_employees_roles_role_id");
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Production.OperationConsumable", b =>
+                {
+                    b.HasOne("Erp101.Domain.Inventory.Material", null)
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_operation_consumables_materials_material_id");
+
+                    b.HasOne("Erp101.Domain.Production.RoutingOperation", null)
+                        .WithMany("Consumables")
+                        .HasForeignKey("OperationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_operation_consumables_operations_operation_id");
                 });
 
             modelBuilder.Entity("Erp101.Domain.Production.OperationInput", b =>
@@ -1934,9 +2285,19 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_employee_tokens_employees_user_id");
                 });
 
+            modelBuilder.Entity("Erp101.Domain.Bom.BomNode", b =>
+                {
+                    b.Navigation("Materials");
+                });
+
             modelBuilder.Entity("Erp101.Domain.Inventory.Material", b =>
                 {
                     b.Navigation("Locations");
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Inventory.Requisition", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("Erp101.Domain.Inventory.Warehouse", b =>
@@ -1951,6 +2312,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Erp101.Domain.Production.RoutingOperation", b =>
                 {
+                    b.Navigation("Consumables");
+
                     b.Navigation("Inputs");
                 });
 #pragma warning restore 612, 618

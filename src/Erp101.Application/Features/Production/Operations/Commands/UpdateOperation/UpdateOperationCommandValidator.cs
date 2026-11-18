@@ -20,5 +20,11 @@ internal sealed class UpdateOperationCommandValidator : AbstractValidator<Update
         RuleFor(c => c.RunMinutesPerUnit).NotNegative();
         RuleFor(c => c.Inputs).NotNull();
         RuleForEach(c => c.Inputs).OperationInputs();
+        RuleFor(c => c.Consumables).NotNull();
+        RuleForEach(c => c.Consumables).ChildRules(c =>
+        {
+            c.RuleFor(x => x.MaterialId).NotEmpty();
+            c.RuleFor(x => x.Quantity).GreaterThan(0).WithMessage("كمية المستهلك يجب أن تكون أكبر من صفر.");
+        });
     }
 }

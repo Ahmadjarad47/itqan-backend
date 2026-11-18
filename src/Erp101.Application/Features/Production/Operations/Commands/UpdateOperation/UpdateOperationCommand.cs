@@ -4,7 +4,7 @@ using Erp101.Domain.Production;
 
 namespace Erp101.Application.Features.Production.Operations.Commands.UpdateOperation;
 
-/// <summary>The planning data and the inputs (replaced as a whole). Progress, completion and quality have their own commands.</summary>
+/// <summary>The planning data, the inputs and the consumables (each list replaced as a whole). Progress, completion and quality have their own commands.</summary>
 public sealed record UpdateOperationCommand(
     Guid Id,
     int Sequence,
@@ -23,4 +23,5 @@ public sealed record UpdateOperationCommand(
     decimal RunMinutesPerUnit,
     string Instructions,
     IReadOnlyList<OperationInputData> Inputs,
+    IReadOnlyList<OperationConsumableData> Consumables,
     uint ExpectedVersion) : ICommand<OperationResponse>;

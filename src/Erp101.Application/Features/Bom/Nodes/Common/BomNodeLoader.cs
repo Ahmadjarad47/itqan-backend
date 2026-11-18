@@ -20,7 +20,7 @@ internal static class BomNodeLoader
         }
 
         var nodes = forChange ? db.BomNodes : db.BomNodes.AsNoTracking();
-        var tree = new BomTree(await nodes.Where(n => n.ProjectId == projectId).ToListAsync(cancellationToken));
+        var tree = new BomTree(await nodes.Include(n => n.Materials).Where(n => n.ProjectId == projectId).ToListAsync(cancellationToken));
         return (tree.Node(nodeId), tree);
     }
 }

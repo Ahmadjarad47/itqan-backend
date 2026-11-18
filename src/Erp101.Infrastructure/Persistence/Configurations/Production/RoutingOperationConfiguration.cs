@@ -57,6 +57,9 @@ internal sealed class RoutingOperationConfiguration : IEntityTypeConfiguration<R
 
         builder.HasMany(o => o.Inputs).WithOne().HasForeignKey(i => i.OperationId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(o => o.Inputs).HasField("_inputs").UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.HasMany(o => o.Consumables).WithOne().HasForeignKey(c => c.OperationId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(o => o.Consumables).HasField("_consumables").UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 
     private static string Texts<TEnum>()

@@ -3,8 +3,8 @@ using Erp101.Domain.Bom;
 namespace Erp101.Application.Features.Bom.Nodes.Common;
 
 /// <summary>
-/// One component with where it sits in the tree: <see cref="Path"/> from the root down to it (for the breadcrumb)
-/// and its direct <see cref="Children"/>. <see cref="Version"/> is sent as the ETag.
+/// One component with where it sits in the tree: <see cref="Path"/> from the root down to it (for the breadcrumb),
+/// its direct <see cref="Children"/> and the raw <see cref="Materials"/> it uses (spec 05b). <see cref="Version"/> is sent as the ETag.
 /// </summary>
 public sealed record BomNodeResponse(
     Guid Id,
@@ -24,5 +24,6 @@ public sealed record BomNodeResponse(
     decimal QuantityPerEndProduct,
     IReadOnlyList<BomNodeLink> Path,
     IReadOnlyList<BomNodeChild> Children,
+    IReadOnlyList<NodeMaterialResponse> Materials,
     DateTimeOffset CreatedAt,
     uint Version);

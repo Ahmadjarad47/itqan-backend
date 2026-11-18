@@ -31,6 +31,9 @@ internal sealed class BomNodeConfiguration : IEntityTypeConfiguration<BomNode>
         builder.Property(n => n.Decision).HasConversion<KebabCaseEnumConverter<SourcingDecision>>().HasMaxLength(10);
         builder.Ignore(n => n.IsRoot);
 
+        builder.HasMany(n => n.Materials).WithOne().HasForeignKey(m => m.NodeId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(n => n.Materials).HasField("_materials").UsePropertyAccessMode(PropertyAccessMode.Field);
+
         builder.HasIndex(n => n.Code).IsUnique(); // B4
         builder.HasIndex(n => new { n.ProjectId, n.ParentId }); // building one project's tree
 

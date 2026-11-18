@@ -1,4 +1,5 @@
 using Erp101.Domain.Inventory;
+using Erp101.Domain.Production;
 using Erp101.Infrastructure.Persistence.Converters;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -31,10 +32,16 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
         builder.HasIndex(m => new { m.MaterialId, m.Date, m.At }); // the card's ledger, in order
         builder.HasIndex(m => m.WarehouseId);
         builder.HasIndex(m => m.TransferId);
+        builder.HasIndex(m => m.RequisitionId);
+        builder.HasIndex(m => m.OperationId);
 
         // S7: movements are never deleted, so what they point at stays (M5, W3, W4 check this first).
         builder.HasOne<Material>().WithMany().HasForeignKey(m => m.MaterialId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Warehouse>().WithMany().HasForeignKey(m => m.WarehouseId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Shelf>().WithMany().HasForeignKey(m => m.ShelfId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Requisition>().WithMany().HasForeignKey(m => m.RequisitionId).OnDelete(DeleteBehavior.Restrict);
+
+        // A deleted operation (with its component) keeps its consumption history; the link is cleared.
+        builder.HasOne<RoutingOperation>().WithMany().HasForeignKey(m => m.OperationId).OnDelete(DeleteBehavior.SetNull);
     }
 }

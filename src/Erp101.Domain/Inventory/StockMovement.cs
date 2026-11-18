@@ -59,6 +59,12 @@ public sealed class StockMovement : AuditableEntity
 
     public Guid? TransferId { get; private set; }
 
+    /// <summary>The requisition this issue served (spec 05b, Q7).</summary>
+    public Guid? RequisitionId { get; private set; }
+
+    /// <summary>The production operation that consumed it (spec 05b, P3).</summary>
+    public Guid? OperationId { get; private set; }
+
     public bool IsOutgoing => Quantity < 0;
 
     public static StockMovement Receipt(
@@ -79,7 +85,7 @@ public sealed class StockMovement : AuditableEntity
     /// <summary>An issue or a write-off from one location; its cost is set when posted (S4).</summary>
     public static StockMovement Outgoing(
         Guid materialId, StockMovementType type, Guid warehouseId, Guid? shelfId, decimal quantity, DateOnly date, DateTimeOffset at,
-        string documentNo, string reference, decimal? sellPrice)
+        string documentNo, string reference, decimal? sellPrice, Guid? requisitionId = null)
     {
         if (type is not (StockMovementType.Issue or StockMovementType.Writeoff))
         {
@@ -92,6 +98,19 @@ public sealed class StockMovement : AuditableEntity
             DocumentNo = documentNo.Trim(),
             Reference = reference.Trim(),
             SellPrice = sellPrice,
+            RequisitionId = requisitionId,
+        };
+    }
+
+    /// <summary>Spec 05b, P3: consumables taken from one place by a completed operation.</summary>
+    public static StockMovement Consumption(
+        Guid materialId, Guid operationId, Guid warehouseId, Guid? shelfId, decimal quantity, DateOnly date, DateTimeOffset at, string reference)
+    {
+        Positive(quantity);
+        return new StockMovement(materialId, StockMovementType.Consumption, -quantity, date, at, warehouseId, shelfId)
+        {
+            OperationId = operationId,
+            Reference = reference.Trim(),
         };
     }
 

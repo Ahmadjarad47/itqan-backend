@@ -21,7 +21,7 @@ internal static class RouteLoader
 
         var quantity = await db.Projects.Where(p => p.Id == node.ProjectId).Select(p => p.ProductionQuantity).SingleAsync(cancellationToken);
         var operations = forChange ? db.Operations : db.Operations.AsNoTracking();
-        var route = await operations.Include(o => o.Inputs).Where(o => o.NodeId == nodeId).OrderBy(o => o.Sequence).ToListAsync(cancellationToken);
+        var route = await operations.Include(o => o.Inputs).Include(o => o.Consumables).Where(o => o.NodeId == nodeId).OrderBy(o => o.Sequence).ToListAsync(cancellationToken);
         return new RouteContext(node, tree, quantity, route);
     }
 

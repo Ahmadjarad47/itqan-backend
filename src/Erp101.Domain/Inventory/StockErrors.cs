@@ -9,6 +9,10 @@ public static class StockErrors
     public static Error Insufficient(decimal available) => Error.Failure(
         "Stock.Insufficient", $"الرصيد غير كافٍ: المتاح {available:0.####} فقط.");
 
+    /// <summary>S2 for a named card (requisition issues, operation consumables).</summary>
+    public static Error InsufficientFor(string material, decimal available, decimal needed) => Error.Failure(
+        "Stock.Insufficient", $"رصيد «{material}» غير كافٍ: المطلوب {needed:0.####} والمتاح {available:0.####}.");
+
     /// <summary>S3.</summary>
     public static readonly Error InvalidLocation = Error.Failure(
         "Stock.InvalidLocation", "المستودع غير موجود، أو الرف لا يتبع هذا المستودع.");

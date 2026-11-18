@@ -19,7 +19,9 @@ internal static class StockMapping
         m.DocumentNo,
         m.Reference,
         m.ExpiryDate,
-        m.TransferId);
+        m.TransferId,
+        m.RequisitionId,
+        m.OperationId);
 
     public static StockPostedResponse Posted(this Material material, IEnumerable<StockMovement> movements) =>
         new(material.Id, material.Stock, material.UnitCost, [.. movements.Select(m => m.ToResponse())]);

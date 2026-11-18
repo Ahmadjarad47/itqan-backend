@@ -27,6 +27,10 @@ public static class OperationErrors
     public static readonly Error InvalidReworkTarget = Error.Failure(
         "Operation.InvalidReworkTarget", "عملية الرجوع يجب أن تكون عملية موجودة في نفس المسار، برقم لا يتجاوز رقم هذه العملية.");
 
+    /// <summary>Spec 05b, P2.</summary>
+    public static readonly Error InvalidConsumable = Error.Failure(
+        "Operation.InvalidConsumable", "المستهلك يجب أن يكون بطاقة من نوع «مواد مستهلكة»، ومرة واحدة في العملية.");
+
     /// <summary>R10.</summary>
     public static readonly Error InvalidInput = Error.Failure(
         "Operation.InvalidInput",

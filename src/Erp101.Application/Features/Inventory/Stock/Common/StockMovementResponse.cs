@@ -21,4 +21,6 @@ public sealed record StockMovementResponse(
     string DocumentNo,
     string Reference,
     DateOnly? ExpiryDate,
-    Guid? TransferId);
+    Guid? TransferId,
+    Guid? RequisitionId,
+    Guid? OperationId);

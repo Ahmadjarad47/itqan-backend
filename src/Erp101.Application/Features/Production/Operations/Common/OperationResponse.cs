@@ -26,6 +26,8 @@ public sealed record OperationResponse(
     decimal RunMinutesPerUnit,
     string Instructions,
     IReadOnlyList<OperationInputData> Inputs,
+    IReadOnlyList<OperationConsumableData> Consumables,
+    bool ConsumablesPosted,
     ProgressMode ProgressMode,
     decimal ProgressPercent,
     decimal CompletedQuantity,

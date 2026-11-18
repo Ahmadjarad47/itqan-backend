@@ -20,4 +20,5 @@ public sealed record UpdateOperationRequest(
     decimal SetupMinutes,
     decimal RunMinutesPerUnit,
     string? Instructions,
-    IReadOnlyList<OperationInputData>? Inputs);
+    IReadOnlyList<OperationInputData>? Inputs,
+    IReadOnlyList<OperationConsumableData>? Consumables);

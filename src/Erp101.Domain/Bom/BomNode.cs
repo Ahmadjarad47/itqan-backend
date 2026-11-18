@@ -13,11 +13,32 @@ public sealed class BomNode : AuditableEntity
     public const int NameMaxLength = 200;
     public const int DescriptionMaxLength = 2000;
 
+    private readonly List<NodeMaterial> _materials = [];
+
     private BomNode() { }
 
     private BomNode(Guid id) : base(id) { }
 
     public Guid ProjectId { get; private set; }
+
+    /// <summary>Raw materials the component uses directly (spec 05b). Changes bump <see cref="MaterialsRevision"/>.</summary>
+    public IReadOnlyCollection<NodeMaterial> Materials => _materials.AsReadOnly();
+
+    public int MaterialsRevision { get; private set; }
+
+    /// <summary>Spec 05b, P6: replaces the list; one entry per card. The cards are checked by the handler.</summary>
+    public void SetMaterials(IEnumerable<(Guid MaterialId, decimal Quantity)> materials)
+    {
+        var replacement = materials.Select(m => new NodeMaterial(Id, m.MaterialId, m.Quantity)).ToList();
+        if (replacement.Select(m => m.MaterialId).Distinct().Count() != replacement.Count)
+        {
+            throw new ArgumentException("A material appears more than once (P6).", nameof(materials));
+        }
+
+        _materials.Clear();
+        _materials.AddRange(replacement);
+        MaterialsRevision++;
+    }
 
     /// <summary>Null for the project's root (level 0, the end product).</summary>
     public Guid? ParentId { get; private set; }

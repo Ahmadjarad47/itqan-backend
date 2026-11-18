@@ -45,10 +45,21 @@ internal sealed class UpdateOperationCommandHandler(IApplicationDbContext db, IU
             return check.Error;
         }
 
+        var consumables = await OperationChecks.ConsumablesAllowedAsync(db, command.Consumables, cancellationToken);
+        if (consumables.IsFailure)
+        {
+            return consumables.Error;
+        }
+
         operation.UpdatePlan(plan);
         if (!SameInputs(operation, command.Inputs))
         {
             operation.SetInputs(command.Inputs.Select(i => (i.Kind, i.RefId, i.Quantity)));
+        }
+
+        if (!operation.Consumables.Select(c => (c.MaterialId, c.Quantity)).SequenceEqual(command.Consumables.Select(c => (c.MaterialId, c.Quantity))))
+        {
+            operation.SetConsumables(command.Consumables.Select(c => (c.MaterialId, c.Quantity)));
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -17,6 +17,7 @@ public sealed class RoutingOperation : AuditableEntity
     public const decimal ReworkProgressCap = 50;
 
     private readonly List<OperationInput> _inputs = [];
+    private readonly List<OperationConsumable> _consumables = [];
 
     private RoutingOperation() { }
 
@@ -85,6 +86,29 @@ public sealed class RoutingOperation : AuditableEntity
     public int InputsRevision { get; private set; }
 
     public IReadOnlyCollection<OperationInput> Inputs => _inputs.AsReadOnly();
+
+    /// <summary>Consumables per produced unit (spec 05b); deducted from stock once, on completion.</summary>
+    public IReadOnlyCollection<OperationConsumable> Consumables => _consumables.AsReadOnly();
+
+    /// <summary>Spec 05b, P3: true once the consumables were taken from stock; never again for this operation.</summary>
+    public bool ConsumablesPosted { get; private set; }
+
+    /// <summary>Spec 05b, P2: one entry per card. The card kinds are checked by the handler.</summary>
+    public void SetConsumables(IEnumerable<(Guid MaterialId, decimal Quantity)> consumables)
+    {
+        var replacement = consumables.Select(c => new OperationConsumable(Id, c.MaterialId, c.Quantity)).ToList();
+        if (replacement.Select(c => c.MaterialId).Distinct().Count() != replacement.Count)
+        {
+            throw new ArgumentException("A consumable appears more than once.", nameof(consumables));
+        }
+
+        _consumables.Clear();
+        _consumables.AddRange(replacement);
+        InputsRevision++;
+    }
+
+    /// <summary>Spec 05b, P3: the consumables were deducted (or, in the demo seed, are taken as already deducted).</summary>
+    public void MarkConsumablesPosted() => ConsumablesPosted = true;
 
     /// <summary>R14: not completed and past its latest finish.</summary>
     public bool IsLateOn(DateOnly today) => !Completed && LatestFinish < today;

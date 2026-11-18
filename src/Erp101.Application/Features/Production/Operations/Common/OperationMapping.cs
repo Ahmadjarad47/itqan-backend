@@ -24,6 +24,8 @@ internal static class OperationMapping
         o.RunMinutesPerUnit,
         o.Instructions,
         [.. o.Inputs.Select(i => new OperationInputData(i.Kind, i.RefId, i.Quantity))],
+        [.. o.Consumables.Select(c => new OperationConsumableData(c.MaterialId, c.Quantity))],
+        o.ConsumablesPosted,
         o.ProgressMode,
         o.ProgressPercent,
         o.CompletedQuantity,

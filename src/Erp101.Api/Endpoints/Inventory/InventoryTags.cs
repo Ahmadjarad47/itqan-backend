@@ -7,4 +7,6 @@ internal static class InventoryTags
     public const string Options = "المستودعات: القوائم المنسدلة";
     public const string Materials = "المستودعات: بطاقات المنتجات";
     public const string Stock = "المستودعات: الحركات";
+    public const string Requisitions = "المستودعات: طلبات الاحتياج";
+    public const string Reports = "المستودعات: اللوحة والتقارير";
 }

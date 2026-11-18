@@ -2,6 +2,7 @@ using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Domain.Common;
 using Erp101.Domain.Inventory;
+using Erp101.Domain.Production;
 using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Inventory.Materials.Commands.DeleteMaterial;
@@ -24,6 +25,15 @@ internal sealed class DeleteMaterialCommandHandler(IApplicationDbContext db, IUn
         if (await db.StockMovements.AnyAsync(m => m.MaterialId == material.Id, cancellationToken))
         {
             return MaterialErrors.HasMovements; // M5
+        }
+
+        var used = await db.Operations.AnyAsync(o => o.Consumables.Any(c => c.MaterialId == material.Id)
+                                                     || o.Inputs.Any(i => i.Kind == OperationInputKind.Material && i.RefId == material.Id), cancellationToken)
+                   || await db.BomNodes.AnyAsync(n => n.Materials.Any(m => m.MaterialId == material.Id), cancellationToken)
+                   || await db.Requisitions.AnyAsync(r => r.Lines.Any(l => l.MaterialId == material.Id), cancellationToken);
+        if (used)
+        {
+            return MaterialErrors.InUse; // spec 05b, P7
         }
 
         db.Materials.Remove(material);

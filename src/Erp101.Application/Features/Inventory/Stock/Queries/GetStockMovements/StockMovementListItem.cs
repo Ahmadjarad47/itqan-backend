@@ -23,4 +23,6 @@ public sealed record StockMovementListItem(
     string Reference,
     DateOnly? ExpiryDate,
     Guid? TransferId,
+    Guid? RequisitionId,
+    Guid? OperationId,
     Guid? CreatedBy);

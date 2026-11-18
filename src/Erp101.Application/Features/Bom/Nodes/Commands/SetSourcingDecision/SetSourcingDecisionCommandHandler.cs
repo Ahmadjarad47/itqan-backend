@@ -24,6 +24,6 @@ internal sealed class SetSourcingDecisionCommandHandler(IApplicationDbContext db
 
         node.Decide(command.Decision, command.PurchaseUnitPrice);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return node.ToResponse(tree);
+        return node.ToResponse(tree, await NodeMaterials.LoadAsync(db, node, cancellationToken));
     }
 }
