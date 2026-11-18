@@ -1,0 +1,139 @@
+### الجزء 05ب: طلبات الاحتياج والتقارير وربط الإنتاج
+### نفّذ الطلبات بالترتيب. الدخول أول شي بيحفظ التوكن بـ {{token}}.
+### الطلبات: inventory.view للقراءة، inventory.manage للكتابة. مستهلكات العملية: routing.edit. مواد المكوّن: bom.edit.
+### حالة الطلب: new | preparing | ready | delivered | cancelled. الفلتر بيقبل كمان open و overdue.
+
+@host = http://localhost:8080
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@factory.example", "password": "Admin12345" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### ─── اللوحة والتقارير ───────────────────────────────────────
+
+GET {{api}}/inventory/dashboard
+Authorization: Bearer {{token}}
+
+### الراكد: بطاقات ما طلع منها شي من 60 يوم أو أكتر
+GET {{api}}/inventory/reports/stagnant?days=60
+Authorization: Bearer {{token}}
+
+### الأكتر حركة بآخر 30 يوم
+GET {{api}}/inventory/reports/moving?days=30&limit=10
+Authorization: Bearer {{token}}
+
+### الحرج: نافد وتحت الحد وفوق الحد
+GET {{api}}/inventory/reports/critical
+Authorization: Bearer {{token}}
+
+### الصلاحية: دفعات بتنتهي خلال 30 يوم أو انتهت
+GET {{api}}/inventory/reports/expiring?days=30
+Authorization: Bearer {{token}}
+
+### ─── طلبات الاحتياج ─────────────────────────────────────────
+
+### الطلبات المتأخرة
+GET {{api}}/requisitions?status=overdue
+Authorization: Bearer {{token}}
+
+### بطاقة للطلب (من البيانات التجريبية: سلك اللحام)
+# @name wire
+GET {{api}}/materials?q=WIRE-08
+Authorization: Bearer {{token}}
+
+### طلب جديد من النظام: رقمه MR-<سنة>-NNN من الخادم
+# @name requisition
+POST {{api}}/requisitions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "origin": "system",
+  "requester": "خالد الشامي",
+  "requestDate": "2026-11-18",
+  "dueDate": "2026-11-21",
+  "notes": "لخط لحام الإطارات",
+  "lines": [{ "materialId": "{{wire.response.body.items[0].id}}", "quantity": 10, "note": "" }]
+}
+
+### الطلب مع المكان المقترح لكل سطر
+# @name current
+GET {{api}}/requisitions/{{requisition.response.body.id}}
+Authorization: Bearer {{token}}
+
+### جاري التجهيز
+# @name preparing
+PUT {{api}}/requisitions/{{requisition.response.body.id}}/status
+Authorization: Bearer {{token}}
+If-Match: {{current.response.headers.ETag}}
+Content-Type: application/json
+
+{ "status": "preparing" }
+
+### الصرف من المكان المقترح: الطلب بيصير delivered
+POST {{api}}/requisitions/{{requisition.response.body.id}}/issue
+Authorization: Bearer {{token}}
+If-Match: {{preparing.response.headers.ETag}}
+Content-Type: application/json
+
+{
+  "date": "2026-11-18",
+  "lines": [
+    {
+      "lineId": "{{current.response.body.lines[0].id}}",
+      "warehouseId": "{{current.response.body.lines[0].suggestedWarehouseId}}",
+      "shelfId": "{{current.response.body.lines[0].suggestedShelfId}}",
+      "quantity": 10,
+      "sellPrice": null
+    }
+  ]
+}
+
+### ─── ربط الإنتاج: مستهلكات العملية ───────────────────────────
+
+### عمليات مسار هيكل القاعدة ATL-1.1: الأولى إلها سلك لحام وغاز (0.6 كغ و40 لتر لكل قطعة)
+# @name frame
+GET {{api}}/projects/01970000-0000-7000-8005-000000000001/tree
+Authorization: Bearer {{token}}
+
+### حركات الاستهلاك اللي سجّلتها العمليات المنجزة
+GET {{api}}/stock/movements?type=consumption
+Authorization: Bearer {{token}}
+
+### ─── مواد المكوّن بالشجرة ──────────────────────────────────
+
+### مكوّن بالشجرة (مثلاً من الشجرة فوق) مع مواده
+# @name node
+GET {{api}}/nodes/{{frame.response.body.nodes[3].id}}
+Authorization: Bearer {{token}}
+
+### تبديل مواد المكوّن
+PUT {{api}}/nodes/{{frame.response.body.nodes[3].id}}/materials
+Authorization: Bearer {{token}}
+If-Match: {{node.response.headers.ETag}}
+Content-Type: application/json
+
+{ "materials": [{ "materialId": "{{wire.response.body.items[0].id}}", "quantity": 0.5 }] }
+
+### ─── أخطاء متوقعة ──────────────────────────────────────────
+
+### delivered مباشرة ← 422 Requisition.InvalidStatus (الصرف بس)
+PUT {{api}}/requisitions/{{requisition.response.body.id}}/status
+Authorization: Bearer {{token}}
+If-Match: {{preparing.response.headers.ETag}}
+Content-Type: application/json
+
+{ "status": "delivered" }
+
+### طلب ورقي بدون رقم ← 400
+POST {{api}}/requisitions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "origin": "paper", "requester": "x", "requestDate": "2026-11-18", "dueDate": "2026-11-18", "lines": [{ "materialId": "{{wire.response.body.items[0].id}}", "quantity": 1 }] }

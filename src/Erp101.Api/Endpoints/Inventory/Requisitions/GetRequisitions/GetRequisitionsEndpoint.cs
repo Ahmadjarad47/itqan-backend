@@ -21,10 +21,14 @@ internal sealed class GetRequisitionsEndpoint : IEndpoint
             {
                 var open = status == "open";
                 var overdue = status == "overdue";
-                var parsed = open || overdue ? null : KebabCaseEnum.ParseQuery<RequisitionStatus>(status, nameof(status), out var problem);
-                if (!open && !overdue && status is not null && parsed is null)
+                RequisitionStatus? parsed = null;
+                if (!open && !overdue)
                 {
-                    return KebabCaseEnum.ParseQuery<RequisitionStatus>(status, nameof(status), out var invalid) is null ? invalid! : Results.BadRequest();
+                    parsed = KebabCaseEnum.ParseQuery<RequisitionStatus>(status, nameof(status), out var problem);
+                    if (problem is not null)
+                    {
+                        return problem;
+                    }
                 }
 
                 var query = new GetRequisitionsQuery(parsed, open, overdue, warehouseId, projectId, new PageRequest(page, pageSize));
