@@ -199,6 +199,15 @@ public sealed class RoutingOperation : AuditableEntity
         DelayReason = onTime ? string.Empty : delayReason.Trim();
     }
 
+    /// <summary>Spec 07, T6: a task's progress raises the operation's, never lowers it; a completed operation is left alone.</summary>
+    public void RaiseProgress(decimal percent)
+    {
+        if (!Completed)
+        {
+            ProgressPercent = Math.Max(ProgressPercent, Math.Clamp(Math.Round(percent), 0, 100));
+        }
+    }
+
     /// <summary>
     /// R7: completing sets progress to 100% and the actual finish (given, else the existing one, else today); the
     /// operation is on time when it finished by its latest finish. Undoing clears the actual finish.

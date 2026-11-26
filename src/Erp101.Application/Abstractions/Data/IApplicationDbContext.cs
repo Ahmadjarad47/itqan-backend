@@ -4,6 +4,7 @@ using Erp101.Domain.Organization;
 using Erp101.Domain.People;
 using Erp101.Domain.Procurement;
 using Erp101.Domain.Production;
+using Erp101.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Abstractions.Data;
@@ -56,4 +57,11 @@ public interface IApplicationDbContext
     DbSet<Supplier> Suppliers { get; }
 
     DbSet<PurchaseRequest> PurchaseRequests { get; }
+
+    // Part 07 — tasks. Progress and history load through their task (Include); chat is outside the task's aggregate.
+    DbSet<WorkTask> Tasks { get; }
+
+    DbSet<TaskMessage> TaskMessages { get; }
+
+    DbSet<TaskChatRead> TaskChatReads { get; }
 }

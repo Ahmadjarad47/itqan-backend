@@ -6,6 +6,7 @@ using Erp101.Domain.Organization;
 using Erp101.Domain.People;
 using Erp101.Domain.Procurement;
 using Erp101.Domain.Production;
+using Erp101.Domain.Tasks;
 using Erp101.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -56,6 +57,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Supplier> Suppliers => Set<Supplier>();
 
     public DbSet<PurchaseRequest> PurchaseRequests => Set<PurchaseRequest>();
+
+    public DbSet<WorkTask> Tasks => Set<WorkTask>();
+
+    public DbSet<TaskMessage> TaskMessages => Set<TaskMessage>();
+
+    public DbSet<TaskChatRead> TaskChatReads => Set<TaskChatRead>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

@@ -2233,6 +2233,351 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Erp101.Domain.Tasks.TaskChatRead", b =>
+                {
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateTimeOffset>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.HasKey("TaskId", "EmployeeId")
+                        .HasName("pk_task_chat_reads");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_task_chat_reads_employee_id");
+
+                    b.ToTable("task_chat_reads", "tasks");
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Tasks.TaskEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid?>("ById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("by_id");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_task_events");
+
+                    b.HasIndex("ById")
+                        .HasDatabaseName("ix_task_events_by_id");
+
+                    b.HasIndex("TaskId")
+                        .HasDatabaseName("ix_task_events_task_id");
+
+                    b.ToTable("task_events", "tasks", t =>
+                        {
+                            t.HasCheckConstraint("ck_task_events_status", "status IN ('sent', 'accepted', 'rejected', 'active', 'completed')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Tasks.TaskMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("text");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_task_messages");
+
+                    b.HasIndex("AuthorId")
+                        .HasDatabaseName("ix_task_messages_author_id");
+
+                    b.HasIndex("TaskId", "At")
+                        .HasDatabaseName("ix_task_messages_task_id_at");
+
+                    b.ToTable("task_messages", "tasks", t =>
+                        {
+                            t.HasCheckConstraint("ck_task_messages_text", "length(text) BETWEEN 1 AND 2000");
+                        });
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Tasks.TaskProgressEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<decimal>("CompletedQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("completed_quantity");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<bool>("QualityOk")
+                        .HasColumnType("boolean")
+                        .HasColumnName("quality_ok");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_task_progress");
+
+                    b.HasIndex("TaskId")
+                        .HasDatabaseName("ix_task_progress_task_id");
+
+                    b.ToTable("task_progress", "tasks", t =>
+                        {
+                            t.HasCheckConstraint("ck_task_progress_quantity", "completed_quantity >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Tasks.WorkTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Archived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("archived");
+
+                    b.Property<Guid>("AssigneeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignee_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("NodeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("node_id");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid?>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid?>("PurchaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("purchase_id");
+
+                    b.Property<string>("PurchaseStage")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("purchase_stage");
+
+                    b.Property<string>("RejectNote")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("reject_note");
+
+                    b.Property<string>("RejectReason")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("reject_reason");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<bool>("SeenByAssignee")
+                        .HasColumnType("boolean")
+                        .HasColumnName("seen_by_assignee");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal>("TargetQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("target_quantity");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tasks");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_tasks_created_by_id");
+
+                    b.HasIndex("DepartmentId")
+                        .HasDatabaseName("ix_tasks_department_id");
+
+                    b.HasIndex("NodeId")
+                        .HasDatabaseName("ix_tasks_node_id");
+
+                    b.HasIndex("Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tasks_number");
+
+                    b.HasIndex("OperationId")
+                        .HasDatabaseName("ix_tasks_operation_id");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_tasks_project_id");
+
+                    b.HasIndex("PurchaseId")
+                        .HasDatabaseName("ix_tasks_purchase_id");
+
+                    b.HasIndex("AssigneeId", "Status")
+                        .HasDatabaseName("ix_tasks_assignee_id_status");
+
+                    b.ToTable("tasks", "tasks", t =>
+                        {
+                            t.HasCheckConstraint("ck_tasks_dates", "end_date >= start_date");
+
+                            t.HasCheckConstraint("ck_tasks_kind", "kind IN ('operation', 'purchase', 'custom')");
+
+                            t.HasCheckConstraint("ck_tasks_links", "(kind = 'operation' AND node_id IS NOT NULL AND operation_id IS NOT NULL AND purchase_id IS NULL AND purchase_stage IS NULL) OR (kind = 'purchase' AND node_id IS NOT NULL AND purchase_id IS NOT NULL AND purchase_stage IS NOT NULL AND operation_id IS NULL) OR (kind = 'custom' AND operation_id IS NULL AND purchase_id IS NULL AND purchase_stage IS NULL AND title <> '')");
+
+                            t.HasCheckConstraint("ck_tasks_purchase_stage", "purchase_stage IS NULL OR purchase_stage IN ('technical-info', 'market-research', 'rfq-sent', 'options-presented', 'mcdm-decision', 'po-created', 'lead-time', 'delivered', 'quality-control', 'warehouse-receipt')");
+
+                            t.HasCheckConstraint("ck_tasks_reject_reason", "reject_reason IS NULL OR reject_reason IN ('time', 'department', 'other')");
+
+                            t.HasCheckConstraint("ck_tasks_status", "status IN ('sent', 'accepted', 'rejected', 'active', 'completed')");
+
+                            t.HasCheckConstraint("ck_tasks_target", "target_quantity > 0");
+                        });
+                });
+
             modelBuilder.Entity("Erp101.Infrastructure.Authentication.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2781,6 +3126,113 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_workstations_departments_department_id");
                 });
 
+            modelBuilder.Entity("Erp101.Domain.Tasks.TaskChatRead", b =>
+                {
+                    b.HasOne("Erp101.Domain.People.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_task_chat_reads_employees_employee_id");
+
+                    b.HasOne("Erp101.Domain.Tasks.WorkTask", null)
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_task_chat_reads_tasks_task_id");
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Tasks.TaskEvent", b =>
+                {
+                    b.HasOne("Erp101.Domain.People.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("ById")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_task_events_employees_by_id");
+
+                    b.HasOne("Erp101.Domain.Tasks.WorkTask", null)
+                        .WithMany("History")
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_task_events_tasks_task_id");
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Tasks.TaskMessage", b =>
+                {
+                    b.HasOne("Erp101.Domain.People.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_task_messages_employees_author_id");
+
+                    b.HasOne("Erp101.Domain.Tasks.WorkTask", null)
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_task_messages_tasks_task_id");
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Tasks.TaskProgressEntry", b =>
+                {
+                    b.HasOne("Erp101.Domain.Tasks.WorkTask", null)
+                        .WithMany("Progress")
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_task_progress_tasks_task_id");
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Tasks.WorkTask", b =>
+                {
+                    b.HasOne("Erp101.Domain.People.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("AssigneeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tasks_employees_assignee_id");
+
+                    b.HasOne("Erp101.Domain.People.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_tasks_employees_created_by_id");
+
+                    b.HasOne("Erp101.Domain.People.Department", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tasks_departments_department_id");
+
+                    b.HasOne("Erp101.Domain.Bom.BomNode", null)
+                        .WithMany()
+                        .HasForeignKey("NodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_tasks_nodes_node_id");
+
+                    b.HasOne("Erp101.Domain.Production.RoutingOperation", null)
+                        .WithMany()
+                        .HasForeignKey("OperationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_tasks_operations_operation_id");
+
+                    b.HasOne("Erp101.Domain.Organization.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_tasks_projects_project_id");
+
+                    b.HasOne("Erp101.Domain.Procurement.PurchaseRequest", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_tasks_purchase_requests_purchase_id");
+                });
+
             modelBuilder.Entity("Erp101.Infrastructure.Authentication.RefreshToken", b =>
                 {
                     b.HasOne("Erp101.Domain.People.Employee", null)
@@ -2860,6 +3312,13 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.Navigation("Consumables");
 
                     b.Navigation("Inputs");
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Tasks.WorkTask", b =>
+                {
+                    b.Navigation("History");
+
+                    b.Navigation("Progress");
                 });
 #pragma warning restore 612, 618
         }

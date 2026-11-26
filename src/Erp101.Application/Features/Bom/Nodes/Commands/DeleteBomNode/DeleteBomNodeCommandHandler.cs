@@ -3,6 +3,7 @@ using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Bom.Nodes.Common;
 using Erp101.Application.Features.Procurement.Purchases.Common;
 using Erp101.Application.Features.Production.Operations.Common;
+using Erp101.Application.Features.Tasks.Tasks.Common;
 using Erp101.Domain.Bom;
 using Erp101.Domain.Common;
 
@@ -37,6 +38,7 @@ internal sealed class DeleteBomNodeCommandHandler(IApplicationDbContext db, IUni
         var removed = tree.Descendants(node.Id).Append(node).ToList(); // B3
         await RoutingCleanup.RemoveForNodesAsync(db, [.. removed.Select(n => n.Id)], cancellationToken);
         await ComponentPurchases.RemoveForAsync(db, [.. removed.Select(n => n.Id)], projectId: null, cancellationToken); // spec 06, R12
+        await TaskCleanup.RemoveForAsync(db, [.. removed.Select(n => n.Id)], projectId: null, [], [], cancellationToken); // spec 07, T11
         db.BomNodes.RemoveRange(removed);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new DeleteBomNodeResponse(node.ParentId!.Value, removed.Count);

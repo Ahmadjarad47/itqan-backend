@@ -1,6 +1,7 @@
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Production.Operations.Common;
+using Erp101.Application.Features.Tasks.Tasks.Common;
 using Erp101.Domain.Common;
 using Erp101.Domain.Production;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +24,7 @@ internal sealed class DeleteOperationCommandHandler(IApplicationDbContext db, IU
         }
 
         await RoutingCleanup.RemoveAsync(db, [operation], deletedNodeIds: [], cancellationToken);
+        await TaskCleanup.RemoveForAsync(db, [], projectId: null, [operation.Id], [], cancellationToken); // spec 07, T11
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }

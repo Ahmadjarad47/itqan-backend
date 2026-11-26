@@ -35,6 +35,12 @@ internal sealed class DeleteDepartmentCommandHandler(IApplicationDbContext db, I
             return DepartmentErrors.HasProduction(workstations, operations);
         }
 
+        var tasks = await db.Tasks.CountAsync(t => t.DepartmentId == command.Id, cancellationToken);
+        if (tasks > 0)
+        {
+            return DepartmentErrors.HasTasks(tasks);
+        }
+
         db.Departments.Remove(department);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Success();

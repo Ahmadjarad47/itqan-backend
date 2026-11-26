@@ -1,0 +1,218 @@
+### Part 07: Tasks and chat
+### Run the requests in order. Logging in saves the token in {{token}} (the administrator can do both the manager's and the employee's parts).
+### Manager (tasks.manage): list, create, re-send, archive, delete. Employee (tasks.own, and being the task's assignee): seen, accept, return, start, progress, complete.
+### Read one task and its chat: the assignee, or anyone with tasks.manage. Changes send If-Match with the ETag of the last response; chat needs none.
+### Kind: operation | purchase | custom. Status: sent | accepted | rejected | active | completed. Reject reason: time | department | other.
+
+@host = http://localhost:8080
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@factory.example", "password": "Admin12345" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### ─── Lists ──────────────────────────────────────────────────
+
+### The manager's list: newest first, paged, with counts per status. archived=true lists the archive; overdue=true keeps late ones
+GET {{api}}/tasks?status=active
+Authorization: Bearer {{token}}
+
+###
+GET {{api}}/tasks?kind=operation&overdue=true
+Authorization: Bearer {{token}}
+
+### The caller's own tasks (not archived), each with the caller's unread chat count
+GET {{api}}/tasks/mine
+Authorization: Bearer {{token}}
+
+### ─── Sending a task ─────────────────────────────────────────
+
+# @name departments
+GET {{api}}/departments
+Authorization: Bearer {{token}}
+
+###
+# @name employees
+GET {{api}}/employees?departmentId={{departments.response.body.$[0].id}}
+Authorization: Bearer {{token}}
+
+### A custom task, not linked to any project. Number TSK-<year>-NNN comes from the server. The assignee must belong to the department.
+# @name task
+POST {{api}}/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "kind": "custom",
+  "title": "جرد أدوات الورشة",
+  "description": "جرد جميع الأدوات وتحديث سجل الصيانة",
+  "departmentId": "{{departments.response.body.$[0].id}}",
+  "assigneeId": "{{employees.response.body.items[0].id}}",
+  "startDate": "2026-11-27",
+  "endDate": "2026-11-30",
+  "notes": ""
+}
+
+### An operation task: pass the operation id from GET /nodes/{id}/operations. The component and project follow; the target defaults to the lot size.
+# @name tree
+GET {{api}}/projects/01970000-0000-7000-8005-000000000001/tree
+Authorization: Bearer {{token}}
+
+###
+# @name operations
+GET {{api}}/nodes/{{tree.response.body.nodes[3].id}}/operations
+Authorization: Bearer {{token}}
+
+###
+# @name operationTask
+POST {{api}}/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "kind": "operation",
+  "operationId": "{{operations.response.body.operations[0].id}}",
+  "departmentId": "{{departments.response.body.$[0].id}}",
+  "assigneeId": "{{employees.response.body.items[0].id}}",
+  "startDate": "2026-11-27",
+  "endDate": "2026-12-02"
+}
+
+### A purchase task: a component that already has a purchase request, and a stage not done yet
+POST {{api}}/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "kind": "purchase",
+  "nodeId": "{{tree.response.body.nodes[3].id}}",
+  "purchaseStage": "rfq-sent",
+  "departmentId": "{{departments.response.body.$[0].id}}",
+  "assigneeId": "{{employees.response.body.items[0].id}}",
+  "startDate": "2026-11-27",
+  "endDate": "2026-11-30"
+}
+
+### ─── The assignee's side (sign in as the assignee, or as the administrator for a task assigned to you) ───
+
+# @name current
+GET {{api}}/tasks/{{task.response.body.id}}
+Authorization: Bearer {{token}}
+
+### Opening it clears the "new task" notice; no If-Match
+POST {{api}}/tasks/{{task.response.body.id}}/seen
+Authorization: Bearer {{token}}
+
+###
+# @name accepted
+POST {{api}}/tasks/{{task.response.body.id}}/accept
+Authorization: Bearer {{token}}
+If-Match: {{current.response.headers.ETag}}
+
+###
+# @name started
+POST {{api}}/tasks/{{task.response.body.id}}/start
+Authorization: Bearer {{token}}
+If-Match: {{accepted.response.headers.ETag}}
+
+### A batch of work, only while active. An operation task also raises its operation's progress (never lowers it).
+# @name logged
+POST {{api}}/tasks/{{task.response.body.id}}/progress
+Authorization: Bearer {{token}}
+If-Match: {{started.response.headers.ETag}}
+Content-Type: application/json
+
+{ "completedQuantity": 1, "qualityOk": true, "note": "تم جرد نصف الأدوات" }
+
+### ─── Chat: outside the task's version (no If-Match, the ETag does not change) ───
+
+###
+POST {{api}}/tasks/{{task.response.body.id}}/messages
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "text": "هل أنهيت الجرد؟" }
+
+###
+GET {{api}}/tasks/{{task.response.body.id}}/messages
+Authorization: Bearer {{token}}
+
+### Everything read so far; the caller's unread count for this task goes to zero
+POST {{api}}/tasks/{{task.response.body.id}}/messages/read
+Authorization: Bearer {{token}}
+
+### ─── Completing ─────────────────────────────────────────────
+
+### Final. For an operation task the operation is completed in the same save and its consumables leave the stock; a short card refuses both (422 Stock.Insufficient)
+# @name completed
+POST {{api}}/tasks/{{task.response.body.id}}/complete
+Authorization: Bearer {{token}}
+If-Match: {{logged.response.headers.ETag}}
+
+### ─── The manager again: archive ─────────────────────────────
+
+# @name archived
+PUT {{api}}/tasks/{{task.response.body.id}}/archived
+Authorization: Bearer {{token}}
+If-Match: {{completed.response.headers.ETag}}
+Content-Type: application/json
+
+{ "archived": true }
+
+### ─── Returning and sending again ────────────────────────────
+
+# @name second
+POST {{api}}/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "kind": "custom",
+  "title": "مهمة للإرجاع",
+  "departmentId": "{{departments.response.body.$[0].id}}",
+  "assigneeId": "{{employees.response.body.items[0].id}}",
+  "startDate": "2026-11-27",
+  "endDate": "2026-11-29"
+}
+
+### The assignee returns it with a reason (a note is required for "other")
+# @name returned
+POST {{api}}/tasks/{{second.response.body.id}}/return
+Authorization: Bearer {{token}}
+If-Match: {{second.response.headers.ETag}}
+Content-Type: application/json
+
+{ "reason": "department", "note": "ليست من اختصاص قسمنا" }
+
+### The manager sends it again, to the same or another person of a department
+POST {{api}}/tasks/{{second.response.body.id}}/resend
+Authorization: Bearer {{token}}
+If-Match: {{returned.response.headers.ETag}}
+Content-Type: application/json
+
+{ "departmentId": "{{departments.response.body.$[0].id}}", "assigneeId": "{{employees.response.body.items[0].id}}", "note": "إلى زميل" }
+
+### ─── Expected errors ────────────────────────────────────────
+
+### Out of order: 422 Task.InvalidStatus (the task is completed)
+POST {{api}}/tasks/{{task.response.body.id}}/start
+Authorization: Bearer {{token}}
+If-Match: {{archived.response.headers.ETag}}
+
+### Not the assignee: 403 Task.NotAssignee (use a task assigned to someone else)
+POST {{api}}/tasks/{{second.response.body.id}}/accept
+Authorization: Bearer {{token}}
+If-Match: {{second.response.headers.ETag}}
+
+### Returning for "other" without a note: 400
+POST {{api}}/tasks/{{second.response.body.id}}/return
+Authorization: Bearer {{token}}
+If-Match: {{second.response.headers.ETag}}
+Content-Type: application/json
+
+{ "reason": "other" }

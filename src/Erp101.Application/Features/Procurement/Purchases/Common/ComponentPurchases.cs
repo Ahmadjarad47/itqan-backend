@@ -1,4 +1,5 @@
 using Erp101.Application.Abstractions.Data;
+using Erp101.Application.Features.Tasks.Tasks.Common;
 using Erp101.Domain.Bom;
 using Erp101.Domain.Procurement;
 using Microsoft.EntityFrameworkCore;
@@ -41,6 +42,7 @@ internal static class ComponentPurchases
 
         if (existing.EnsureDeletable().IsSuccess)
         {
+            await TaskCleanup.RemoveForAsync(db, [], projectId: null, [], [existing.Id], cancellationToken); // spec 07, T11
             db.PurchaseRequests.Remove(existing);
             return null;
         }
