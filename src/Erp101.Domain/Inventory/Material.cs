@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Erp101.Domain.Bom;
 using Erp101.Domain.Common;
+using Erp101.Domain.CustomFields;
 
 namespace Erp101.Domain.Inventory;
 
@@ -8,7 +10,7 @@ namespace Erp101.Domain.Inventory;
 /// <see cref="StockPosting"/>) and bumps <see cref="StockRevision"/>, so two movements saved at the same moment on the
 /// same card conflict instead of overwriting each other's balance.
 /// </summary>
-public sealed class Material : AuditableEntity
+public sealed class Material : AuditableEntity, ICustomizable
 {
     public const int CodeMaxLength = 40;
     public const int NameMaxLength = 200;
@@ -19,6 +21,11 @@ public sealed class Material : AuditableEntity
     private Material() { }
 
     private Material(Guid id) : base(id) { }
+
+    /// <summary>Custom field values keyed by definition id (spec 08).</summary>
+    public IReadOnlyDictionary<string, JsonElement> CustomFields { get; private set; } = CustomFieldValues.None;
+
+    public void SetCustomFields(IReadOnlyDictionary<string, JsonElement> values) => CustomFields = values;
 
     /// <summary>Unique (M1), e.g. RAW-MEC-0007.</summary>
     public string Code { get; private set; } = string.Empty;

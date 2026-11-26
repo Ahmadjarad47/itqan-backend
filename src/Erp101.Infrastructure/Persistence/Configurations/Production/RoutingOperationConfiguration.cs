@@ -1,3 +1,4 @@
+using Erp101.Infrastructure.Persistence.Configurations.CustomFields;
 using Erp101.Domain.Bom;
 using Erp101.Domain.People;
 using Erp101.Domain.Production;
@@ -26,6 +27,7 @@ internal sealed class RoutingOperationConfiguration : IEntityTypeConfiguration<R
         });
 
         builder.HasKey(o => o.Id);
+        builder.HasCustomFields();
         builder.Property(o => o.Name).HasMaxLength(RoutingOperation.NameMaxLength);
         builder.Property(o => o.Description).HasMaxLength(RoutingOperation.TextMaxLength);
         builder.Property(o => o.Instructions).HasMaxLength(RoutingOperation.TextMaxLength);

@@ -1,6 +1,22 @@
-# ERP101 Backend (.NET 10)
+# Itqan Backend — إتقان: منصة تخطيط التصنيع (.NET 10)
 
-Clean Architecture + CQRS (Mediator) + PostgreSQL + Redis. Design reference: `docs/architecture/SYSTEM-DESIGN.md` in the frontend repo (`../erp101`).
+**From product tree to finished product.** REST API for **Itqan**, a manufacturing planning platform.
+
+> Front end: [`itqan-web`](https://github.com/Ahmadjarad47/itqan-web) (Angular 22). The code keeps its original `Erp101.*` project names.
+
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white) ![Redis](https://img.shields.io/badge/Redis-DC382D?logo=redis&logoColor=white) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
+## The idea
+
+A manufacturer building a complex product has to answer the same questions for thousands of parts: *what is it made of, what does it cost, do we make it or buy it, who supplies it, when is it produced, and is it in stock?* Usually those answers sit in separate spreadsheets that never agree.
+
+**Itqan** (إتقان, "mastery and precision in craft") connects them all through the **product tree (BOM)**: engineering → live cost roll-up → MAKE/BUY decision (MCDM) → a 10-stage purchasing workflow with RFQs and supplier comparison → production routing and scheduling → warehouses with FIFO costing → tasks, roles and custom fields.
+
+**Modules:** organization & people · programs & projects · BOM · production · warehouses & requisitions · procurement (suppliers, purchase requests, quotes, MCDM, warehouse receipt) · tasks & chat · custom fields. Each one is delivered spec → domain → storage → application → API ([pipeline](docs/MODULE-PIPELINE.md)).
+
+## Architecture
+
+Clean Architecture + CQRS (Mediator) + PostgreSQL + Redis.
 
 ## Layers
 

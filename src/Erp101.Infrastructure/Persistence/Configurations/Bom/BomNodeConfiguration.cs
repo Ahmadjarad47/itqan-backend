@@ -1,3 +1,4 @@
+using Erp101.Infrastructure.Persistence.Configurations.CustomFields;
 using Erp101.Domain.Bom;
 using Erp101.Domain.Organization;
 using Erp101.Domain.People;
@@ -21,6 +22,7 @@ internal sealed class BomNodeConfiguration : IEntityTypeConfiguration<BomNode>
         });
 
         builder.HasKey(n => n.Id);
+        builder.HasCustomFields();
         builder.Property(n => n.Code).HasMaxLength(BomNode.CodeMaxLength);
         builder.Property(n => n.Name).HasMaxLength(BomNode.NameMaxLength);
         builder.Property(n => n.Description).HasMaxLength(BomNode.DescriptionMaxLength);

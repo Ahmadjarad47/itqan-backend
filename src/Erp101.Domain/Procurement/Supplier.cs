@@ -1,9 +1,11 @@
+using System.Text.Json;
 using Erp101.Domain.Common;
+using Erp101.Domain.CustomFields;
 
 namespace Erp101.Domain.Procurement;
 
 /// <summary>A supplier of the factory. Name is unique; rating 1 to 5.</summary>
-public sealed class Supplier : AuditableEntity
+public sealed class Supplier : AuditableEntity, ICustomizable
 {
     public const int NameMaxLength = 150;
     public const int CategoryMaxLength = 100;
@@ -15,6 +17,11 @@ public sealed class Supplier : AuditableEntity
     private Supplier() { }
 
     private Supplier(Guid id) : base(id) { }
+
+    /// <summary>Custom field values keyed by definition id (spec 08).</summary>
+    public IReadOnlyDictionary<string, JsonElement> CustomFields { get; private set; } = CustomFieldValues.None;
+
+    public void SetCustomFields(IReadOnlyDictionary<string, JsonElement> values) => CustomFields = values;
 
     public string Name { get; private set; } = string.Empty;
 

@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Erp101.Domain.Common;
+using Erp101.Domain.CustomFields;
 
 namespace Erp101.Domain.Bom;
 
@@ -7,7 +9,7 @@ namespace Erp101.Domain.Bom;
 /// node's depth (<see cref="BomTree"/>). Each node is its own record with its own version (ETag), so two
 /// people editing different components of the same tree never conflict.
 /// </summary>
-public sealed class BomNode : AuditableEntity
+public sealed class BomNode : AuditableEntity, ICustomizable
 {
     public const int CodeMaxLength = 40;
     public const int NameMaxLength = 200;
@@ -18,6 +20,11 @@ public sealed class BomNode : AuditableEntity
     private BomNode() { }
 
     private BomNode(Guid id) : base(id) { }
+
+    /// <summary>Custom field values keyed by definition id (spec 08).</summary>
+    public IReadOnlyDictionary<string, JsonElement> CustomFields { get; private set; } = CustomFieldValues.None;
+
+    public void SetCustomFields(IReadOnlyDictionary<string, JsonElement> values) => CustomFields = values;
 
     public Guid ProjectId { get; private set; }
 

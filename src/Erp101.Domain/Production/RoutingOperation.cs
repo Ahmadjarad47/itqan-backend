@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Erp101.Domain.Common;
+using Erp101.Domain.CustomFields;
 
 namespace Erp101.Domain.Production;
 
@@ -6,7 +8,7 @@ namespace Erp101.Domain.Production;
 /// One step of a make component's manufacturing route (10, 20, 30…). Each operation has its own version (ETag);
 /// its inputs belong to it and bump <see cref="InputsRevision"/>, so the version changes with them.
 /// </summary>
-public sealed class RoutingOperation : AuditableEntity
+public sealed class RoutingOperation : AuditableEntity, ICustomizable
 {
     public const int NameMaxLength = 200;
     public const int TextMaxLength = 2000;
@@ -22,6 +24,11 @@ public sealed class RoutingOperation : AuditableEntity
     private RoutingOperation() { }
 
     private RoutingOperation(Guid id) : base(id) { }
+
+    /// <summary>Custom field values keyed by definition id (spec 08).</summary>
+    public IReadOnlyDictionary<string, JsonElement> CustomFields { get; private set; } = CustomFieldValues.None;
+
+    public void SetCustomFields(IReadOnlyDictionary<string, JsonElement> values) => CustomFields = values;
 
     public Guid NodeId { get; private set; }
 

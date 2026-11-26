@@ -1,3 +1,4 @@
+using Erp101.Infrastructure.Persistence.Configurations.CustomFields;
 using System.Text.Json;
 using Erp101.Domain.Bom;
 using Erp101.Domain.Inventory;
@@ -29,6 +30,7 @@ internal sealed class PurchaseRequestConfiguration : IEntityTypeConfiguration<Pu
         });
 
         builder.HasKey(p => p.Id);
+        builder.HasCustomFields();
         builder.Property(p => p.Number).HasMaxLength(PurchaseRequest.NumberMaxLength);
         builder.Property(p => p.Title).HasMaxLength(PurchaseRequest.TitleMaxLength);
         builder.Property(p => p.Quantity).HasPrecision(18, 4);

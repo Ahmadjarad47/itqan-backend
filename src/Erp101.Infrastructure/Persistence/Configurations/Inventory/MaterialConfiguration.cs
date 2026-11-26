@@ -1,3 +1,4 @@
+using Erp101.Infrastructure.Persistence.Configurations.CustomFields;
 using Erp101.Domain.Bom;
 using Erp101.Domain.Inventory;
 using Erp101.Infrastructure.Persistence.Converters;
@@ -22,6 +23,7 @@ internal sealed class MaterialConfiguration : IEntityTypeConfiguration<Material>
         });
 
         builder.HasKey(m => m.Id);
+        builder.HasCustomFields();
         builder.Property(m => m.Code).HasMaxLength(Material.CodeMaxLength);
         builder.Property(m => m.Name).HasMaxLength(Material.NameMaxLength);
         builder.Property(m => m.Notes).HasMaxLength(Material.NotesMaxLength);

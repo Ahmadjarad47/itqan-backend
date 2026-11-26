@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Erp101.Domain.Bom;
 using Erp101.Domain.Common;
+using Erp101.Domain.CustomFields;
 
 namespace Erp101.Domain.Procurement;
 
@@ -8,7 +10,7 @@ namespace Erp101.Domain.Procurement;
 /// matrix): every change goes through here and bumps <see cref="Revision"/>, so the request's version (ETag) covers them.
 /// Once the warehouse receipt is done the request is frozen (R10). Rule numbers refer to docs/modules/06-procurement.md §4.
 /// </summary>
-public sealed class PurchaseRequest : AuditableEntity
+public sealed class PurchaseRequest : AuditableEntity, ICustomizable
 {
     public const int NumberMaxLength = 30;
     public const int TitleMaxLength = 200;
@@ -22,6 +24,11 @@ public sealed class PurchaseRequest : AuditableEntity
     private PurchaseRequest() { }
 
     private PurchaseRequest(Guid id) : base(id) { }
+
+    /// <summary>Custom field values keyed by definition id (spec 08). Descriptive, so a received (frozen) request can still change them.</summary>
+    public IReadOnlyDictionary<string, JsonElement> CustomFields { get; private set; } = CustomFieldValues.None;
+
+    public void SetCustomFields(IReadOnlyDictionary<string, JsonElement> values) => CustomFields = values;
 
     public string Number { get; private set; } = string.Empty;
 
