@@ -5,8 +5,8 @@ using Erp101.Domain.Bom;
 namespace Erp101.Application.Features.Bom.Nodes.Commands.SetSourcingDecision;
 
 /// <summary>
-/// Make, buy or undecided (null), and the purchase unit price (bom.decide). For now the decision is only stored;
-/// part 06 reacts to <see cref="SourcingDecided"/> to open or drop the purchase request.
+/// Make, buy or undecided (null), and the purchase unit price (bom.decide). In the same save, <b>buy</b> opens the component's
+/// purchase request and <b>make</b> or undecided drops it while no stage is done (spec 06, R2); its id comes back as <c>purchaseId</c>.
 /// </summary>
 public sealed record SetSourcingDecisionCommand(Guid Id, SourcingDecision? Decision, decimal? PurchaseUnitPrice, uint ExpectedVersion)
     : ICommand<BomNodeResponse>;

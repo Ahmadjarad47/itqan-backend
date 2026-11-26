@@ -25,4 +25,6 @@ public sealed record StockMovementListItem(
     Guid? TransferId,
     Guid? RequisitionId,
     Guid? OperationId,
+    Guid? SupplierId,
+    Guid? PurchaseId,
     Guid? CreatedBy);

@@ -45,6 +45,8 @@ internal sealed class GetStockMovementsQueryHandler(IApplicationDbContext db) : 
                     m.TransferId,
                     m.RequisitionId,
                     m.OperationId,
+                    m.SupplierId,
+                    m.PurchaseId,
                     m.CreatedBy))
             .Skip(query.Page.Skip)
             .Take(query.Page.Take)

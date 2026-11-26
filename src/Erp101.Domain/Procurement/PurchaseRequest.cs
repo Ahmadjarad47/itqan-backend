@@ -1,0 +1,448 @@
+using Erp101.Domain.Bom;
+using Erp101.Domain.Common;
+
+namespace Erp101.Domain.Procurement;
+
+/// <summary>
+/// A purchase request (طلب شراء) walking the 10 stages. Aggregate root of its stages, contacts and quotes (and the MCDM
+/// matrix): every change goes through here and bumps <see cref="Revision"/>, so the request's version (ETag) covers them.
+/// Once the warehouse receipt is done the request is frozen (R10). Rule numbers refer to docs/modules/06-procurement.md §4.
+/// </summary>
+public sealed class PurchaseRequest : AuditableEntity
+{
+    public const int NumberMaxLength = 30;
+    public const int TitleMaxLength = 200;
+    public const int CorrectiveActionMaxLength = 1000;
+    public const int StageCount = 10;
+
+    private readonly List<PurchaseStage> _stages = [];
+    private readonly List<SupplierContact> _contacts = [];
+    private readonly List<SupplierQuote> _quotes = [];
+
+    private PurchaseRequest() { }
+
+    private PurchaseRequest(Guid id) : base(id) { }
+
+    public string Number { get; private set; } = string.Empty;
+
+    public string Title { get; private set; } = string.Empty;
+
+    /// <summary>Null for standalone and supply requests, and after the component or project was deleted (R12).</summary>
+    public Guid? ProjectId { get; private set; }
+
+    /// <summary>The component this request buys (one request per component).</summary>
+    public Guid? NodeId { get; private set; }
+
+    /// <summary>The warehouse card a supply request refills.</summary>
+    public Guid? MaterialId { get; private set; }
+
+    /// <summary>Destination warehouse of the receipt (R4).</summary>
+    public Guid? WarehouseId { get; private set; }
+
+    public decimal Quantity { get; private set; }
+
+    public UnitOfMeasure Unit { get; private set; }
+
+    public PurchasePriority Priority { get; private set; }
+
+    /// <summary>Set by choosing a quote (R7).</summary>
+    public Guid? SupplierId { get; private set; }
+
+    public Guid? ChosenQuoteId { get; private set; }
+
+    public decimal? UnitPrice { get; private set; }
+
+    public DateOnly? Eta { get; private set; }
+
+    public DateOnly? RevisedEta { get; private set; }
+
+    public QualityResult? QualityResult { get; private set; }
+
+    public string CorrectiveAction { get; private set; } = string.Empty;
+
+    public McdmMatrix Mcdm { get; private set; } = McdmMatrix.Default;
+
+    public int Revision { get; private set; }
+
+    public IReadOnlyCollection<PurchaseStage> Stages => _stages.AsReadOnly();
+
+    public IReadOnlyCollection<SupplierContact> Contacts => _contacts.AsReadOnly();
+
+    public IReadOnlyCollection<SupplierQuote> Quotes => _quotes.AsReadOnly();
+
+    public PurchaseKind Kind => NodeId is not null ? PurchaseKind.Component : MaterialId is not null ? PurchaseKind.Supply : PurchaseKind.Standalone;
+
+    public bool IsStarted => _stages.Any(s => s.Done);
+
+    public bool IsReceived => Stage(PurchaseStageKey.WarehouseReceipt).Done;
+
+    /// <summary>Index of the first open stage; <see cref="StageCount"/> when the flow is complete.</summary>
+    public int CurrentStageIndex
+    {
+        get
+        {
+            var open = _stages.OrderBy(s => s.Position).ToList().FindIndex(s => !s.Done);
+            return open < 0 ? StageCount : open;
+        }
+    }
+
+    public decimal Progress => _stages.Count(s => s.Done) * 100m / StageCount;
+
+    public PurchaseStage Stage(PurchaseStageKey key) => _stages.Single(s => s.Key == key);
+
+    /// <summary>
+    /// Opens a request. A component request carries <paramref name="nodeId"/> and <paramref name="projectId"/>; a supply request
+    /// <paramref name="materialId"/>; a standalone one neither. <paramref name="id"/> is only given by the seed.
+    /// </summary>
+    public static PurchaseRequest Open(string number, Guid? projectId, Guid? nodeId, Guid? materialId, PurchaseData data, Guid? id = null)
+    {
+        var request = id is { } fixedId ? new PurchaseRequest(fixedId) : new PurchaseRequest();
+        request.Number = number.Trim();
+        request.ProjectId = projectId;
+        request.NodeId = nodeId;
+        request.MaterialId = materialId;
+        request.Apply(data);
+        foreach (var key in Enum.GetValues<PurchaseStageKey>())
+        {
+            request._stages.Add(new PurchaseStage(request.Id, key));
+        }
+
+        return request;
+    }
+
+    public Result Update(PurchaseData data)
+    {
+        if (Frozen() is { } frozen)
+        {
+            return frozen;
+        }
+
+        if (data.Eta is null && Stage(PurchaseStageKey.LeadTime).Done)
+        {
+            return PurchaseErrors.StageBlocked("مرحلة وقت التسليم منجزة، لا يمكن حذف الموعد المقدر.");
+        }
+
+        Apply(data);
+        Revision++;
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// R3 to R5 and R10. A null <paramref name="date"/>, <paramref name="startDate"/> or <paramref name="note"/> keeps the stored value;
+    /// completing without a date uses <paramref name="today"/>; reopening keeps the date.
+    /// </summary>
+    public Result SetStage(PurchaseStageKey key, bool done, DateOnly? date, DateOnly? startDate, string? note, DateOnly today)
+    {
+        if (Frozen() is { } frozen)
+        {
+            return frozen;
+        }
+
+        var stage = Stage(key);
+        var effectiveStart = startDate ?? stage.StartDate;
+        if (done != stage.Done)
+        {
+            if (done)
+            {
+                if (key != PurchaseStageKey.TechnicalInfo && !Stage(key - 1).Done)
+                {
+                    return PurchaseErrors.StageOrder;
+                }
+
+                if (Blocker(key, effectiveStart) is { } reason)
+                {
+                    return PurchaseErrors.StageBlocked(reason);
+                }
+            }
+            else if (key != PurchaseStageKey.WarehouseReceipt && Stage(key + 1).Done)
+            {
+                return PurchaseErrors.StageOrder;
+            }
+        }
+
+        stage.Apply(done, done ? date ?? stage.Date ?? today : date ?? stage.Date, effectiveStart, note ?? stage.Note);
+        Revision++;
+        return Result.Success();
+    }
+
+    public Result<SupplierContact> AddContact(Guid supplierId, DateOnly contactedAt, ContactChannel channel, DateOnly? expectedReplyDate, string note)
+    {
+        if (Frozen() is { } frozen)
+        {
+            return frozen;
+        }
+
+        var contact = new SupplierContact(Id, supplierId, contactedAt, channel, expectedReplyDate, note);
+        _contacts.Add(contact);
+        Revision++;
+        return contact;
+    }
+
+    public Result<SupplierContact> UpdateContact(Guid contactId, DateOnly contactedAt, ContactChannel channel, DateOnly? expectedReplyDate, string note, bool replied)
+    {
+        if (Frozen() is { } frozen)
+        {
+            return frozen;
+        }
+
+        var contact = _contacts.SingleOrDefault(c => c.Id == contactId);
+        if (contact is null)
+        {
+            return PurchaseErrors.ContactNotFound;
+        }
+
+        contact.Apply(contactedAt, channel, expectedReplyDate, note);
+        contact.SetReplied(replied);
+        Revision++;
+        return contact;
+    }
+
+    public Result RemoveContact(Guid contactId)
+    {
+        if (Frozen() is { } frozen)
+        {
+            return frozen;
+        }
+
+        var contact = _contacts.SingleOrDefault(c => c.Id == contactId);
+        if (contact is null)
+        {
+            return PurchaseErrors.ContactNotFound;
+        }
+
+        if (_contacts.Count == 1 && Stage(PurchaseStageKey.RfqSent).Done)
+        {
+            return PurchaseErrors.StageBlocked("مرحلة طلب العروض منجزة، لا يمكن حذف آخر سجل تواصل.");
+        }
+
+        _contacts.Remove(contact);
+        Revision++;
+        return Result.Success();
+    }
+
+    /// <summary>R6: the supplier's contacts in this request are marked replied.</summary>
+    public Result<SupplierQuote> AddQuote(Guid supplierId, QuoteData data)
+    {
+        if (Frozen() is { } frozen)
+        {
+            return frozen;
+        }
+
+        var quote = new SupplierQuote(Id, supplierId, data);
+        _quotes.Add(quote);
+        foreach (var contact in _contacts.Where(c => c.SupplierId == supplierId))
+        {
+            contact.MarkReplied();
+        }
+
+        Revision++;
+        return quote;
+    }
+
+    /// <summary>R7: editing the chosen quote's price updates the request's price.</summary>
+    public Result<SupplierQuote> UpdateQuote(Guid quoteId, QuoteData data)
+    {
+        if (Frozen() is { } frozen)
+        {
+            return frozen;
+        }
+
+        var quote = _quotes.SingleOrDefault(q => q.Id == quoteId);
+        if (quote is null)
+        {
+            return PurchaseErrors.QuoteNotFound;
+        }
+
+        quote.Apply(data);
+        if (ChosenQuoteId == quoteId)
+        {
+            UnitPrice = quote.UnitPrice;
+        }
+
+        Revision++;
+        return quote;
+    }
+
+    /// <summary>R7: removing the chosen quote clears the supplier and the price; its MCDM scores go with it.</summary>
+    public Result RemoveQuote(Guid quoteId)
+    {
+        if (Frozen() is { } frozen)
+        {
+            return frozen;
+        }
+
+        var quote = _quotes.SingleOrDefault(q => q.Id == quoteId);
+        if (quote is null)
+        {
+            return PurchaseErrors.QuoteNotFound;
+        }
+
+        if (_quotes.Count == 1 && Stage(PurchaseStageKey.OptionsPresented).Done)
+        {
+            return PurchaseErrors.StageBlocked("مرحلة تقديم الخيارات منجزة، لا يمكن حذف آخر عرض سعر.");
+        }
+
+        if (ChosenQuoteId == quoteId)
+        {
+            if (Stage(PurchaseStageKey.McdmDecision).Done)
+            {
+                return PurchaseErrors.StageBlocked("المورد معتمد في مرحلة القرار، ألغِ المرحلة أولاً.");
+            }
+
+            ChosenQuoteId = null;
+            SupplierId = null;
+            UnitPrice = null;
+        }
+
+        _quotes.Remove(quote);
+        Mcdm = Mcdm with { Scores = Mcdm.Scores.Where(s => s.Key != quoteId).ToDictionary(s => s.Key, s => s.Value) };
+        Revision++;
+        return Result.Success();
+    }
+
+    /// <summary>R7.</summary>
+    public Result ChooseQuote(Guid quoteId)
+    {
+        if (Frozen() is { } frozen)
+        {
+            return frozen;
+        }
+
+        var quote = _quotes.SingleOrDefault(q => q.Id == quoteId);
+        if (quote is null)
+        {
+            return PurchaseErrors.QuoteNotFound;
+        }
+
+        ChosenQuoteId = quote.Id;
+        SupplierId = quote.SupplierId;
+        UnitPrice = quote.UnitPrice;
+        Revision++;
+        return Result.Success();
+    }
+
+    /// <summary>R8.</summary>
+    public Result SetMcdm(McdmMatrix matrix)
+    {
+        if (Frozen() is { } frozen)
+        {
+            return frozen;
+        }
+
+        var valid = matrix.Validate(_quotes.Select(q => q.Id).ToHashSet());
+        if (valid.IsFailure)
+        {
+            return valid;
+        }
+
+        Mcdm = matrix;
+        Revision++;
+        return Result.Success();
+    }
+
+    /// <summary>R14: a failed result needs a corrective action; any other result clears it. A null result clears the check.</summary>
+    public Result SetQuality(QualityResult? result, string correctiveAction)
+    {
+        if (Frozen() is { } frozen)
+        {
+            return frozen;
+        }
+
+        if (result is Procurement.QualityResult.Failed && string.IsNullOrWhiteSpace(correctiveAction))
+        {
+            return PurchaseErrors.CorrectiveActionRequired;
+        }
+
+        if (result is null && Stage(PurchaseStageKey.QualityControl).Done)
+        {
+            return PurchaseErrors.StageBlocked("مرحلة مراقبة الجودة منجزة، لا يمكن حذف النتيجة.");
+        }
+
+        QualityResult = result;
+        CorrectiveAction = result is Procurement.QualityResult.Failed ? correctiveAction.Trim() : string.Empty;
+        Revision++;
+        return Result.Success();
+    }
+
+    /// <summary>R11.</summary>
+    public Result EnsureDeletable() => IsStarted ? PurchaseErrors.Started : Result.Success();
+
+    /// <summary>R12: a started request outlives its component or project, unlinked from them.</summary>
+    public void Unlink()
+    {
+        ProjectId = null;
+        NodeId = null;
+        Revision++;
+    }
+
+    /// <summary>Market research days: from its start until it was completed, or until today while still running.</summary>
+    public int? ResearchDays(DateOnly today)
+    {
+        var stage = Stage(PurchaseStageKey.MarketResearch);
+        if (stage.StartDate is not { } start)
+        {
+            return null;
+        }
+
+        var end = stage is { Done: true, Date: { } finished } ? finished : today;
+        return Math.Max(0, end.DayNumber - start.DayNumber);
+    }
+
+    /// <summary>Delay against the planned ETA: until delivery, or until today while still open.</summary>
+    public int EtaDelayDays(DateOnly today)
+    {
+        if (Eta is not { } eta)
+        {
+            return 0;
+        }
+
+        var delivered = Stage(PurchaseStageKey.Delivered);
+        var reference = delivered is { Done: true, Date: { } date } ? date : today;
+        return Math.Max(0, reference.DayNumber - eta.DayNumber);
+    }
+
+    public bool IsCompleted => IsReceived;
+
+    /// <summary>The PO is created and the goods have not arrived.</summary>
+    public bool IsIncoming => Stage(PurchaseStageKey.PoCreated).Done && !Stage(PurchaseStageKey.Delivered).Done;
+
+    public bool IsAwaitingQuotes => Stage(PurchaseStageKey.RfqSent).Done && !Stage(PurchaseStageKey.OptionsPresented).Done;
+
+    /// <summary>Delivered but not yet received into the warehouse.</summary>
+    public bool IsAwaitingReceipt => Stage(PurchaseStageKey.Delivered).Done && !IsReceived;
+
+    /// <summary>The ETA passed and the goods have not arrived.</summary>
+    public bool IsDelayedOn(DateOnly today) => Eta is { } eta && eta < today && !Stage(PurchaseStageKey.Delivered).Done;
+
+    private Error? Frozen() => IsReceived ? PurchaseErrors.Received : null;
+
+    /// <summary>R4: what is missing before a stage can be completed.</summary>
+    private string? Blocker(PurchaseStageKey key, DateOnly? startDate) => key switch
+    {
+        PurchaseStageKey.MarketResearch when startDate is null => "حدد تاريخ بداية البحث أولاً.",
+        PurchaseStageKey.RfqSent when _contacts.Count == 0 => "سجّل مورداً واحداً على الأقل تم التواصل معه.",
+        PurchaseStageKey.OptionsPresented when _quotes.Count == 0 => "أدخل عرض سعر واحداً على الأقل.",
+        PurchaseStageKey.McdmDecision when ChosenQuoteId is null => "اعتمد مورداً من مصفوفة القرار أولاً.",
+        PurchaseStageKey.LeadTime when Eta is null => "حدد تاريخ التسليم المقدر.",
+        PurchaseStageKey.QualityControl when QualityResult is null => "سجّل نتيجة فحص الجودة.",
+        PurchaseStageKey.WarehouseReceipt when QualityResult != Procurement.QualityResult.Passed => "لا يُستلم إلا المنتج ذو نتيجة الجودة الإيجابية.",
+        PurchaseStageKey.WarehouseReceipt when WarehouseId is null => "حدد المستودع المستلِم للطلب أولاً.",
+        _ => null,
+    };
+
+    private void Apply(PurchaseData data)
+    {
+        if (data.Quantity <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(data), "Quantity must be greater than zero.");
+        }
+
+        Title = data.Title.Trim();
+        Quantity = data.Quantity;
+        Unit = data.Unit;
+        Priority = data.Priority;
+        WarehouseId = data.WarehouseId;
+        Eta = data.Eta;
+        RevisedEta = data.RevisedEta;
+    }
+}

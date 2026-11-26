@@ -1,0 +1,13 @@
+namespace Erp101.Application.Features.Procurement.Suppliers.Queries.GetSuppliers;
+
+/// <summary><paramref name="RequestCount"/>: the purchase requests that use the supplier (a contact, a quote or the chosen one).</summary>
+public sealed record SupplierListItem(
+    Guid Id,
+    string Name,
+    string Category,
+    int Rating,
+    string ContactPerson,
+    string Phone,
+    string Email,
+    string City,
+    int RequestCount);

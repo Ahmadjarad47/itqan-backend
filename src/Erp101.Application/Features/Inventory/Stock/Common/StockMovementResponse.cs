@@ -23,4 +23,6 @@ public sealed record StockMovementResponse(
     DateOnly? ExpiryDate,
     Guid? TransferId,
     Guid? RequisitionId,
-    Guid? OperationId);
+    Guid? OperationId,
+    Guid? SupplierId,
+    Guid? PurchaseId);

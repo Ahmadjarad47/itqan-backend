@@ -11,7 +11,7 @@ namespace Erp101.Infrastructure.Authentication;
 internal sealed class PermissionPolicyProvider(IOptions<AuthorizationOptions> options) : DefaultAuthorizationPolicyProvider(options)
 {
     public override async Task<AuthorizationPolicy?> GetPolicyAsync(string policyName) =>
-        Permissions.IsKnown(policyName)
+        policyName.Split(PermissionRequirement.AnyOfSeparator).All(Permissions.IsKnown)
             ? new AuthorizationPolicyBuilder().RequireAuthenticatedUser().AddRequirements(new PermissionRequirement(policyName)).Build()
             : await base.GetPolicyAsync(policyName);
 }

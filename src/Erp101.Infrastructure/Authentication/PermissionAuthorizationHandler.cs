@@ -17,7 +17,7 @@ internal sealed class PermissionAuthorizationHandler(IAccessService access, IHtt
     protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, PermissionRequirement requirement)
     {
         UserAccess? current = await AccessResolver.GetAsync(http.HttpContext, access);
-        if (current is not null && current.Has(requirement.Permission))
+        if (current is not null && requirement.AnyOf.Any(current.Has))
         {
             context.Succeed(requirement);
         }

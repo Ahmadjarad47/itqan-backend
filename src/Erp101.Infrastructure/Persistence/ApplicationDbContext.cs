@@ -4,6 +4,7 @@ using Erp101.Domain.Common;
 using Erp101.Domain.Inventory;
 using Erp101.Domain.Organization;
 using Erp101.Domain.People;
+using Erp101.Domain.Procurement;
 using Erp101.Domain.Production;
 using Erp101.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Identity;
@@ -51,6 +52,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
 
     public DbSet<Requisition> Requisitions => Set<Requisition>();
+
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+
+    public DbSet<PurchaseRequest> PurchaseRequests => Set<PurchaseRequest>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

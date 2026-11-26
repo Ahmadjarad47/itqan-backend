@@ -1,4 +1,5 @@
 using Erp101.Domain.Inventory;
+using Erp101.Domain.Procurement;
 using Erp101.Domain.Production;
 using Erp101.Infrastructure.Persistence.Converters;
 using Microsoft.EntityFrameworkCore;
@@ -34,12 +35,18 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
         builder.HasIndex(m => m.TransferId);
         builder.HasIndex(m => m.RequisitionId);
         builder.HasIndex(m => m.OperationId);
+        builder.HasIndex(m => m.PurchaseId);
+        builder.HasIndex(m => m.SupplierId);
 
         // S7: movements are never deleted, so what they point at stays (M5, W3, W4 check this first).
         builder.HasOne<Material>().WithMany().HasForeignKey(m => m.MaterialId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Warehouse>().WithMany().HasForeignKey(m => m.WarehouseId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Shelf>().WithMany().HasForeignKey(m => m.ShelfId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Requisition>().WithMany().HasForeignKey(m => m.RequisitionId).OnDelete(DeleteBehavior.Restrict);
+
+        // Part 06: a received purchase keeps its history; its supplier and request cannot be deleted from under it (R11, R13).
+        builder.HasOne<PurchaseRequest>().WithMany().HasForeignKey(m => m.PurchaseId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Supplier>().WithMany().HasForeignKey(m => m.SupplierId).OnDelete(DeleteBehavior.Restrict);
 
         // A deleted operation (with its component) keeps its consumption history; the link is cleared.
         builder.HasOne<RoutingOperation>().WithMany().HasForeignKey(m => m.OperationId).OnDelete(DeleteBehavior.SetNull);

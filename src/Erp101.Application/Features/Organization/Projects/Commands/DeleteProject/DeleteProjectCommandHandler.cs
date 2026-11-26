@@ -1,5 +1,6 @@
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
+using Erp101.Application.Features.Procurement.Purchases.Common;
 using Erp101.Application.Features.Production.Operations.Common;
 using Erp101.Domain.Common;
 using Erp101.Domain.Organization;
@@ -36,6 +37,7 @@ internal sealed class DeleteProjectCommandHandler(IApplicationDbContext db, IUni
         var nodes = await db.BomNodes.Where(n => n.ProjectId == project.Id).ToListAsync(cancellationToken);
         db.ProjectModels.RemoveRange(models);
         await RoutingCleanup.RemoveForNodesAsync(db, [.. nodes.Select(n => n.Id)], cancellationToken);
+        await ComponentPurchases.RemoveForAsync(db, [.. nodes.Select(n => n.Id)], project.Id, cancellationToken); // spec 06, R12
         db.BomNodes.RemoveRange(nodes);
         db.Projects.Remove(project);
         await unitOfWork.SaveChangesAsync(cancellationToken);

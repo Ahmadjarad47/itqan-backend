@@ -65,11 +65,17 @@ public sealed class StockMovement : AuditableEntity
     /// <summary>The production operation that consumed it (spec 05b, P3).</summary>
     public Guid? OperationId { get; private set; }
 
+    /// <summary>The supplier of a purchased receipt (spec 06, R9).</summary>
+    public Guid? SupplierId { get; private set; }
+
+    /// <summary>The purchase request this receipt completed (spec 06, R9).</summary>
+    public Guid? PurchaseId { get; private set; }
+
     public bool IsOutgoing => Quantity < 0;
 
     public static StockMovement Receipt(
         Guid materialId, Guid warehouseId, Guid? shelfId, decimal quantity, decimal unitCost, DateOnly date, DateTimeOffset at,
-        ReceiptSource source, string documentNo, string reference, DateOnly? expiryDate)
+        ReceiptSource source, string documentNo, string reference, DateOnly? expiryDate, Guid? supplierId = null, Guid? purchaseId = null)
     {
         Positive(quantity);
         return new StockMovement(materialId, StockMovementType.Receipt, quantity, date, at, warehouseId, shelfId)
@@ -79,6 +85,8 @@ public sealed class StockMovement : AuditableEntity
             DocumentNo = documentNo.Trim(),
             Reference = string.IsNullOrWhiteSpace(reference) ? documentNo.Trim() : reference.Trim(),
             ExpiryDate = expiryDate,
+            SupplierId = supplierId,
+            PurchaseId = purchaseId,
         };
     }
 

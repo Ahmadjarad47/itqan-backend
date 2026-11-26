@@ -2,6 +2,7 @@ using Erp101.Domain.Bom;
 using Erp101.Domain.Inventory;
 using Erp101.Domain.Organization;
 using Erp101.Domain.People;
+using Erp101.Domain.Procurement;
 using Erp101.Domain.Production;
 using Microsoft.EntityFrameworkCore;
 
@@ -50,4 +51,9 @@ public interface IApplicationDbContext
 
     // Part 05b — material requisitions (lines load through their requisition).
     DbSet<Requisition> Requisitions { get; }
+
+    // Part 06 — procurement. Stages, contacts and quotes load through their request (Include).
+    DbSet<Supplier> Suppliers { get; }
+
+    DbSet<PurchaseRequest> PurchaseRequests { get; }
 }

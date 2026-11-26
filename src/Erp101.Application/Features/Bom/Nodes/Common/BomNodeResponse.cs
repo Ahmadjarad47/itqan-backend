@@ -5,6 +5,7 @@ namespace Erp101.Application.Features.Bom.Nodes.Common;
 /// <summary>
 /// One component with where it sits in the tree: <see cref="Path"/> from the root down to it (for the breadcrumb),
 /// its direct <see cref="Children"/> and the raw <see cref="Materials"/> it uses (spec 05b). <see cref="Version"/> is sent as the ETag.
+/// <see cref="PurchaseId"/> is only filled by the sourcing decision: the component's purchase request (spec 06, R2).
 /// </summary>
 public sealed record BomNodeResponse(
     Guid Id,
@@ -26,4 +27,5 @@ public sealed record BomNodeResponse(
     IReadOnlyList<BomNodeChild> Children,
     IReadOnlyList<NodeMaterialResponse> Materials,
     DateTimeOffset CreatedAt,
-    uint Version);
+    uint Version,
+    Guid? PurchaseId = null);

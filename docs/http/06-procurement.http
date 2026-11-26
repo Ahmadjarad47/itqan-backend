@@ -1,0 +1,357 @@
+### Part 06: Procurement (suppliers, purchase requests, quotes, MCDM, warehouse receipt)
+### Run the requests in order. Logging in saves the token in {{token}}.
+### Read: procurement.view. Requests, stages, contacts, quotes, MCDM, quality: procurement.manage. Suppliers: suppliers.manage.
+### Creating a request (POST /purchases): procurement.manage or inventory.manage (warehouse staff open supply requests).
+### Every change to a request sends If-Match with the ETag of the last response; the ETag covers stages, contacts, quotes and the matrix.
+### Stages, in order: technical-info, market-research, rfq-sent, options-presented, mcdm-decision, po-created, lead-time, delivered,
+### quality-control, warehouse-receipt. Priority: normal | high | urgent. Channel: email | phone | whatsapp | visit | portal | other.
+### List state: open | completed | incoming | awaiting-quotes | awaiting-receipt | delayed. Kind: component | standalone | supply.
+
+@host = http://localhost:8080
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@factory.example", "password": "Admin12345" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### ─── Suppliers ──────────────────────────────────────────────
+
+### By name, each with requestCount; q matches name, category, contact person or city
+GET {{api}}/suppliers?q=حلب
+Authorization: Bearer {{token}}
+
+###
+# @name supplier
+POST {{api}}/suppliers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "مؤسسة الاختبار للتوريدات",
+  "category": "معادن وصاج",
+  "rating": 4,
+  "contactPerson": "سامر خليل",
+  "phone": "+963 11 555 0999",
+  "email": "sales@test-supplies.example",
+  "city": "دمشق"
+}
+
+###
+# @name supplierNow
+GET {{api}}/suppliers/{{supplier.response.body.id}}
+Authorization: Bearer {{token}}
+
+###
+PUT {{api}}/suppliers/{{supplier.response.body.id}}
+Authorization: Bearer {{token}}
+If-Match: {{supplierNow.response.headers.ETag}}
+Content-Type: application/json
+
+{ "name": "مؤسسة الاختبار للتوريدات", "category": "معادن وصاج", "rating": 5, "contactPerson": "سامر خليل", "phone": "+963 11 555 0999", "email": "sales@test-supplies.example", "city": "حمص" }
+
+### ─── A second supplier, to compare quotes ────────────────────
+
+# @name rival
+POST {{api}}/suppliers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "الشركة المنافسة للتوريدات", "category": "معادن وصاج", "rating": 3, "city": "حلب" }
+
+### ─── A standalone purchase request ───────────────────────────
+
+### Number PR-<year>-NNN comes from the server. Add materialId (a product card) to make it a supply request.
+# @name purchase
+POST {{api}}/purchases
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "معدات وقاية لورشة اللحام", "quantity": 20, "unit": "set", "priority": "high" }
+
+###
+# @name current
+GET {{api}}/purchases/{{purchase.response.body.id}}
+Authorization: Bearer {{token}}
+
+### ─── The warehouse that will receive it (needed before the last stage) and the ETA ───
+
+# @name warehouses
+GET {{api}}/warehouses
+Authorization: Bearer {{token}}
+
+###
+# @name updated
+PUT {{api}}/purchases/{{purchase.response.body.id}}
+Authorization: Bearer {{token}}
+If-Match: {{current.response.headers.ETag}}
+Content-Type: application/json
+
+{
+  "title": "معدات وقاية لورشة اللحام",
+  "quantity": 20,
+  "unit": "set",
+  "priority": "high",
+  "warehouseId": "{{warehouses.response.body.$[0].id}}",
+  "eta": "2026-12-15",
+  "revisedEta": null
+}
+
+### ─── Stages 1 and 2: technical info, market research (needs a start date) ───
+
+# @name stage1
+PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/technical-info
+Authorization: Bearer {{token}}
+If-Match: {{updated.response.headers.ETag}}
+Content-Type: application/json
+
+{ "done": true, "note": "أُرسلت المخططات" }
+
+###
+# @name stage2
+PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/market-research
+Authorization: Bearer {{token}}
+If-Match: {{stage1.response.headers.ETag}}
+Content-Type: application/json
+
+{ "done": true, "startDate": "2026-11-20" }
+
+### ─── Stage 3: RFQ (needs at least one contact) ───────────────
+
+# @name contact
+POST {{api}}/purchases/{{purchase.response.body.id}}/contacts
+Authorization: Bearer {{token}}
+If-Match: {{stage2.response.headers.ETag}}
+Content-Type: application/json
+
+{ "supplierId": "{{supplier.response.body.id}}", "contactedAt": "2026-11-22", "channel": "email", "expectedReplyDate": "2026-11-25", "note": "طلب عرض سعر" }
+
+###
+# @name contact2
+POST {{api}}/purchases/{{purchase.response.body.id}}/contacts
+Authorization: Bearer {{token}}
+If-Match: {{contact.response.headers.ETag}}
+Content-Type: application/json
+
+{ "supplierId": "{{rival.response.body.id}}", "contactedAt": "2026-11-22", "channel": "phone", "expectedReplyDate": "2026-11-24" }
+
+###
+# @name stage3
+PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/rfq-sent
+Authorization: Bearer {{token}}
+If-Match: {{contact2.response.headers.ETag}}
+Content-Type: application/json
+
+{ "done": true }
+
+### ─── Stage 4: options (needs at least one quote; a quote marks its supplier's contact as replied) ───
+
+# @name quote1
+POST {{api}}/purchases/{{purchase.response.body.id}}/quotes
+Authorization: Bearer {{token}}
+If-Match: {{stage3.response.headers.ETag}}
+Content-Type: application/json
+
+{
+  "supplierId": "{{supplier.response.body.id}}",
+  "unitPrice": 38,
+  "leadTimeDays": 7,
+  "shippingCost": 40,
+  "paymentTerms": "30% مقدم والباقي عند التسليم",
+  "warranty": "12 شهراً",
+  "validUntil": "2026-12-20",
+  "receivedAt": "2026-11-24",
+  "channel": "email"
+}
+
+###
+# @name quote2
+POST {{api}}/purchases/{{purchase.response.body.id}}/quotes
+Authorization: Bearer {{token}}
+If-Match: {{quote1.response.headers.ETag}}
+Content-Type: application/json
+
+{ "supplierId": "{{rival.response.body.id}}", "unitPrice": 35, "leadTimeDays": 12, "shippingCost": 0, "channel": "phone" }
+
+###
+# @name stage4
+PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/options-presented
+Authorization: Bearer {{token}}
+If-Match: {{quote2.response.headers.ETag}}
+Content-Type: application/json
+
+{ "done": true }
+
+### ─── Stage 5: the decision matrix (weights are normalised, scores 0..10), then choose the winner ───
+### Each quote's weighted score (0..100) and rank come back in mcdm.results.
+
+# @name matrix
+PUT {{api}}/purchases/{{purchase.response.body.id}}/mcdm
+Authorization: Bearer {{token}}
+If-Match: {{stage4.response.headers.ETag}}
+Content-Type: application/json
+
+{
+  "criteria": [
+    { "id": "price", "name": "السعر", "weight": 35 },
+    { "id": "quality", "name": "الجودة", "weight": 30 },
+    { "id": "delivery", "name": "مدة التوريد", "weight": 20 },
+    { "id": "reliability", "name": "موثوقية المورد", "weight": 15 }
+  ],
+  "scores": {
+    "{{quote1.response.body.quotes[0].id}}": { "price": 7, "quality": 9, "delivery": 9, "reliability": 8 },
+    "{{quote2.response.body.quotes[1].id}}": { "price": 9, "quality": 6, "delivery": 5, "reliability": 6 }
+  }
+}
+
+###
+# @name chosen
+POST {{api}}/purchases/{{purchase.response.body.id}}/quotes/{{quote1.response.body.quotes[0].id}}/choose
+Authorization: Bearer {{token}}
+If-Match: {{matrix.response.headers.ETag}}
+
+###
+# @name stage5
+PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/mcdm-decision
+Authorization: Bearer {{token}}
+If-Match: {{chosen.response.headers.ETag}}
+Content-Type: application/json
+
+{ "done": true }
+
+### ─── Stages 6 to 8 ──────────────────────────────────────────
+
+# @name stage6
+PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/po-created
+Authorization: Bearer {{token}}
+If-Match: {{stage5.response.headers.ETag}}
+Content-Type: application/json
+
+{ "done": true }
+
+###
+# @name stage7
+PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/lead-time
+Authorization: Bearer {{token}}
+If-Match: {{stage6.response.headers.ETag}}
+Content-Type: application/json
+
+{ "done": true }
+
+###
+# @name stage8
+PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/delivered
+Authorization: Bearer {{token}}
+If-Match: {{stage7.response.headers.ETag}}
+Content-Type: application/json
+
+{ "done": true }
+
+### ─── Quality: failed needs a corrective action; only passed lets the receipt through ───
+
+# @name quality
+PUT {{api}}/purchases/{{purchase.response.body.id}}/quality
+Authorization: Bearer {{token}}
+If-Match: {{stage8.response.headers.ETag}}
+Content-Type: application/json
+
+{ "result": "passed" }
+
+###
+# @name stage9
+PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/quality-control
+Authorization: Bearer {{token}}
+If-Match: {{quality.response.headers.ETag}}
+Content-Type: application/json
+
+{ "done": true }
+
+### ─── Stage 10: the warehouse receipt brings the 20 sets into stock at 38 each ───
+### A purchased card with the request's number is opened (a supply request refills its own card instead), and the request is frozen.
+
+# @name stage10
+PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/warehouse-receipt
+Authorization: Bearer {{token}}
+If-Match: {{stage9.response.headers.ETag}}
+Content-Type: application/json
+
+{ "done": true }
+
+### The receipt movement (source supply, with the supplier and the request)
+GET {{api}}/stock/movements?type=receipt
+Authorization: Bearer {{token}}
+
+### ─── Lists ──────────────────────────────────────────────────
+
+### Paged, newest number first
+GET {{api}}/purchases?state=incoming
+Authorization: Bearer {{token}}
+
+###
+GET {{api}}/purchases?kind=component&stage=market-research&priority=high
+Authorization: Bearer {{token}}
+
+###
+GET {{api}}/purchases?state=delayed
+Authorization: Bearer {{token}}
+
+### ─── Supply requests: cards below their minimum ─────────────
+
+### Each with the quantity to order and its open request, if any. Create the request with POST /purchases and a materialId.
+GET {{api}}/inventory/supply-suggestions
+Authorization: Bearer {{token}}
+
+### ─── A component request: opened by the buy decision ────────
+
+### Pick any component id from the tree of a demo project
+# @name tree
+GET {{api}}/projects/01970000-0000-7000-8005-000000000003/tree
+Authorization: Bearer {{token}}
+
+###
+# @name node
+GET {{api}}/nodes/{{tree.response.body.nodes[1].id}}
+Authorization: Bearer {{token}}
+
+### buy opens (or keeps) the component's request and returns its id as purchaseId; make or null drops it while no stage is done
+PUT {{api}}/nodes/{{tree.response.body.nodes[1].id}}/decision
+Authorization: Bearer {{token}}
+If-Match: {{node.response.headers.ETag}}
+Content-Type: application/json
+
+{ "decision": "buy", "purchaseUnitPrice": 120 }
+
+### ─── Expected errors ────────────────────────────────────────
+
+### Reopening the receipt: 422 Purchase.Received (the stock already moved; correct it with a stock movement)
+PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/warehouse-receipt
+Authorization: Bearer {{token}}
+If-Match: {{stage10.response.headers.ETag}}
+Content-Type: application/json
+
+{ "done": false }
+
+### Out of order: 422 Purchase.StageOrder (use a request that is still at its first stages)
+PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/delivered
+Authorization: Bearer {{token}}
+If-Match: {{stage10.response.headers.ETag}}
+Content-Type: application/json
+
+{ "done": true }
+
+### Failed quality without a corrective action: 400 Purchase.CorrectiveActionRequired
+PUT {{api}}/purchases/{{purchase.response.body.id}}/quality
+Authorization: Bearer {{token}}
+If-Match: {{stage10.response.headers.ETag}}
+Content-Type: application/json
+
+{ "result": "failed" }
+
+### A supplier that is used by a request: 409 Supplier.InUse
+DELETE {{api}}/suppliers/{{supplier.response.body.id}}
+Authorization: Bearer {{token}}
+If-Match: {{supplierNow.response.headers.ETag}}

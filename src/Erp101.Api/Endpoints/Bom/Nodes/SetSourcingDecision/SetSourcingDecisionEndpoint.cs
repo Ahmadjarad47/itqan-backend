@@ -21,5 +21,6 @@ internal sealed class SetSourcingDecisionEndpoint : IEndpoint
             .RequireAuthorization(Permissions.BomDecide)
             .WithTags(BomTags.Nodes)
             .WithSummary("قرار التوريد وسعر وحدة الشراء (If-Match)")
-            .WithDescription("decision: make | buy | null. purchaseUnitPrice ≥ 0 أو null. هلق القرار بينحفظ بس؛ طلب الشراء التلقائي بييجي مع جزء المشتريات.");
+            .WithDescription("decision: make | buy | null. purchaseUnitPrice ≥ 0 أو null. بنفس الحفظ: buy بيفتح طلب شراء للمكوّن (بالكمية = كمية الإنتاج × كمية المكوّن "
+                + "للمنتج النهائي) إذا ما عنده، و make أو null بيحذفه إذا ما بدأت أي مرحلة (وإلا بيضل). رقم الطلب بيرجع بـ purchaseId.");
 }
