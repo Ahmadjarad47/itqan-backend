@@ -13,6 +13,7 @@ services:
     ports: ["80:80", "443:443", "443:443/udp"]
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./web:/srv/web:ro
       - caddydata:/data
       - caddyconfig:/config
     depends_on: [api]

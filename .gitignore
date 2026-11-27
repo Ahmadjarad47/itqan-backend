@@ -480,3 +480,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# The front end's build, copied here by deploy/deploy.ps1 -Frontend (not part of this repository)
+/web/

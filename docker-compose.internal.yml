@@ -10,5 +10,6 @@ services:
       - "${HTTPS_PORT:-8443}:443/udp"
     volumes: !override
       - ./deploy/Caddyfile.internal:/etc/caddy/Caddyfile:ro
+      - ./web:/srv/web:ro
       - caddydata:/data
       - caddyconfig:/config

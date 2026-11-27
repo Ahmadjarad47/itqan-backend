@@ -1,7 +1,17 @@
-# HTTPS in front of the API. Caddy gets and renews the Let's Encrypt certificate by itself;
+# HTTPS in front of the API and the web app (the front end's build is copied to ./web by deploy.ps1 -Frontend). Caddy gets and renews the Let's Encrypt certificate by itself;
 # API_DOMAIN must point (DNS A record) at this server and ports 80/443 must be open.
 # Internal server (IP, no public domain): docker-compose.internal.yml uses Caddyfile.internal instead.
 {$API_DOMAIN} {
 	encode zstd gzip
-	reverse_proxy api:8080
+
+	# The API, the live channel (WebSocket) and the health check go to the API; everything else is the web app.
+	@api path /api/* /hubs/* /health /docs /docs/* /openapi/*
+	handle @api {
+		reverse_proxy api:8080
+	}
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+	}
 }

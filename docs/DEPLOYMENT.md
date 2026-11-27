@@ -118,6 +118,15 @@ scp khattab@192.168.88.198:~/caddy-root.crt .
 وثبّتها: دبل كليك ← Install Certificate ← Local Machine ← Trusted Root Certification Authorities.
 الشهادة الجذرية محفوظة بـ volume اسمه `caddydata`. إذا انمسح، بتنعمل شهادة جديدة، ولازم تثبّتها من جديد.
 
+## الواجهة (تطبيق الويب)
+- Caddy بيقدّم الواجهة المبنية من مجلد `web/` ويمرّر `/api` و`/hubs` و`/health` و`/docs` للـ API، فالواجهة والـ API على نفس العنوان (كوكي التجديد `SameSite=Strict` بدها هيك، وما بدنا CORS).
+- التحديث بأمر واحد من جهازك، مع بناء الواجهة:
+  ```powershell
+  .deploydeploy.ps1 -Server khattab@192.168.88.198 -Internal -Frontend D:aboSobhyerp101rontend
+  ```
+  السكربت بيشغّل `npm ci` و`ng build`، بينسخ الناتج لمجلد `web/` عالسيرفر، وبعدها بيحدّث الباقي. بدون `-Frontend` بيضل شغّال الـ API والواجهة القديمة.
+- مجلد `web/` مش بـ git (بيجي من بناء الواجهة).
+
 ## ملاحظات
 - **`.env` ما بينحط بـ git أبداً** (موجود بـ `.gitignore`).
 - **تغيير `JWT_SIGNING_KEY`** بيطلّع كل الناس من النظام.

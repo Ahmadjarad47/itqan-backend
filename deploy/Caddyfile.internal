@@ -11,5 +11,15 @@
 	# Explicit, so Caddy creates a TLS connection policy and applies default_sni to it.
 	tls internal
 	encode zstd gzip
-	reverse_proxy api:8080
+
+	# The API, the live channel (WebSocket) and the health check go to the API; everything else is the web app.
+	@api path /api/* /hubs/* /health /docs /docs/* /openapi/*
+	handle @api {
+		reverse_proxy api:8080
+	}
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+	}
 }
