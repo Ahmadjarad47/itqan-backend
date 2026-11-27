@@ -1,3 +1,5 @@
+using Erp101.Application.Features.Files.Attachments.Common;
+using Erp101.Domain.Files;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Procurement.Purchases.Common;
@@ -30,6 +32,7 @@ internal sealed class DeletePurchaseCommandHandler(IApplicationDbContext db, IUn
         }
 
         await TaskCleanup.RemoveForAsync(db, [], projectId: null, [], [purchase.Id], cancellationToken); // spec 07, T11
+        await AttachmentCleanup.RemoveForAsync(db, AttachmentOwnerType.Purchase, [purchase.Id], cancellationToken); // spec 09, A4
         db.PurchaseRequests.Remove(purchase);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Success();

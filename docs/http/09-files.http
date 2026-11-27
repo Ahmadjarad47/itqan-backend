@@ -1,0 +1,79 @@
+### Part 09: Files and live updates
+### Run the requests in order. Logging in saves the token in {{token}}.
+### Owner types: bom-node | material | purchase (needs subKey = the stage) | stock-movement | task. Kind: drawing2d | model3d | quality | document (only components may use the first three; default document).
+### Permission: the owner's view permission lists and downloads; its edit permission uploads and deletes. Tasks: the assignee or tasks.manage.
+### Limits: 50 MB per file, 100 files per owner (and stage). Wrong extension 400, empty 400, too large 413, store down 503.
+###
+### Live hub (SignalR, not in OpenAPI): connect to {{host}}/hubs/live?access_token=<JWT> (WebSocket; long polling also works).
+### Server -> client event "changed": { "topic": "inventory", "entity": "material", "id": "<guid>", "action": "created|updated|deleted" }.
+### Ids only, no data: re-read the record with its normal endpoint. Groups are chosen at connect, so a permission change takes effect on reconnect.
+### Topics: custom-fields, directory, projects, production, inventory, procurement, tasks. A task's chat and files also reach its assignee and creator.
+### Browser sketch:  new signalR.HubConnectionBuilder().withUrl("/hubs/live", { accessTokenFactory: () => token }).withAutomaticReconnect().build(); connection.on("changed", m => ...)
+
+@host = http://localhost:8080
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@factory.example", "password": "Admin12345" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### ─── Pick an owner: here a product card (material) ──────────
+
+# @name materials
+GET {{api}}/materials?pageSize=1
+Authorization: Bearer {{token}}
+
+###
+@materialId = {{materials.response.body.$.items[0].id}}
+
+### ─── Upload (multipart) ─────────────────────────────────────
+
+# @name upload
+POST {{api}}/files
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=----erp101
+
+------erp101
+Content-Disposition: form-data; name="ownerType"
+
+material
+------erp101
+Content-Disposition: form-data; name="ownerId"
+
+{{materialId}}
+------erp101
+Content-Disposition: form-data; name="file"; filename="spec.pdf"
+Content-Type: application/pdf
+
+< ./sample.pdf
+------erp101--
+
+###
+@fileId = {{upload.response.body.id}}
+
+### ─── List, read, download ───────────────────────────────────
+
+GET {{api}}/files?ownerType=material&ownerId={{materialId}}
+Authorization: Bearer {{token}}
+
+### Metadata + ETag
+GET {{api}}/files/{{fileId}}
+Authorization: Bearer {{token}}
+
+### The bytes, with the original name in Content-Disposition
+GET {{api}}/files/{{fileId}}/content
+Authorization: Bearer {{token}}
+
+### ─── Delete: needs the ETag of the last read (If-Match) ─────
+
+DELETE {{api}}/files/{{fileId}}
+Authorization: Bearer {{token}}
+If-Match: {{upload.response.headers.ETag}}
+
+### ─── Errors worth trying ────────────────────────────────────
+### .exe for a document -> 400 File.ExtensionNotAllowed; a purchase without subKey -> 400 File.InvalidStage; 51 MB -> 413 File.TooLarge.

@@ -4,6 +4,8 @@ using Erp101.Api.Endpoints;
 using Erp101.Infrastructure;
 using Erp101.Infrastructure.Persistence;
 using Erp101.IntegrationTests.Probe;
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -33,6 +35,20 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     private readonly RedisContainer _redis = new RedisBuilder("redis:7").Build();
 
+    // The object store of spec 09: SeaweedFS with its S3 API (same image as docker-compose.yml). MinIO's community image is no longer published.
+    private const string StorageUser = "erp101-tests";
+    private const string StoragePassword = "erp101-tests-secret";
+
+    private readonly IContainer _storage = new ContainerBuilder("chrislusf/seaweedfs:latest")
+        .WithCommand("server", "-s3", "-dir=/data", "-master.volumeSizeLimitMB=64", "-volume.max=20")
+        .WithEnvironment("AWS_ACCESS_KEY_ID", StorageUser)
+        .WithEnvironment("AWS_SECRET_ACCESS_KEY", StoragePassword)
+        .WithPortBinding(8333, true)
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilInternalTcpPortIsAvailable(8333))
+        .Build();
+
+    public string StorageEndpoint => $"http://{_storage.Hostname}:{_storage.GetMappedPublicPort(8333)}";
+
     public string DatabaseConnectionString => _postgres.GetConnectionString();
 
     /// <summary>A second, empty database on the same server, for migration tests.</summary>
@@ -41,7 +57,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync());
+        await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync(), _storage.StartAsync());
         await _postgres.ExecScriptAsync("CREATE DATABASE erp101_migrations;");
 
         // The probe table is not part of the migrations, so the test database is created from the model.
@@ -51,12 +67,33 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         }
 
         await Services.SeedDatabaseAsync(Services.GetRequiredService<IConfiguration>());
+        await WaitForStorageAsync();
+    }
+
+    /// <summary>The store's S3 port opens before its volume server has registered; the first writes fail until it has.</summary>
+    private async Task WaitForStorageAsync()
+    {
+        var storage = Services.GetRequiredService<Erp101.Application.Abstractions.Storage.IFileStorage>();
+        const string probe = "probe/ready";
+        for (var attempt = 0; attempt < 60; attempt++)
+        {
+            using var content = new MemoryStream([1, 2, 3]);
+            if ((await storage.PutAsync(probe, content, "application/octet-stream", CancellationToken.None)).IsSuccess)
+            {
+                await storage.DeleteAsync(probe, CancellationToken.None);
+                return;
+            }
+
+            await Task.Delay(1000);
+        }
+
+        throw new InvalidOperationException("The object store did not become ready.");
     }
 
     public new async Task DisposeAsync()
     {
         await base.DisposeAsync();
-        await Task.WhenAll(_postgres.DisposeAsync().AsTask(), _redis.DisposeAsync().AsTask());
+        await Task.WhenAll(_postgres.DisposeAsync().AsTask(), _redis.DisposeAsync().AsTask(), _storage.DisposeAsync().AsTask());
     }
 
     /// <summary>Empties the probe and audit tables so a test starts from a known state.</summary>
@@ -86,6 +123,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Database", DatabaseConnectionString);
         builder.UseSetting("ConnectionStrings:Cache", _redis.GetConnectionString());
+        builder.UseSetting("Storage:Endpoint", StorageEndpoint);
+        builder.UseSetting("Storage:AccessKey", StorageUser);
+        builder.UseSetting("Storage:SecretKey", StoragePassword);
+        builder.UseSetting("Storage:Bucket", "erp101-tests");
         builder.UseSetting("OpenApi:Enabled", "true");
         builder.UseSetting("Database:MigrateOnStartup", "false");
         builder.UseSetting("Seed:OnStartup", "false");

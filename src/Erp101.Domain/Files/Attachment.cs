@@ -1,0 +1,95 @@
+using System.Text.Json;
+using Erp101.Domain.Common;
+using Erp101.Domain.Procurement;
+
+namespace Erp101.Domain.Files;
+
+/// <summary>
+/// The metadata of a file kept in object storage (spec 09). Attachments are outside their owner's aggregate: attaching or removing one
+/// never changes the owner's version. Rule numbers refer to docs/modules/09-files-live.md §4.
+/// </summary>
+public sealed class Attachment : AuditableEntity
+{
+    public const int ContentTypeMaxLength = 150;
+
+    private Attachment() { }
+
+    private Attachment(Guid id) : base(id) { }
+
+    public AttachmentOwnerType OwnerType { get; private set; }
+
+    public Guid OwnerId { get; private set; }
+
+    /// <summary>The purchase stage of a <see cref="AttachmentOwnerType.Purchase"/> attachment; null for every other owner.</summary>
+    public PurchaseStageKey? SubKey { get; private set; }
+
+    public AttachmentKind Kind { get; private set; }
+
+    public string FileName { get; private set; } = string.Empty;
+
+    public string ContentType { get; private set; } = string.Empty;
+
+    public long Size { get; private set; }
+
+    /// <summary>Where the bytes are: <c>&lt;owner type&gt;/&lt;owner id&gt;/&lt;id&gt;</c>. Never contains the user's file name.</summary>
+    public string StorageKey { get; private set; } = string.Empty;
+
+    public Guid? UploadedBy { get; private set; }
+
+    /// <summary>A1 to A3 (the shape; that the owner exists and the count is the handler's). <paramref name="id"/> is only given by tests.</summary>
+    public static Result<Attachment> Create(
+        AttachmentOwnerType ownerType,
+        Guid ownerId,
+        PurchaseStageKey? subKey,
+        AttachmentKind kind,
+        string fileName,
+        string contentType,
+        long size,
+        long maxBytes,
+        Guid? uploadedBy,
+        Guid? id = null)
+    {
+        var name = AttachmentRules.CleanName(fileName);
+        if (name.IsFailure)
+        {
+            return name.Error;
+        }
+
+        if ((ownerType == AttachmentOwnerType.Purchase) != (subKey is not null))
+        {
+            return FileErrors.InvalidStage;
+        }
+
+        if (kind != AttachmentKind.Document && ownerType != AttachmentOwnerType.BomNode)
+        {
+            return FileErrors.KindNotAllowed;
+        }
+
+        if (!AttachmentRules.IsAllowed(kind, name.Value))
+        {
+            return FileErrors.ExtensionNotAllowed(kind, AttachmentRules.AllowedExtensions(kind));
+        }
+
+        if (size <= 0)
+        {
+            return FileErrors.Empty;
+        }
+
+        if (size > maxBytes)
+        {
+            return FileErrors.TooLarge(maxBytes);
+        }
+
+        var attachment = id is { } fixedId ? new Attachment(fixedId) : new Attachment();
+        attachment.OwnerType = ownerType;
+        attachment.OwnerId = ownerId;
+        attachment.SubKey = subKey;
+        attachment.Kind = kind;
+        attachment.FileName = name.Value;
+        attachment.ContentType = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType.Trim()[..Math.Min(contentType.Trim().Length, ContentTypeMaxLength)];
+        attachment.Size = size;
+        attachment.UploadedBy = uploadedBy;
+        attachment.StorageKey = $"{JsonNamingPolicy.KebabCaseLower.ConvertName(ownerType.ToString())}/{ownerId}/{attachment.Id}";
+        return attachment;
+    }
+}

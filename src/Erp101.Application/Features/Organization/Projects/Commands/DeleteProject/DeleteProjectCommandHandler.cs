@@ -1,3 +1,5 @@
+using Erp101.Application.Features.Files.Attachments.Common;
+using Erp101.Domain.Files;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Procurement.Purchases.Common;
@@ -40,6 +42,7 @@ internal sealed class DeleteProjectCommandHandler(IApplicationDbContext db, IUni
         await RoutingCleanup.RemoveForNodesAsync(db, [.. nodes.Select(n => n.Id)], cancellationToken);
         await ComponentPurchases.RemoveForAsync(db, [.. nodes.Select(n => n.Id)], project.Id, cancellationToken); // spec 06, R12
         await TaskCleanup.RemoveForAsync(db, [.. nodes.Select(n => n.Id)], project.Id, [], [], cancellationToken); // spec 07, T11
+        await AttachmentCleanup.RemoveForAsync(db, AttachmentOwnerType.BomNode, [.. nodes.Select(n => n.Id)], cancellationToken); // spec 09, A4
         db.BomNodes.RemoveRange(nodes);
         db.Projects.Remove(project);
         await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -1,6 +1,7 @@
 using Erp101.Application.Abstractions.Authentication;
 using Erp101.Application.Abstractions.Caching;
 using Erp101.Application.Abstractions.Data;
+using Erp101.Application.Abstractions.Storage;
 using Erp101.Infrastructure.Authentication;
 using Erp101.Infrastructure.Caching;
 using Erp101.Infrastructure.Events;
@@ -8,9 +9,12 @@ using Erp101.Infrastructure.Persistence;
 using Erp101.Infrastructure.Persistence.Auditing;
 using Erp101.Infrastructure.Persistence.Interceptors;
 using Erp101.Infrastructure.Persistence.Seeding;
+using Erp101.Infrastructure.Realtime;
+using Erp101.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using StackExchange.Redis;
 
 namespace Erp101.Infrastructure;
 
@@ -37,6 +41,12 @@ public static class DependencyInjection
         });
         services.AddSingleton<ICacheService, RedisCacheService>();
 
+        // Spec 09: file bytes in MinIO (S3 API), and the live hub whose signals reach every API instance through Redis.
+        services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.Section));
+        services.AddSingleton<IFileStorage, S3FileStorage>();
+        services.AddSingleton(new FileLimits { MaxBytes = configuration.GetValue("Files:MaxBytes", Domain.Files.AttachmentRules.DefaultMaxBytes) });
+        services.AddSignalR().AddStackExchangeRedis(cache, options => options.Configuration.ChannelPrefix = RedisChannel.Literal("erp101:live"));
+
         services.AddHealthChecks()
             .AddNpgSql(database, name: "postgresql")
             .AddRedis(cache, name: "redis");
@@ -50,6 +60,8 @@ public static class DependencyInjection
         services.AddScoped<AuditableEntityInterceptor>();
         services.AddScoped<AuditLogInterceptor>();
         services.AddScoped<DomainEventsInterceptor>();
+        services.AddScoped<AttachmentObjectsInterceptor>();
+        services.AddScoped<LiveChangesInterceptor>();
 
         // Interceptor order matters: stamp created/updated first, then audit (so "after" includes the stamps).
         services.AddDbContext<ApplicationDbContext>((sp, options) => options
@@ -62,7 +74,9 @@ public static class DependencyInjection
             .AddInterceptors(
                 sp.GetRequiredService<AuditableEntityInterceptor>(),
                 sp.GetRequiredService<AuditLogInterceptor>(),
-                sp.GetRequiredService<DomainEventsInterceptor>()));
+                sp.GetRequiredService<DomainEventsInterceptor>(),
+                sp.GetRequiredService<AttachmentObjectsInterceptor>(),
+                sp.GetRequiredService<LiveChangesInterceptor>()));
 
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<ApplicationDbContext>());
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());

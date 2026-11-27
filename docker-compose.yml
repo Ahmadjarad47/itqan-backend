@@ -37,6 +37,17 @@ services:
     ports: ["5341:80"]
     volumes: [seqdata:/data]
 
+  # S3-compatible object store for attachments (spec 09). Any S3 service works: set Storage__* on the api.
+  storage:
+    image: chrislusf/seaweedfs:latest
+    container_name: erp101-storage
+    command: server -s3 -dir=/data -volume.max=20
+    environment:
+      AWS_ACCESS_KEY_ID: erp101_dev
+      AWS_SECRET_ACCESS_KEY: erp101_dev_secret
+    ports: ["8333:8333"]
+    volumes: [storagedata:/data]
+
   api:
     build: .
     image: erp101-api:dev
@@ -46,6 +57,9 @@ services:
       ConnectionStrings__Database: Host=postgres;Port=5432;Database=erp101;Username=erp101;Password=erp101_dev;Gss Encryption Mode=Disable
       ConnectionStrings__Cache: redis:6379
       Serilog__WriteTo__1__Args__serverUrl: http://seq
+      Storage__Endpoint: http://storage:8333
+      Storage__AccessKey: erp101_dev
+      Storage__SecretKey: erp101_dev_secret
       Database__MigrateOnStartup: "true"
       OpenApi__Enabled: "true"
     ports: ["8080:8080"]
@@ -53,9 +67,11 @@ services:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
       seq: { condition: service_started }
+      storage: { condition: service_started }
     restart: unless-stopped
 
 volumes:
   pgdata:
   redisdata:
   seqdata:
+  storagedata:

@@ -88,6 +88,14 @@ docker compose -f docker-compose.prod.yml exec -T postgres pg_dump -U erp101 -Fc
 docker compose -f docker-compose.prod.yml exec -T postgres pg_restore -U erp101 -d erp101 --clean < erp101-YYYY-MM-DD.dump
 ```
 
+## الملفات والتحديث الفوري (الجزء 09)
+- **تخزين المرفقات:** خدمة `storage` (SeaweedFS، واجهة S3) بتشتغل مع باقي الحاويات وما بتنفتح لبرّا. بياناتها بـ volume اسمه `storagedata`. حط `STORAGE_ACCESS_KEY` و`STORAGE_SECRET_KEY` بـ `.env`.
+- **أي خدمة S3 بتنفع** (MinIO، AWS، غيرها): عدّل `Storage__Endpoint` و`Storage__AccessKey` و`Storage__SecretKey` و`Storage__Bucket` للـ api. الباكت بينعمل لحاله أول استخدام.
+- **إذا الخدمة واقفة:** رفع وتنزيل الملفات بيرجع `503`، وباقي النظام بيضل يشتغل.
+- **حجم الملف:** 50 ميغا بالافتراض (`Files__MaxBytes`).
+- **النسخ الاحتياطي:** الملفات مش بقاعدة البيانات. خود نسخة من الـ volume `storagedata` مع الـ dump.
+- **التحديث الفوري:** SignalR على `/hubs/live` (WebSocket). Caddy بيمرّره من غير إعداد إضافي، وكل نسخ الـ api بتتشارك عبر Redis.
+
 ## سيرفر داخلي (عنوان IP، بدون دومين)
 - **`API_DOMAIN`** = عنوان IP تبع السيرفر (متل `192.168.88.198`).
 - **الشهادة:** Caddy بيعملها من شهادة جذر محلية تبعه (`deploy/Caddyfile.internal`)، لأن Let's Encrypt ما بيعطي شهادات لعناوين داخلية.

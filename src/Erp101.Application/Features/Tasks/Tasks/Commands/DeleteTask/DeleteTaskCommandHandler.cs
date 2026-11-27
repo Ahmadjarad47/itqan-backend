@@ -1,3 +1,5 @@
+using Erp101.Application.Features.Files.Attachments.Common;
+using Erp101.Domain.Files;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Tasks.Tasks.Common;
@@ -27,6 +29,7 @@ internal sealed class DeleteTaskCommandHandler(IApplicationDbContext db, IUnitOf
             return deletable;
         }
 
+        await AttachmentCleanup.RemoveForAsync(db, AttachmentOwnerType.Task, [task.Id], cancellationToken); // spec 09, A4
         db.Tasks.Remove(task);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Success();

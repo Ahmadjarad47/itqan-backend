@@ -18,6 +18,7 @@ public static class ProblemDetailsSetup
         [StatusCodes.Status405MethodNotAllowed] = "العملية غير مدعومة على هذا الرابط",
         [StatusCodes.Status409Conflict] = "تعارض مع بيانات موجودة",
         [StatusCodes.Status412PreconditionFailed] = "تم تعديل السجل من مستخدم آخر",
+        [StatusCodes.Status413PayloadTooLarge] = "حجم الطلب أكبر من المسموح",
         [StatusCodes.Status415UnsupportedMediaType] = "صيغة الطلب غير مدعومة",
         [StatusCodes.Status422UnprocessableEntity] = "مخالفة لقاعدة عمل",
         [StatusCodes.Status428PreconditionRequired] = "رقم نسخة السجل مطلوب",

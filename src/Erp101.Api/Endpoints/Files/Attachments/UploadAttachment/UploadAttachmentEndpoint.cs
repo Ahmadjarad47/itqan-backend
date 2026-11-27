@@ -1,0 +1,52 @@
+using Erp101.Api.Infrastructure;
+using Erp101.Application.Features.Files.Attachments.Commands.UploadAttachment;
+using Erp101.Domain.Files;
+using Erp101.Domain.Procurement;
+using Mediator;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Erp101.Api.Endpoints.Files.Attachments.UploadAttachment;
+
+internal sealed class UploadAttachmentEndpoint : IEndpoint
+{
+    public void MapEndpoint(IEndpointRouteBuilder app) =>
+        app.MapPost("files", async (
+                    IFormFile file,
+                    [FromForm] string ownerType,
+                    [FromForm] Guid ownerId,
+                    [FromForm] string? subKey,
+                    [FromForm] string? kind,
+                    ISender sender,
+                    HttpResponse response,
+                    CancellationToken ct) =>
+            {
+                if (KebabCaseEnum.ParseQuery<AttachmentOwnerType>(ownerType, nameof(ownerType), out var ownerProblem) is not { } owner)
+                {
+                    return ownerProblem ?? Results.BadRequest();
+                }
+
+                var stage = KebabCaseEnum.ParseQuery<PurchaseStageKey>(subKey, nameof(subKey), out var stageProblem);
+                if (stageProblem is not null)
+                {
+                    return stageProblem;
+                }
+
+                var parsedKind = KebabCaseEnum.ParseQuery<AttachmentKind>(kind, nameof(kind), out var kindProblem);
+                if (kindProblem is not null)
+                {
+                    return kindProblem;
+                }
+
+                await using var content = file.OpenReadStream();
+                var command = new UploadAttachmentCommand(owner, ownerId, stage, parsedKind ?? AttachmentKind.Document, file.FileName, file.ContentType, file.Length, content);
+                return (await sender.Send(command, ct)).ToCreatedETagResult(response, a => a.Version, a => $"/api/v1/files/{a.Id}");
+            })
+            .DisableAntiforgery()
+            .WithTags(FilesTags.Files)
+            .WithSummary("Upload a file")
+            .WithDescription("multipart/form-data: file, ownerType (bom-node | material | purchase | stock-movement | task), ownerId, subKey (the purchase stage, only for purchase), "
+                + "kind (drawing2d | model3d | quality | document, default document; the first three only for components). "
+                + "Needs the owner's edit permission (component bom.edit, card and stock movement inventory.manage, purchase procurement.manage, task: its assignee or tasks.manage). "
+                + "Allowed extensions by kind: drawing2d pdf/dxf/dwg, model3d step/stp/iges/igs/sldprt, quality pdf/docx/xlsx, document pdf/docx/xlsx/png/jpg/zip. "
+                + "Up to 50 MB (413 File.TooLarge) and 100 files per owner (409 File.TooMany). The owner's version does not change.");
+}

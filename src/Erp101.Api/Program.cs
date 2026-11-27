@@ -6,6 +6,7 @@ using Erp101.Api.Endpoints.People.Auth.Common;
 using Erp101.Api.Infrastructure;
 using Erp101.Application;
 using Erp101.Infrastructure;
+using Erp101.Infrastructure.Realtime;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
@@ -14,6 +15,11 @@ using Serilog;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Host.UseSerilog((context, logger) => logger.ReadFrom.Configuration(context.Configuration));
+
+// Spec 09, A2: uploads up to Files:MaxBytes (the 1 MB slack covers the multipart envelope).
+var maxUploadBytes = builder.Configuration.GetValue("Files:MaxBytes", Erp101.Domain.Files.AttachmentRules.DefaultMaxBytes) + (1024 * 1024);
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = maxUploadBytes);
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(form => form.MultipartBodyLengthLimit = maxUploadBytes);
 
 builder.Services
     .AddApplication()
@@ -106,6 +112,7 @@ if (app.Configuration.GetValue<bool>("OpenApi:Enabled"))
 }
 
 app.MapHealthChecks("/health");
+app.MapHub<LiveHub>("/hubs/live"); // spec 09: server-to-client "changed" signals
 
 // Everything under /api/v1 needs a signed-in employee unless an endpoint says AllowAnonymous.
 var api = app.MapGroup("/api/v1").RequireAuthorization();

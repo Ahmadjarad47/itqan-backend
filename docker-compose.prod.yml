@@ -26,6 +26,9 @@ services:
       ConnectionStrings__Database: Host=postgres;Port=5432;Database=erp101;Username=erp101;Password=${POSTGRES_PASSWORD};Gss Encryption Mode=Disable
       ConnectionStrings__Cache: redis:6379,password=${REDIS_PASSWORD}
       Serilog__WriteTo__1__Args__serverUrl: http://seq
+      Storage__Endpoint: http://storage:8333
+      Storage__AccessKey: ${STORAGE_ACCESS_KEY:?set STORAGE_ACCESS_KEY in .env}
+      Storage__SecretKey: ${STORAGE_SECRET_KEY:?set STORAGE_SECRET_KEY in .env}
       Database__MigrateOnStartup: "true"
       ForwardedHeaders__Enabled: "true"
       OpenApi__Enabled: ${OPENAPI_ENABLED:-false}
@@ -38,6 +41,17 @@ services:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
       seq: { condition: service_started }
+      storage: { condition: service_started }
+
+  # S3-compatible object store for attachments; not published outside the compose network.
+  storage:
+    image: chrislusf/seaweedfs:latest
+    restart: unless-stopped
+    command: ["server", "-s3", "-dir=/data", "-volume.max=20"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY:?set STORAGE_ACCESS_KEY in .env}
+      AWS_SECRET_ACCESS_KEY: ${STORAGE_SECRET_KEY:?set STORAGE_SECRET_KEY in .env}
+    volumes: [storagedata:/data]
 
   postgres:
     image: postgres:17
@@ -76,5 +90,6 @@ volumes:
   pgdata:
   redisdata:
   seqdata:
+  storagedata:
   caddydata:
   caddyconfig:

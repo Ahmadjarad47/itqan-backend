@@ -1,5 +1,6 @@
 using Erp101.Domain.Bom;
 using Erp101.Domain.CustomFields;
+using Erp101.Domain.Files;
 using Erp101.Domain.Inventory;
 using Erp101.Domain.Organization;
 using Erp101.Domain.People;
@@ -68,4 +69,7 @@ public interface IApplicationDbContext
 
     // Part 08 — custom field definitions. The values live on the records themselves (jsonb).
     DbSet<FieldDefinition> FieldDefinitions { get; }
+
+    // Part 09 — file metadata. The bytes live in object storage (IFileStorage).
+    DbSet<Attachment> Attachments { get; }
 }

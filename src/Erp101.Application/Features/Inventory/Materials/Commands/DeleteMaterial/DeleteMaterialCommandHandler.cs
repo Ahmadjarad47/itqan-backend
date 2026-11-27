@@ -1,3 +1,5 @@
+using Erp101.Application.Features.Files.Attachments.Common;
+using Erp101.Domain.Files;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Domain.Common;
@@ -36,6 +38,7 @@ internal sealed class DeleteMaterialCommandHandler(IApplicationDbContext db, IUn
             return MaterialErrors.InUse; // spec 05b, P7
         }
 
+        await AttachmentCleanup.RemoveForAsync(db, AttachmentOwnerType.Material, [material.Id], cancellationToken); // spec 09, A4
         db.Materials.Remove(material);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Success();

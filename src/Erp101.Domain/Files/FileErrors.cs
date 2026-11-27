@@ -1,0 +1,40 @@
+using Erp101.Domain.Common;
+
+namespace Erp101.Domain.Files;
+
+/// <summary>Rule numbers refer to docs/modules/09-files-live.md §4.</summary>
+public static class FileErrors
+{
+    public static readonly Error NotFound = Error.NotFound("File.NotFound", "الملف غير موجود.");
+
+    /// <summary>A3.</summary>
+    public static readonly Error OwnerNotFound = Error.NotFound("File.OwnerNotFound", "السجل المرفق به الملف غير موجود.");
+
+    /// <summary>A1.</summary>
+    public static Error ExtensionNotAllowed(AttachmentKind kind, IEnumerable<string> allowed) => Error.Validation(
+        "File.ExtensionNotAllowed", $"امتداد الملف غير مسموح لهذا النوع. المسموح: {string.Join("، ", allowed)}.");
+
+    /// <summary>A1: kinds other than document belong to components.</summary>
+    public static readonly Error KindNotAllowed = Error.Validation("File.KindNotAllowed", "هذا النوع من الملفات للمكوّنات فقط.");
+
+    /// <summary>A2.</summary>
+    public static readonly Error InvalidName = Error.Validation("File.InvalidName", "اسم الملف مطلوب (حتى 200 حرف) ولا يحتوي على مسارات.");
+
+    /// <summary>A2.</summary>
+    public static Error TooLarge(long maxBytes) => Error.TooLarge("File.TooLarge", $"حجم الملف يتجاوز الحد المسموح ({maxBytes / (1024 * 1024)} م.ب).");
+
+    /// <summary>A2.</summary>
+    public static readonly Error Empty = Error.Validation("File.Empty", "الملف فارغ.");
+
+    /// <summary>A2.</summary>
+    public static readonly Error TooMany = Error.Conflict("File.TooMany", "بلغ هذا السجل الحد الأقصى من الملفات المرفقة.");
+
+    /// <summary>A3: purchase attachments name their stage; the others have none.</summary>
+    public static readonly Error InvalidStage = Error.Validation("File.InvalidStage", "مرفقات طلب الشراء تحدد المرحلة، وباقي السجلات لا مرحلة لها.");
+
+    /// <summary>A7.</summary>
+    public static readonly Error StorageUnavailable = Error.Unavailable("File.StorageUnavailable", "مخزن الملفات غير متاح حالياً، حاول لاحقاً.");
+
+    /// <summary>§3: the caller lacks the permission of the owner's kind.</summary>
+    public static readonly Error Forbidden = Error.Forbidden("File.Forbidden", "لا تملك صلاحية هذا الكيان.");
+}

@@ -1,3 +1,5 @@
+using Erp101.Application.Features.Files.Attachments.Common;
+using Erp101.Domain.Files;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Features.Tasks.Tasks.Common;
 using Erp101.Domain.Bom;
@@ -43,6 +45,7 @@ internal static class ComponentPurchases
         if (existing.EnsureDeletable().IsSuccess)
         {
             await TaskCleanup.RemoveForAsync(db, [], projectId: null, [], [existing.Id], cancellationToken); // spec 07, T11
+            await AttachmentCleanup.RemoveForAsync(db, AttachmentOwnerType.Purchase, [existing.Id], cancellationToken); // spec 09, A4
             db.PurchaseRequests.Remove(existing);
             return null;
         }
@@ -64,6 +67,7 @@ internal static class ComponentPurchases
         {
             if (request.EnsureDeletable().IsSuccess)
             {
+                await AttachmentCleanup.RemoveForAsync(db, AttachmentOwnerType.Purchase, [request.Id], cancellationToken); // spec 09, A4
                 db.PurchaseRequests.Remove(request);
             }
             else

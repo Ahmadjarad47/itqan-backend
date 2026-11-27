@@ -27,6 +27,8 @@ public static class ResultExtensions
             ErrorType.Forbidden => StatusCodes.Status403Forbidden,
             ErrorType.PreconditionFailed => StatusCodes.Status412PreconditionFailed,
             ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
+            ErrorType.TooLarge => StatusCodes.Status413PayloadTooLarge,
+            ErrorType.Unavailable => StatusCodes.Status503ServiceUnavailable,
             _ => StatusCodes.Status422UnprocessableEntity,
         };
 

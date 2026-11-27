@@ -1,3 +1,5 @@
+using Erp101.Application.Features.Files.Attachments.Common;
+using Erp101.Domain.Files;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Bom.Nodes.Common;
@@ -39,6 +41,7 @@ internal sealed class DeleteBomNodeCommandHandler(IApplicationDbContext db, IUni
         await RoutingCleanup.RemoveForNodesAsync(db, [.. removed.Select(n => n.Id)], cancellationToken);
         await ComponentPurchases.RemoveForAsync(db, [.. removed.Select(n => n.Id)], projectId: null, cancellationToken); // spec 06, R12
         await TaskCleanup.RemoveForAsync(db, [.. removed.Select(n => n.Id)], projectId: null, [], [], cancellationToken); // spec 07, T11
+        await AttachmentCleanup.RemoveForAsync(db, AttachmentOwnerType.BomNode, [.. removed.Select(n => n.Id)], cancellationToken); // spec 09, A4
         db.BomNodes.RemoveRange(removed);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new DeleteBomNodeResponse(node.ParentId!.Value, removed.Count);

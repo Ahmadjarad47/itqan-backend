@@ -11,6 +11,7 @@ public static class Schemas
     public const string Production = "production";
     public const string Procurement = "procurement";
     public const string Tasks = "tasks";
+    public const string Files = "files";
     public const string Inventory = "inventory";
     public const string People = "people";
     public const string CustomFields = "custom";

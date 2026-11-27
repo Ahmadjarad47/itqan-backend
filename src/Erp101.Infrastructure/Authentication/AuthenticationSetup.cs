@@ -53,7 +53,11 @@ internal static class AuthenticationSetup
                     ClockSkew = TimeSpan.FromSeconds(30),
                     NameClaimType = "name",
                 };
-                bearer.Events = new JwtBearerEvents { OnTokenValidated = RejectStaleSessionsAsync };
+                bearer.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = RejectStaleSessionsAsync,
+                    OnMessageReceived = TakeHubTokenFromQuery,
+                };
             });
 
         services.AddAuthorization();
@@ -61,6 +65,20 @@ internal static class AuthenticationSetup
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 
         return services;
+    }
+
+    /// <summary>
+    /// Spec 09, L1: browsers cannot set headers on a WebSocket, so the live hub (<c>/hubs/live</c>) also accepts the access token as the
+    /// <c>access_token</c> query string. Nothing else does.
+    /// </summary>
+    private static Task TakeHubTokenFromQuery(MessageReceivedContext context)
+    {
+        if (context.Request.Path.StartsWithSegments("/hubs/live") && context.Request.Query["access_token"] is { Count: > 0 } token)
+        {
+            context.Token = token;
+        }
+
+        return Task.CompletedTask;
     }
 
     /// <summary>

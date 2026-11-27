@@ -1,3 +1,5 @@
+using Erp101.Application.Features.Files.Attachments.Common;
+using Erp101.Domain.Files;
 using Erp101.Application.Abstractions.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,6 +25,7 @@ internal static class TaskCleanup
                 || (t.OperationId != null && operationIds.Contains(t.OperationId.Value))
                 || (t.PurchaseId != null && purchaseIds.Contains(t.PurchaseId.Value)))
             .ToListAsync(cancellationToken);
+        await AttachmentCleanup.RemoveForAsync(db, AttachmentOwnerType.Task, [.. tasks.Select(t => t.Id)], cancellationToken); // spec 09, A4
         db.Tasks.RemoveRange(tasks);
     }
 }
