@@ -37,5 +37,6 @@ internal static class OperationMapping
         o.QcNote,
         o.ReworkSequence,
         lotSize,
-        o.Version);
+        o.Version,
+        o.CustomFields);
 }

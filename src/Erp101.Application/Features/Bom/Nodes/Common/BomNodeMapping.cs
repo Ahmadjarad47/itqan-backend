@@ -29,6 +29,7 @@ internal static class BomNodeMapping
                 c.Id, c.Code, c.Name, c.Discipline, c.OwnerId, c.Quantity, c.Unit, c.Decision, tree.Children(c.Id).Count))],
             materials,
             node.CreatedAt,
-            node.Version);
+            node.Version,
+            CustomFields: node.CustomFields);
     }
 }

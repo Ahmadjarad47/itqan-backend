@@ -1,3 +1,4 @@
+using System.Text.Json;
 namespace Erp101.Application.Features.Procurement.Suppliers.Common;
 
 public sealed record SupplierResponse(
@@ -10,4 +11,5 @@ public sealed record SupplierResponse(
     string Email,
     string City,
     DateTimeOffset CreatedAt,
-    uint Version);
+    uint Version,
+    IReadOnlyDictionary<string, JsonElement> CustomFields);

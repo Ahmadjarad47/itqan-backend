@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Erp101.Domain.Bom;
 using Erp101.Domain.Procurement;
 
@@ -44,4 +45,5 @@ public sealed record PurchaseResponse(
     IReadOnlyList<PurchaseQuoteResponse> Quotes,
     PurchaseMcdmResponse Mcdm,
     DateTimeOffset CreatedAt,
-    uint Version);
+    uint Version,
+    IReadOnlyDictionary<string, JsonElement> CustomFields);

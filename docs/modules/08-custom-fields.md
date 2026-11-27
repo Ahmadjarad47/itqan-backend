@@ -1,6 +1,7 @@
 # Part 08: Custom fields — spec
 
-> Phase 0 of the [pipeline](../MODULE-PIPELINE.md). Status: **approved** (2026-11-27), in build.
+> Phase 0 of the [pipeline](../MODULE-PIPELINE.md). Status: **delivered** (spec approved 2026-11-27, decisions in §8 as approved).
+> Tests: `tests/Erp101.Domain.UnitTests/CustomFields/CustomFieldsTests.cs` and `tests/Erp101.IntegrationTests/CustomFields/CustomFieldsTests.cs`. Examples: `docs/http/08-custom-fields.http`.
 > Written in English (as parts 06 and 07).
 > Reference: `frontend/src/app/domain/models/custom-field.ts`, `application/state/custom-field.store.ts`, `features/admin/custom-fields/*`,
 > `shared/ui/custom-fields/custom-fields-form.ts`, `infrastructure/seed/{access,seed-data}.seed.ts`, and the five screens that show the fields.

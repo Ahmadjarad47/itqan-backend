@@ -63,7 +63,8 @@ internal sealed class GetMaterialsQueryHandler(IApplicationDbContext db) : IQuer
                 m.MaxStock,
                 m.UnitCost,
                 Math.Round(m.Stock * m.UnitCost, 2),
-                m.Level))
+                m.Level,
+                m.CustomFields))
             .ToList();
 
         return new PagedList<MaterialListItem>(items, Math.Max(query.Page.Page, 1), query.Page.Take, rows.Count);

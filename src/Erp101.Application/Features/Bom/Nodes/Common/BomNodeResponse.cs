@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Erp101.Domain.Bom;
 
 namespace Erp101.Application.Features.Bom.Nodes.Common;
@@ -28,4 +29,5 @@ public sealed record BomNodeResponse(
     IReadOnlyList<NodeMaterialResponse> Materials,
     DateTimeOffset CreatedAt,
     uint Version,
-    Guid? PurchaseId = null);
+    Guid? PurchaseId = null,
+    IReadOnlyDictionary<string, JsonElement>? CustomFields = null);

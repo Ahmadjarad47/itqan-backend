@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Erp101.Domain.Bom;
 using Erp101.Domain.Inventory;
 
@@ -19,4 +20,5 @@ public sealed record MaterialListItem(
     decimal MaxStock,
     decimal UnitCost,
     decimal StockValue,
-    StockLevel Level);
+    StockLevel Level,
+    IReadOnlyDictionary<string, JsonElement> CustomFields);

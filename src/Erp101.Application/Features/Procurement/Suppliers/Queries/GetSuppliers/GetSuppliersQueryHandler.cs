@@ -28,7 +28,8 @@ internal sealed class GetSuppliersQueryHandler(IApplicationDbContext db) : IQuer
                 s.Phone,
                 s.Email,
                 s.City,
-                db.PurchaseRequests.Count(p => p.SupplierId == s.Id || p.Contacts.Any(c => c.SupplierId == s.Id) || p.Quotes.Any(q => q.SupplierId == s.Id))))
+                db.PurchaseRequests.Count(p => p.SupplierId == s.Id || p.Contacts.Any(c => c.SupplierId == s.Id) || p.Quotes.Any(q => q.SupplierId == s.Id)),
+                s.CustomFields))
             .ToListAsync(cancellationToken);
     }
 }

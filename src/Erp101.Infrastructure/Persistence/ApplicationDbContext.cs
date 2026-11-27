@@ -1,6 +1,7 @@
 using Erp101.Application.Abstractions.Data;
 using Erp101.Domain.Bom;
 using Erp101.Domain.Common;
+using Erp101.Domain.CustomFields;
 using Erp101.Domain.Inventory;
 using Erp101.Domain.Organization;
 using Erp101.Domain.People;
@@ -63,6 +64,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<TaskMessage> TaskMessages => Set<TaskMessage>();
 
     public DbSet<TaskChatRead> TaskChatReads => Set<TaskChatRead>();
+
+    public DbSet<FieldDefinition> FieldDefinitions => Set<FieldDefinition>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

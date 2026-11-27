@@ -36,6 +36,6 @@ internal static class PurchaseView
                 q.Id, q.SupplierId, Name(q.SupplierId), q.UnitPrice, q.LeadTimeDays, q.ShippingCost, q.PaymentTerms, q.Warranty, q.ValidUntil, q.ReceivedAt,
                 q.Channel, q.Note, q.TotalFor(p.Quantity), q.Id == p.ChosenQuoteId))],
             new PurchaseMcdmResponse(p.Mcdm.Criteria, p.Mcdm.Scores, results),
-            p.CreatedAt, p.Version);
+            p.CreatedAt, p.Version, p.CustomFields);
     }
 }

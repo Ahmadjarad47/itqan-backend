@@ -1,0 +1,124 @@
+### Part 08: Custom fields
+### Run the requests in order. Logging in saves the token in {{token}}.
+### Definitions: anyone signed in reads; admin.fields writes. A record's values: read with the record's view permission, saved with its edit permission
+### (component bom.edit, supplier suppliers.manage, purchase procurement.manage, card inventory.manage, operation routing.edit) and the record's ETag.
+### Entity: bom-node | supplier | purchase | material | operation. Type: text | textarea | number | date | select | multiselect | checkbox | url.
+
+@host = http://localhost:8080
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@factory.example", "password": "Admin12345" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### ─── Definitions ────────────────────────────────────────────
+
+### Ordered by entity then position. active=true keeps the fields forms show
+GET {{api}}/custom-fields?entity=supplier
+Authorization: Bearer {{token}}
+
+### A new field goes last in its entity. select and multiselect need 1 to 50 options, every other type none. The entity and the type never change
+# @name field
+POST {{api}}/custom-fields
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "entity": "supplier",
+  "type": "select",
+  "label": "تصنيف الجودة",
+  "required": false,
+  "options": ["ممتاز", "جيد", "مقبول"],
+  "placeholder": "",
+  "unit": "",
+  "active": true,
+  "showInList": true
+}
+
+###
+# @name fieldNow
+GET {{api}}/custom-fields/{{field.response.body.id}}
+Authorization: Bearer {{token}}
+
+### Everything but the entity and the type. active=false hides it from forms and keeps its stored values
+PUT {{api}}/custom-fields/{{field.response.body.id}}
+Authorization: Bearer {{token}}
+If-Match: {{fieldNow.response.headers.ETag}}
+Content-Type: application/json
+
+{ "label": "تصنيف الجودة", "required": false, "options": ["ممتاز", "جيد", "مقبول", "ضعيف"], "active": true, "showInList": true }
+
+### The entity's definitions in their new order: every one exactly once
+# @name supplierFields
+GET {{api}}/custom-fields?entity=supplier
+Authorization: Bearer {{token}}
+
+###
+PUT {{api}}/custom-fields/order
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "entity": "supplier", "ids": ["{{supplierFields.response.body.$[2].id}}", "{{supplierFields.response.body.$[0].id}}", "{{supplierFields.response.body.$[1].id}}"] }
+
+### ─── A record's values ──────────────────────────────────────
+
+# @name suppliers
+GET {{api}}/suppliers
+Authorization: Bearer {{token}}
+
+### The values and the active required fields still without one (missing). The ETag is the record's
+# @name values
+GET {{api}}/custom-fields/values/supplier/{{suppliers.response.body.$[0].id}}
+Authorization: Bearer {{token}}
+
+### Keys are the definitions' ids. A field left out is cleared; null or an empty value clears it. Returns the new values and the record's new ETag
+# @name saved
+PUT {{api}}/custom-fields/values/supplier/{{suppliers.response.body.$[0].id}}
+Authorization: Bearer {{token}}
+If-Match: {{values.response.headers.ETag}}
+Content-Type: application/json
+
+{
+  "values": {
+    "{{field.response.body.id}}": "جيد"
+  }
+}
+
+### The record's own detail carries them too (customFields)
+GET {{api}}/suppliers/{{suppliers.response.body.$[0].id}}
+Authorization: Bearer {{token}}
+
+### ─── Expected errors ────────────────────────────────────────
+
+### A value that is not one of the options: 400 CustomField.InvalidValue (names the field)
+PUT {{api}}/custom-fields/values/supplier/{{suppliers.response.body.$[0].id}}
+Authorization: Bearer {{token}}
+If-Match: {{saved.response.headers.ETag}}
+Content-Type: application/json
+
+{ "values": { "{{field.response.body.id}}": "غير موجود" } }
+
+### A key that is not an active definition of the entity: 400 CustomField.UnknownField
+PUT {{api}}/custom-fields/values/supplier/{{suppliers.response.body.$[0].id}}
+Authorization: Bearer {{token}}
+If-Match: {{saved.response.headers.ETag}}
+Content-Type: application/json
+
+{ "values": { "00000000-0000-0000-0000-000000000000": "x" } }
+
+### The same label twice in an entity: 409 CustomField.LabelTaken
+POST {{api}}/custom-fields
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "entity": "supplier", "type": "text", "label": "تصنيف الجودة" }
+
+### Deleting keeps the values already stored in records (hidden, not validated)
+DELETE {{api}}/custom-fields/{{field.response.body.id}}
+Authorization: Bearer {{token}}
+If-Match: {{fieldNow.response.headers.ETag}}

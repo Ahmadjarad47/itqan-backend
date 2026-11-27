@@ -29,5 +29,6 @@ internal static class MaterialMapping
             .OrderBy(l => l.WarehouseName)
             .ThenBy(l => l.ShelfCode ?? string.Empty, CodeComparer.Instance)],
         m.CreatedAt,
-        m.Version);
+        m.Version,
+        m.CustomFields);
 }

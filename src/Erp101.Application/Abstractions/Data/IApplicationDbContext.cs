@@ -1,4 +1,5 @@
 using Erp101.Domain.Bom;
+using Erp101.Domain.CustomFields;
 using Erp101.Domain.Inventory;
 using Erp101.Domain.Organization;
 using Erp101.Domain.People;
@@ -64,4 +65,7 @@ public interface IApplicationDbContext
     DbSet<TaskMessage> TaskMessages { get; }
 
     DbSet<TaskChatRead> TaskChatReads { get; }
+
+    // Part 08 — custom field definitions. The values live on the records themselves (jsonb).
+    DbSet<FieldDefinition> FieldDefinitions { get; }
 }

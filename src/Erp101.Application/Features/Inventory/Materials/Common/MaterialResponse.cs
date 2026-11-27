@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Erp101.Domain.Bom;
 using Erp101.Domain.Inventory;
 
@@ -28,4 +29,5 @@ public sealed record MaterialResponse(
     StockLevel Level,
     IReadOnlyList<MaterialLocationResponse> Locations,
     DateTimeOffset CreatedAt,
-    uint Version);
+    uint Version,
+    IReadOnlyDictionary<string, JsonElement> CustomFields);

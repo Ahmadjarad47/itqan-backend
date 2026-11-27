@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Erp101.Domain.Production;
 
 namespace Erp101.Application.Features.Production.Operations.Common;
@@ -39,4 +40,5 @@ public sealed record OperationResponse(
     string QcNote,
     int? ReworkSequence,
     decimal LotSize,
-    uint Version);
+    uint Version,
+    IReadOnlyDictionary<string, JsonElement> CustomFields);
