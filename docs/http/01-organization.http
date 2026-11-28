@@ -3,6 +3,7 @@
 ### تسجيل الدخول بيحفظ التوكن بـ {{token}} لكل اللي بعده.
 ### بيانات التطوير (Seed:Demo): المدير admin@factory.example / Admin12345،
 ### وباقي الموظفين <login>@factory.example / Demo12345 (u-pm، u-eng، u-buyer، u-store، e-1 … e-9).
+### ?view=full على GET /roles: نفس الترتيب، وكل عنصر هو نفس رد GET /roles/{id} (الصلاحيات والنسخة)، بنداء واحد بدل نداء لكل دور. view=summary (الافتراضي) ما بيتغيّر.
 
 @host = http://localhost:8080
 @api = {{host}}/api/v1
@@ -68,6 +69,10 @@ Authorization: Bearer {{token}}
 ### ─── الأدوار ───────────────────────────────────────────────
 
 GET {{api}}/roles
+Authorization: Bearer {{token}}
+
+### كل الأدوار بصلاحياتها ونسخها بنداء واحد (نفس رد GET /roles/{id} لكل دور)
+GET {{api}}/roles?view=full
 Authorization: Bearer {{token}}
 
 ###

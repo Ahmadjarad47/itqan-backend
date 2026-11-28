@@ -17,6 +17,12 @@ public static class FileErrors
     /// <summary>A1: kinds other than document belong to components.</summary>
     public static readonly Error KindNotAllowed = Error.Validation("File.KindNotAllowed", "هذا النوع من الملفات للمكوّنات فقط.");
 
+    /// <summary>Spec 10, I1: a picture must be png, jpeg or webp.</summary>
+    public static readonly Error ContentTypeNotAllowed = Error.Validation("File.ContentTypeNotAllowed", "نوع محتوى الصورة غير مسموح. المسموح: png، jpeg، webp.");
+
+    /// <summary>Spec 10, I3: pictures are set and removed through the component, never as plain files.</summary>
+    public static readonly Error UseImageEndpoint = Error.Validation("File.UseImageEndpoint", "صور المكوّنات تُرفع وتُحذف من رابط صورة المكوّن.");
+
     /// <summary>A2.</summary>
     public static readonly Error InvalidName = Error.Validation("File.InvalidName", "اسم الملف مطلوب (حتى 200 حرف) ولا يحتوي على مسارات.");
 

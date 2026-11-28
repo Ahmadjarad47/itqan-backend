@@ -1,5 +1,6 @@
 using Erp101.Infrastructure.Persistence.Configurations.CustomFields;
 using Erp101.Domain.Bom;
+using Erp101.Domain.Files;
 using Erp101.Domain.Organization;
 using Erp101.Domain.People;
 using Erp101.Infrastructure.Persistence.Converters;
@@ -45,6 +46,8 @@ internal sealed class BomNodeConfiguration : IEntityTypeConfiguration<BomNode>
         // B11: the project's handler removes the nodes itself (for audit_log); the cascades keep the database honest.
         builder.HasOne<Project>().WithMany().HasForeignKey(n => n.ProjectId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<BomNode>().WithMany().HasForeignKey(n => n.ParentId).OnDelete(DeleteBehavior.Cascade); // B3
+        // Spec 10: the component's picture is an attachment row; losing the row clears the pointer.
+        builder.HasOne<Attachment>().WithMany().HasForeignKey(n => n.ImageId).OnDelete(DeleteBehavior.SetNull);
         builder.HasOne<Employee>().WithMany().HasForeignKey(n => n.OwnerId).OnDelete(DeleteBehavior.SetNull)
             .HasConstraintName("fk_nodes_employees_owner_id");
     }

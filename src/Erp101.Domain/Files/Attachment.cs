@@ -36,7 +36,7 @@ public sealed class Attachment : AuditableEntity
 
     public Guid? UploadedBy { get; private set; }
 
-    /// <summary>A1 to A3 (the shape; that the owner exists and the count is the handler's). <paramref name="id"/> is only given by tests.</summary>
+    /// <summary>A1 to A3 and I1, I2 (the shape; that the owner exists and the count is the handler's). <paramref name="id"/> is only given by tests.</summary>
     public static Result<Attachment> Create(
         AttachmentOwnerType ownerType,
         Guid ownerId,
@@ -70,14 +70,20 @@ public sealed class Attachment : AuditableEntity
             return FileErrors.ExtensionNotAllowed(kind, AttachmentRules.AllowedExtensions(kind));
         }
 
+        if (kind == AttachmentKind.Image && !AttachmentRules.IsImageContentType(contentType)) // I1
+        {
+            return FileErrors.ContentTypeNotAllowed;
+        }
+
         if (size <= 0)
         {
             return FileErrors.Empty;
         }
 
-        if (size > maxBytes)
+        var limit = AttachmentRules.MaxBytesFor(kind, maxBytes); // I2
+        if (size > limit)
         {
-            return FileErrors.TooLarge(maxBytes);
+            return FileErrors.TooLarge(limit);
         }
 
         var attachment = id is { } fixedId ? new Attachment(fixedId) : new Attachment();

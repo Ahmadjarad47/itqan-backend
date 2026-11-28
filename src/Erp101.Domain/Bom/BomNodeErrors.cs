@@ -16,4 +16,7 @@ public static class BomNodeErrors
 
     /// <summary>B7.</summary>
     public static readonly Error OwnerNotFound = Error.Failure("BomNode.OwnerNotFound", "الموظف المسؤول المختار غير موجود.");
+
+    /// <summary>Spec 10, I5.</summary>
+    public static readonly Error ImageNotFound = Error.NotFound("BomNode.ImageNotFound", "المكوّن ليس له صورة.");
 }

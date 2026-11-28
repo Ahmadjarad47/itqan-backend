@@ -15,6 +15,11 @@ internal sealed class UploadAttachmentCommandHandler(
 {
     public async ValueTask<Result<AttachmentResponse>> Handle(UploadAttachmentCommand command, CancellationToken cancellationToken)
     {
+        if (command.Kind == AttachmentKind.Image)
+        {
+            return FileErrors.UseImageEndpoint; // spec 10, I3
+        }
+
         var caller = await AttachmentAccess.RequireAsync(db, user, access, command.OwnerType, command.OwnerId, edit: true, cancellationToken);
         if (caller.IsFailure)
         {
@@ -35,7 +40,7 @@ internal sealed class UploadAttachmentCommandHandler(
 
         var attachment = created.Value;
         var count = await db.Attachments.CountAsync(
-            a => a.OwnerType == command.OwnerType && a.OwnerId == command.OwnerId && a.SubKey == command.SubKey, cancellationToken);
+            a => a.OwnerType == command.OwnerType && a.OwnerId == command.OwnerId && a.SubKey == command.SubKey && a.Kind != AttachmentKind.Image, cancellationToken); // spec 10, I7
         if (count >= AttachmentRules.MaxPerOwner)
         {
             return FileErrors.TooMany; // A2

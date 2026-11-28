@@ -7,17 +7,32 @@ namespace Erp101.Application.Features.Procurement.Purchases.Common;
 internal static class PurchaseView
 {
     /// <summary>The response with supplier names and the component and project codes, and every computed value as of <paramref name="today"/>.</summary>
-    public static async Task<PurchaseResponse> BuildAsync(IApplicationDbContext db, PurchaseRequest p, DateOnly today, CancellationToken cancellationToken)
-    {
-        var supplierIds = p.Contacts.Select(c => c.SupplierId).Concat(p.Quotes.Select(q => q.SupplierId)).Concat(p.SupplierId is { } s ? new[] { s } : []).Distinct().ToList();
-        var suppliers = await db.Suppliers.AsNoTracking().Where(x => supplierIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Name, cancellationToken);
-        var nodeCode = p.NodeId is { } nodeId
-            ? await db.BomNodes.AsNoTracking().Where(n => n.Id == nodeId).Select(n => n.Code).SingleOrDefaultAsync(cancellationToken)
-            : null;
-        var projectCode = p.ProjectId is { } projectId
-            ? await db.Projects.AsNoTracking().Where(x => x.Id == projectId).Select(x => x.Code).SingleOrDefaultAsync(cancellationToken)
-            : null;
+    public static async Task<PurchaseResponse> BuildAsync(IApplicationDbContext db, PurchaseRequest p, DateOnly today, CancellationToken cancellationToken) =>
+        (await BuildManyAsync(db, [p], today, cancellationToken))[0];
 
+    /// <summary>The same response for several requests; the supplier names, component codes and project codes are each read in one query.</summary>
+    public static async Task<IReadOnlyList<PurchaseResponse>> BuildManyAsync(
+        IApplicationDbContext db, IReadOnlyCollection<PurchaseRequest> requests, DateOnly today, CancellationToken cancellationToken)
+    {
+        var supplierIds = requests
+            .SelectMany(p => p.Contacts.Select(c => c.SupplierId).Concat(p.Quotes.Select(q => q.SupplierId)).Concat(p.SupplierId is { } s ? new[] { s } : []))
+            .Distinct().ToList();
+        var nodeIds = requests.Where(p => p.NodeId != null).Select(p => p.NodeId!.Value).Distinct().ToList();
+        var projectIds = requests.Where(p => p.ProjectId != null).Select(p => p.ProjectId!.Value).Distinct().ToList();
+
+        var suppliers = await db.Suppliers.AsNoTracking().Where(x => supplierIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Name, cancellationToken);
+        var nodeCodes = await db.BomNodes.AsNoTracking().Where(n => nodeIds.Contains(n.Id)).ToDictionaryAsync(n => n.Id, n => n.Code, cancellationToken);
+        var projectCodes = await db.Projects.AsNoTracking().Where(x => projectIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Code, cancellationToken);
+
+        return
+        [
+            .. requests.Select(p => Build(
+                p, today, suppliers, p.NodeId is { } nodeId ? nodeCodes.GetValueOrDefault(nodeId) : null, p.ProjectId is { } projectId ? projectCodes.GetValueOrDefault(projectId) : null)),
+        ];
+    }
+
+    private static PurchaseResponse Build(PurchaseRequest p, DateOnly today, IReadOnlyDictionary<Guid, string> suppliers, string? nodeCode, string? projectCode)
+    {
         string Name(Guid id) => suppliers.GetValueOrDefault(id, string.Empty);
 
         var quotes = p.Quotes.OrderBy(q => q.Id).ToList();

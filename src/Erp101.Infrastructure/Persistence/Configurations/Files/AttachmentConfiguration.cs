@@ -17,6 +17,7 @@ internal sealed class AttachmentConfiguration : IEntityTypeConfiguration<Attachm
             t.HasCheckConstraint("ck_attachments_kind", $"kind IN ({Texts<AttachmentKind>()})");
             t.HasCheckConstraint("ck_attachments_sub_key", $"sub_key IS NULL OR sub_key IN ({Texts<PurchaseStageKey>()})");
             t.HasCheckConstraint("ck_attachments_stage_only_for_purchase", "(owner_type = 'purchase') = (sub_key IS NOT NULL)"); // A3
+            t.HasCheckConstraint("ck_attachments_image_only_on_nodes", "kind <> 'image' OR owner_type = 'bom-node'"); // spec 10, I3
         });
 
         builder.HasKey(a => a.Id);

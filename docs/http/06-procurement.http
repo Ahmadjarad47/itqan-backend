@@ -6,6 +6,7 @@
 ### Stages, in order: technical-info, market-research, rfq-sent, options-presented, mcdm-decision, po-created, lead-time, delivered,
 ### quality-control, warehouse-receipt. Priority: normal | high | urgent. Channel: email | phone | whatsapp | visit | portal | other.
 ### List state: open | completed | incoming | awaiting-quotes | awaiting-receipt | delayed. Kind: component | standalone | supply.
+### ?view=full on GET /purchases: each item is what GET /purchases/{id} returns (stages, contacts, quotes, mcdm, version) in one call; same filters, order and paging. view=summary (the default) is unchanged.
 
 @host = http://localhost:8080
 @api = {{host}}/api/v1
@@ -289,6 +290,10 @@ Authorization: Bearer {{token}}
 
 ### Paged, newest number first
 GET {{api}}/purchases?state=incoming
+Authorization: Bearer {{token}}
+
+### The same list with every request in full (what GET /purchases/{id} returns): one call instead of one per row
+GET {{api}}/purchases?state=incoming&view=full&pageSize=20
 Authorization: Bearer {{token}}
 
 ###

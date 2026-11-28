@@ -1,0 +1,149 @@
+### Part 10: Component pictures
+### Run the requests in order. Logging in saves the token in {{token}}.
+### A component (BOM node) carries one picture: png, jpg, jpeg or webp (content type image/png, image/jpeg or image/webp), 1 byte to 2 MB.
+### PUT / DELETE need bom.edit and If-Match with the component's version (ETag of GET /nodes/{id}); GET needs projects.view.
+### The component, the project tree item and the parent's children list carry "imageId" (null when there is no picture).
+### GET answers with ETag = the picture id and Cache-Control: private, max-age=86400; send If-None-Match to get 304 without the bytes.
+### Errors: 400 File.ExtensionNotAllowed / File.ContentTypeNotAllowed / File.Empty, 413 File.TooLarge, 404 BomNode.ImageNotFound,
+### 412 stale version, 428 missing If-Match, 503 File.StorageUnavailable. The picture is not listed by GET /files (add kind=image to see it)
+### and cannot be uploaded or deleted through /files (400 File.UseImageEndpoint).
+### The requests read "./sample.png": put any small png next to this file.
+### Live: a picture change sends "changed" { entity: "bom-node", action: "updated" } to the projects group.
+
+@host = http://localhost:8080
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@factory.example", "password": "Admin12345" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### ─── A component to work on ─────────────────────────────────
+
+# @name project
+POST {{api}}/projects
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "code": "PIC-10",
+  "name": "Picture demo",
+  "customer": "Demo",
+  "programId": null,
+  "productionQuantity": 1,
+  "dueDate": "2027-03-31",
+  "discipline": "mechanical",
+  "description": ""
+}
+
+###
+@root = {{project.response.body.rootNodeId}}
+
+# @name node
+POST {{api}}/nodes/{{root}}/children
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Base frame", "discipline": "mechanical", "quantity": 1, "unit": "pcs", "description": "" }
+
+###
+@nodeId = {{node.response.body.id}}
+
+### ─── Set the picture (multipart, one part named file) ───────
+### If-Match is the component's current ETag (here the one POST returned). The answer is the component with its new ETag and imageId.
+
+# @name put
+PUT {{api}}/nodes/{{nodeId}}/image
+Authorization: Bearer {{token}}
+If-Match: {{node.response.headers.ETag}}
+Content-Type: multipart/form-data; boundary=----erp101
+
+------erp101
+Content-Disposition: form-data; name="file"; filename="frame.png"
+Content-Type: image/png
+
+< ./sample.png
+------erp101--
+
+###
+@imageId = {{put.response.body.imageId}}
+
+### ─── Read it (inline, cacheable) ────────────────────────────
+
+GET {{api}}/nodes/{{nodeId}}/image
+Authorization: Bearer {{token}}
+
+### 304 Not Modified: the validator is the picture id
+
+GET {{api}}/nodes/{{nodeId}}/image
+Authorization: Bearer {{token}}
+If-None-Match: "{{imageId}}"
+
+### The component, the tree and the parent's children show imageId
+
+GET {{api}}/nodes/{{nodeId}}
+Authorization: Bearer {{token}}
+
+###
+GET {{api}}/projects/{{project.response.body.id}}/tree
+Authorization: Bearer {{token}}
+
+### ─── Not a normal file: hidden from the file list unless asked ─
+
+GET {{api}}/files?ownerType=bom-node&ownerId={{nodeId}}
+Authorization: Bearer {{token}}
+
+###
+GET {{api}}/files?ownerType=bom-node&ownerId={{nodeId}}&kind=image
+Authorization: Bearer {{token}}
+
+### ─── Replace it: the old row and object are removed ─────────
+### Use the ETag of the last answer (here the PUT's) as If-Match.
+
+# @name replace
+PUT {{api}}/nodes/{{nodeId}}/image
+Authorization: Bearer {{token}}
+If-Match: {{put.response.headers.ETag}}
+Content-Type: multipart/form-data; boundary=----erp101
+
+------erp101
+Content-Disposition: form-data; name="file"; filename="frame-2.png"
+Content-Type: image/png
+
+< ./sample.png
+------erp101--
+
+### ─── Remove it ──────────────────────────────────────────────
+
+DELETE {{api}}/nodes/{{nodeId}}/image
+Authorization: Bearer {{token}}
+If-Match: {{replace.response.headers.ETag}}
+
+### Refused: a picture is not uploaded as a plain file (400 File.UseImageEndpoint)
+
+POST {{api}}/files
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=----erp101
+
+------erp101
+Content-Disposition: form-data; name="ownerType"
+
+bom-node
+------erp101
+Content-Disposition: form-data; name="ownerId"
+
+{{nodeId}}
+------erp101
+Content-Disposition: form-data; name="kind"
+
+image
+------erp101
+Content-Disposition: form-data; name="file"; filename="frame.png"
+Content-Type: image/png
+
+< ./sample.png
+------erp101--

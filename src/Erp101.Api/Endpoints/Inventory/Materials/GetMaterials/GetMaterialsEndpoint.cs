@@ -1,6 +1,7 @@
 using Erp101.Api.Infrastructure;
 using Erp101.Application.Common.Pagination;
 using Erp101.Application.Features.Inventory.Materials.Queries.GetMaterials;
+using Erp101.Application.Features.Inventory.Materials.Queries.GetMaterialsFull;
 using Erp101.Domain.Inventory;
 using Erp101.Domain.People;
 using Mediator;
@@ -18,6 +19,7 @@ internal sealed class GetMaterialsEndpoint : IEndpoint
                     Guid? categoryId = null,
                     Guid? warehouseId = null,
                     string? level = null,
+                    string? view = null,
                     int page = 1,
                     int pageSize = 50) =>
             {
@@ -33,12 +35,21 @@ internal sealed class GetMaterialsEndpoint : IEndpoint
                     return problem;
                 }
 
+                var full = ListView.IsFull(view, out problem);
+                if (problem is not null)
+                {
+                    return problem;
+                }
+
                 var query = new GetMaterialsQuery(q, parsedKind, categoryId, warehouseId, parsedLevel, new PageRequest(page, pageSize));
-                return (await sender.Send(query, ct)).ToHttpResult();
+                return full
+                    ? (await sender.Send(new GetMaterialsFullQuery(query), ct)).ToHttpResult()
+                    : (await sender.Send(query, ct)).ToHttpResult();
             })
             .RequireAuthorization(Permissions.InventoryView)
             .WithTags(InventoryTags.Materials)
             .WithSummary("بطاقات المنتجات مع البحث والترقيم")
             .WithDescription("q بالرمز أو الاسم. kind: raw | consumable | purchased. level: empty | low | ok | over. "
-                + "warehouseId بيشمل فروعه، وwarehouseStock هو الرصيد فيه.");
+                + "warehouseId بيشمل فروعه، وwarehouseStock هو الرصيد فيه. "
+                + "view=full: كل عنصر هو نفس رد GET materials/{id} (المواقع locations والنسخة version) بدل صف القائمة، والترقيم نفسه.");
 }

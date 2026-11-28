@@ -7,9 +7,19 @@ internal static class TaskView
 {
     /// <summary>The full response for one task, as seen by <paramref name="callerId"/> (their unread chat count).</summary>
     public static async Task<TaskResponse> BuildAsync(
-        IApplicationDbContext db, WorkTask t, Guid callerId, DateOnly today, CancellationToken cancellationToken)
+        IApplicationDbContext db, WorkTask t, Guid callerId, DateOnly today, CancellationToken cancellationToken) =>
+        (await BuildManyAsync(db, [t], callerId, today, cancellationToken))[0];
+
+    /// <summary>The same response for several tasks (with their progress and history loaded); names and unread counts are read once for all of them.</summary>
+    public static async Task<IReadOnlyList<TaskResponse>> BuildManyAsync(
+        IApplicationDbContext db, IReadOnlyCollection<WorkTask> tasks, Guid callerId, DateOnly today, CancellationToken cancellationToken)
     {
-        var lookups = await TaskLookups.LoadAsync(db, [t], callerId, cancellationToken);
+        var lookups = await TaskLookups.LoadAsync(db, tasks, callerId, cancellationToken);
+        return [.. tasks.Select(t => Build(t, lookups, today))];
+    }
+
+    private static TaskResponse Build(WorkTask t, TaskLookups lookups, DateOnly today)
+    {
         var node = lookups.Node(t.NodeId);
         return new TaskResponse(
             t.Id, t.Number, t.Kind, lookups.Title(t), lookups.Context(t), t.Description, t.ProjectId, lookups.ProjectCode(t.ProjectId),

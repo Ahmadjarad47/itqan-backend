@@ -3,6 +3,7 @@
 ### القراءة: inventory.view. البطاقات والحركات: inventory.manage. المستودعات والرفوف والقوائم: warehouses.manage.
 ### kind: raw | consumable | purchased. costMethod: fifo | average. marginType: amount | percent.
 ### الحركات: receipt | issue | writeoff | transfer | adjustment. source: invoice | opening | return | other.
+### ?view=full على GET /warehouses و GET /materials: كل عنصر هو نفس رد GET /{id} (الرفوف أو المواقع والنسخة)، بنفس الترتيب والترقيم والفلاتر. view=summary (الافتراضي) ما بيتغيّر.
 
 @host = http://localhost:8080
 @api = {{host}}/api/v1
@@ -19,6 +20,10 @@ Content-Type: application/json
 ### ─── المستودعات والرفوف ─────────────────────────────────────
 
 GET {{api}}/warehouses
+Authorization: Bearer {{token}}
+
+### الشجرة كاملة بالرفوف والنسخ بنداء واحد (نفس رد GET /warehouses/{id} لكل مستودع)
+GET {{api}}/warehouses?view=full
 Authorization: Bearer {{token}}
 
 ###
@@ -78,6 +83,10 @@ Content-Type: application/json
 
 ### البطاقات تحت الحد الأدنى
 GET {{api}}/materials?level=low
+Authorization: Bearer {{token}}
+
+### البطاقات كاملة بمواقعها ونسخها بنداء واحد (نفس رد GET /materials/{id} لكل بطاقة)، بنفس الترقيم والفلاتر
+GET {{api}}/materials?level=low&view=full&pageSize=20
 Authorization: Bearer {{token}}
 
 ### ─── الحركات ────────────────────────────────────────────────

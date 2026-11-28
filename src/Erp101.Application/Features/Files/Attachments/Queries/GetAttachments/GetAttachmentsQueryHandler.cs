@@ -3,6 +3,7 @@ using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Files.Attachments.Common;
 using Erp101.Domain.Common;
+using Erp101.Domain.Files;
 using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Files.Attachments.Queries.GetAttachments;
@@ -20,7 +21,8 @@ internal sealed class GetAttachmentsQueryHandler(IApplicationDbContext db, IUser
 
         var attachments = await db.Attachments.AsNoTracking()
             .Where(a => a.OwnerType == query.OwnerType && a.OwnerId == query.OwnerId
-                && (query.SubKey == null || a.SubKey == query.SubKey) && (query.Kind == null || a.Kind == query.Kind))
+                && (query.SubKey == null || a.SubKey == query.SubKey)
+                && (query.Kind == null ? a.Kind != AttachmentKind.Image : a.Kind == query.Kind)) // spec 10, I7: pictures only when asked for
             .OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
             .ToListAsync(cancellationToken);
         var names = await AttachmentMapping.UploaderNamesAsync(db, attachments, cancellationToken);

@@ -6,6 +6,7 @@ namespace Erp101.Application.Features.Bom.Nodes.Common;
 /// <summary>
 /// One component with where it sits in the tree: <see cref="Path"/> from the root down to it (for the breadcrumb),
 /// its direct <see cref="Children"/> and the raw <see cref="Materials"/> it uses (spec 05b). <see cref="Version"/> is sent as the ETag.
+/// <see cref="ImageId"/> is the component's picture (spec 10; served by <c>GET nodes/{id}/image</c>).
 /// <see cref="PurchaseId"/> is only filled by the sourcing decision: the component's purchase request (spec 06, R2).
 /// </summary>
 public sealed record BomNodeResponse(
@@ -21,6 +22,7 @@ public sealed record BomNodeResponse(
     UnitOfMeasure Unit,
     SourcingDecision? Decision,
     decimal? PurchaseUnitPrice,
+    Guid? ImageId,
     int Level,
     string LevelTitle,
     decimal QuantityPerEndProduct,

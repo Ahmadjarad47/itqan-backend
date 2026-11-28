@@ -6,7 +6,9 @@ using Erp101.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.Http.Connections.Client;
 using Microsoft.AspNetCore.SignalR.Client;
+using static Erp101.IntegrationTests.Bom.BomApi;
 using static Erp101.IntegrationTests.Files.FilesApi;
+using static Erp101.IntegrationTests.Files.PicturesApi;
 using static Erp101.IntegrationTests.Inventory.InventoryApi;
 using static Erp101.IntegrationTests.Organization.OrganizationApi;
 using static Erp101.IntegrationTests.Procurement.ProcurementApi;
@@ -89,6 +91,22 @@ public sealed class LiveTests(ApiFactory factory)
         Assert.Equal(System.Net.HttpStatusCode.NoContent, (await SendAsync(admin, HttpMethod.Delete, $"/api/v1/suppliers/{supplier}", etag)).StatusCode);
 
         Assert.NotNull(await live.WaitForAsync(m => m.Entity == "supplier" && m.Id == supplier && m.Action == "deleted"));
+    }
+
+    [Fact]
+    public async Task S6_changing_a_components_picture_tells_clients_the_node_changed_spec_10()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var (_, root, _, _) = await CreateProjectAsync(admin);
+        var (node, _, etag) = await AddAsync(admin, root);
+        await using var live = await ConnectAsync(admin);
+
+        var put = await PutImageAsync(admin, node, etag);
+        var change = await live.WaitForAsync(m => m.Entity == "bom-node" && m.Id == node && m.Action == "updated");
+        Assert.Equal("projects", change.Topic);
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await DeleteImageAsync(admin, node, put.Headers.ETag)).StatusCode);
+        Assert.NotNull(await live.WaitForAsync(m => m.Entity == "bom-node" && m.Id == node && m.Action == "updated"));
     }
 
     [Fact]

@@ -4,7 +4,6 @@ using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Common.Pagination;
 using Erp101.Application.Features.Tasks.Tasks.Common;
 using Erp101.Domain.Common;
-using Erp101.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Tasks.Tasks.Queries.GetTasks;
@@ -21,34 +20,7 @@ internal sealed class GetTasksQueryHandler(IApplicationDbContext db, TimeProvide
         }
 
         var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
-        var scoped = db.Tasks.AsNoTracking().Where(t =>
-            (query.AssigneeId == null || t.AssigneeId == query.AssigneeId)
-            && (query.DepartmentId == null || t.DepartmentId == query.DepartmentId)
-            && (query.ProjectId == null || t.ProjectId == query.ProjectId)
-            && (query.NodeId == null || t.NodeId == query.NodeId)
-            && (query.Kind == null || t.Kind == query.Kind));
-
-        var active = scoped.Where(t => !t.Archived);
-        var counts = new TaskCounts(
-            await active.CountAsync(cancellationToken),
-            await active.CountAsync(t => t.Status == WorkTaskStatus.Sent, cancellationToken),
-            await active.CountAsync(t => t.Status == WorkTaskStatus.Accepted, cancellationToken),
-            await active.CountAsync(t => t.Status == WorkTaskStatus.Rejected, cancellationToken),
-            await active.CountAsync(t => t.Status == WorkTaskStatus.Active, cancellationToken),
-            await active.CountAsync(t => t.Status == WorkTaskStatus.Completed, cancellationToken),
-            await active.CountAsync(t => t.Status != WorkTaskStatus.Completed && t.EndDate < today, cancellationToken),
-            await scoped.CountAsync(t => t.Archived, cancellationToken));
-
-        var filtered = scoped.Where(t => t.Archived == query.Archived);
-        if (query.Status is { } status)
-        {
-            filtered = filtered.Where(t => t.Status == status);
-        }
-
-        if (query.OverdueOnly)
-        {
-            filtered = filtered.Where(t => t.Status != WorkTaskStatus.Completed && t.EndDate < today);
-        }
+        var (counts, filtered) = await TaskFilter.ScopeAsync(db, query, today, cancellationToken);
 
         var total = await filtered.CountAsync(cancellationToken);
         var page = await filtered

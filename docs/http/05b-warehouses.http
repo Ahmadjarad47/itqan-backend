@@ -2,6 +2,7 @@
 ### نفّذ الطلبات بالترتيب. الدخول أول شي بيحفظ التوكن بـ {{token}}.
 ### الطلبات: inventory.view للقراءة، inventory.manage للكتابة. مستهلكات العملية: routing.edit. مواد المكوّن: bom.edit.
 ### حالة الطلب: new | preparing | ready | delivered | cancelled. الفلتر بيقبل كمان open و overdue.
+### ?view=full على GET /requisitions: كل عنصر بـ page.items هو نفس رد GET /requisitions/{id} (البنود والنسخة)، وcounts والترقيم كما هم. view=summary (الافتراضي) ما بيتغيّر.
 
 @host = http://localhost:8080
 @api = {{host}}/api/v1
@@ -40,6 +41,10 @@ Authorization: Bearer {{token}}
 
 ### الطلبات المتأخرة
 GET {{api}}/requisitions?status=overdue
+Authorization: Bearer {{token}}
+
+### الطلبات كاملة بالبنود والنسخ بنداء واحد (نفس رد GET /requisitions/{id} لكل طلب)
+GET {{api}}/requisitions?status=open&view=full&pageSize=20
 Authorization: Bearer {{token}}
 
 ### بطاقة للطلب (من البيانات التجريبية: سلك اللحام)

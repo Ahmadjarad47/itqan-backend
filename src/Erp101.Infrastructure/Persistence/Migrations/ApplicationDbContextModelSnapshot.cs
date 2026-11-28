@@ -67,6 +67,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("discipline");
 
+                    b.Property<Guid?>("ImageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("image_id");
+
                     b.Property<int>("MaterialsRevision")
                         .HasColumnType("integer")
                         .HasColumnName("materials_revision");
@@ -125,6 +129,9 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.HasIndex("Code")
                         .IsUnique()
                         .HasDatabaseName("ix_nodes_code");
+
+                    b.HasIndex("ImageId")
+                        .HasDatabaseName("ix_nodes_image_id");
 
                     b.HasIndex("OwnerId")
                         .HasDatabaseName("ix_nodes_owner_id");
@@ -383,7 +390,9 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.ToTable("attachments", "files", t =>
                         {
-                            t.HasCheckConstraint("ck_attachments_kind", "kind IN ('drawing2d', 'model3d', 'quality', 'document')");
+                            t.HasCheckConstraint("ck_attachments_image_only_on_nodes", "kind <> 'image' OR owner_type = 'bom-node'");
+
+                            t.HasCheckConstraint("ck_attachments_kind", "kind IN ('drawing2d', 'model3d', 'quality', 'document', 'image')");
 
                             t.HasCheckConstraint("ck_attachments_owner_type", "owner_type IN ('bom-node', 'material', 'purchase', 'stock-movement', 'task')");
 
@@ -2994,6 +3003,12 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Erp101.Domain.Bom.BomNode", b =>
                 {
+                    b.HasOne("Erp101.Domain.Files.Attachment", null)
+                        .WithMany()
+                        .HasForeignKey("ImageId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_nodes_attachments_image_id");
+
                     b.HasOne("Erp101.Domain.People.Employee", null)
                         .WithMany()
                         .HasForeignKey("OwnerId")

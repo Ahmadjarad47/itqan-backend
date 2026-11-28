@@ -7,13 +7,23 @@ namespace Erp101.Application.Features.Inventory.Requisitions.Common;
 internal static class RequisitionView
 {
     /// <summary>The response with card labels, and stock and a suggested place per line while the requisition is open.</summary>
-    public static async Task<RequisitionResponse> BuildAsync(IApplicationDbContext db, Requisition r, DateOnly today, CancellationToken cancellationToken)
+    public static async Task<RequisitionResponse> BuildAsync(IApplicationDbContext db, Requisition r, DateOnly today, CancellationToken cancellationToken) =>
+        (await BuildManyAsync(db, [r], today, cancellationToken))[0];
+
+    /// <summary>The same response for several requisitions; the cards of all their lines are read in one query.</summary>
+    public static async Task<IReadOnlyList<RequisitionResponse>> BuildManyAsync(
+        IApplicationDbContext db, IReadOnlyCollection<Requisition> requisitions, DateOnly today, CancellationToken cancellationToken)
     {
-        var ids = r.Lines.Select(l => l.MaterialId).Distinct().ToList();
+        var ids = requisitions.SelectMany(r => r.Lines).Select(l => l.MaterialId).Distinct().ToList();
         var cards = await db.Materials.AsNoTracking().Include(m => m.Locations)
             .Where(m => ids.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id, cancellationToken);
 
+        return [.. requisitions.Select(r => Build(r, cards, today))];
+    }
+
+    private static RequisitionResponse Build(Requisition r, Dictionary<Guid, Material> cards, DateOnly today)
+    {
         var lines = r.Lines.Select(line =>
         {
             var card = cards[line.MaterialId];

@@ -73,6 +73,15 @@ public sealed class BomNode : AuditableEntity, ICustomizable
     /// <summary>Price of one bought unit, used by the cost roll-up (B8).</summary>
     public decimal? PurchaseUnitPrice { get; private set; }
 
+    /// <summary>The component's picture: an <c>image</c> attachment of this node (spec 10). Null when it has none.</summary>
+    public Guid? ImageId { get; private set; }
+
+    /// <summary>Spec 10, I4: points the component at its (new) picture. The attachment row is the handler's.</summary>
+    public void SetImage(Guid imageId) => ImageId = imageId;
+
+    /// <summary>Spec 10, I5.</summary>
+    public void ClearImage() => ImageId = null;
+
     public bool IsRoot => ParentId is null;
 
     /// <summary>

@@ -12,27 +12,7 @@ internal sealed class GetRequisitionsQueryHandler(IApplicationDbContext db, Time
     public async ValueTask<Result<RequisitionsResponse>> Handle(GetRequisitionsQuery query, CancellationToken cancellationToken)
     {
         var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
-        var scoped = db.Requisitions.AsNoTracking()
-            .Where(r => (query.WarehouseId == null || r.WarehouseId == query.WarehouseId) && (query.ProjectId == null || r.ProjectId == query.ProjectId));
-
-        var open = scoped.Where(r => r.Status != RequisitionStatus.Delivered && r.Status != RequisitionStatus.Cancelled);
-        var counts = new RequisitionCounts(
-            await open.CountAsync(cancellationToken),
-            await scoped.CountAsync(r => r.Status == RequisitionStatus.New, cancellationToken),
-            await scoped.CountAsync(r => r.Status == RequisitionStatus.Preparing, cancellationToken),
-            await scoped.CountAsync(r => r.Status == RequisitionStatus.Ready, cancellationToken),
-            await open.CountAsync(r => r.DueDate < today, cancellationToken));
-
-        var filtered = query.OpenOnly || query.OverdueOnly ? open : scoped;
-        if (query.OverdueOnly)
-        {
-            filtered = filtered.Where(r => r.DueDate < today);
-        }
-
-        if (query.Status is { } status)
-        {
-            filtered = filtered.Where(r => r.Status == status);
-        }
+        var (counts, filtered) = await RequisitionFilter.ScopeAsync(db, query, today, cancellationToken);
 
         var total = await filtered.CountAsync(cancellationToken);
         var items = await (

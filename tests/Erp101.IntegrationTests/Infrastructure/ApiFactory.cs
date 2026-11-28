@@ -47,6 +47,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         .WithWaitStrategy(Wait.ForUnixContainer().UntilInternalTcpPortIsAvailable(8333))
         .Build();
 
+    /// <summary>Counts the SQL statements of a request, to guard lists against one query per row.</summary>
+    public QueryCounter Queries { get; } = new();
+
     public string StorageEndpoint => $"http://{_storage.Hostname}:{_storage.GetMappedPublicPort(8333)}";
 
     public string DatabaseConnectionString => _postgres.GetConnectionString();
@@ -141,7 +144,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.ConfigureServices(services =>
         {
             services.ConfigureDbContext<ApplicationDbContext>(options =>
-                options.ReplaceService<IModelCustomizer, ProbeModelCustomizer>());
+                options.ReplaceService<IModelCustomizer, ProbeModelCustomizer>().AddInterceptors(Queries));
             services.AddTransient<IEndpoint, ProbeEndpoints>();
         });
     }

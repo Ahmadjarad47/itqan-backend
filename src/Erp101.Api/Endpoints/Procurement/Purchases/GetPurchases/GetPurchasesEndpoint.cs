@@ -1,6 +1,7 @@
 using Erp101.Api.Infrastructure;
 using Erp101.Application.Common.Pagination;
 using Erp101.Application.Features.Procurement.Purchases.Queries.GetPurchases;
+using Erp101.Application.Features.Procurement.Purchases.Queries.GetPurchasesFull;
 using Erp101.Domain.People;
 using Erp101.Domain.Procurement;
 using Mediator;
@@ -20,6 +21,7 @@ internal sealed class GetPurchasesEndpoint : IEndpoint
                     string? priority = null,
                     string? stage = null,
                     string? state = null,
+                    string? view = null,
                     int page = 1,
                     int pageSize = 50) =>
             {
@@ -47,13 +49,22 @@ internal sealed class GetPurchasesEndpoint : IEndpoint
                     return stateProblem;
                 }
 
+                var full = ListView.IsFull(view, out var viewProblem);
+                if (viewProblem is not null)
+                {
+                    return viewProblem;
+                }
+
                 var query = new GetPurchasesQuery(q, parsedKind, projectId, supplierId, parsedPriority, parsedStage, parsedState, new PageRequest(page, pageSize));
-                return (await sender.Send(query, ct)).ToHttpResult();
+                return full
+                    ? (await sender.Send(new GetPurchasesFullQuery(query), ct)).ToHttpResult()
+                    : (await sender.Send(query, ct)).ToHttpResult();
             })
             .RequireAuthorization(Permissions.ProcurementView)
             .WithTags(ProcurementTags.Purchases)
             .WithSummary("Purchase requests")
             .WithDescription("Newest number first, paged. q matches the number or title. kind: component | standalone | supply. priority: normal | high | urgent. "
                 + "stage: the stage the request is waiting on (technical-info … warehouse-receipt). "
-                + "state: open | completed | incoming | awaiting-quotes | awaiting-receipt | delayed.");
+                + "state: open | completed | incoming | awaiting-quotes | awaiting-receipt | delayed. "
+                + "view=full: each item is what GET purchases/{id} returns (stages, contacts, quotes, mcdm, version) instead of the list row; same filters and paging.");
 }

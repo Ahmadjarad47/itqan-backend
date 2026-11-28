@@ -25,6 +25,11 @@ internal sealed class DeleteAttachmentCommandHandler(IApplicationDbContext db, I
             return allowed.Error;
         }
 
+        if (attachment.Kind == AttachmentKind.Image)
+        {
+            return FileErrors.UseImageEndpoint; // spec 10, I3: the component keeps a pointer to it
+        }
+
         if (!attachment.HasVersion(command.ExpectedVersion))
         {
             return Error.StaleVersion;

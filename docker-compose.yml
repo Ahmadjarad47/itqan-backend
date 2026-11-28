@@ -57,7 +57,6 @@ services:
       ConnectionStrings__Database: Host=postgres;Port=5432;Database=erp101;Username=erp101;Password=erp101_dev;Gss Encryption Mode=Disable
       ConnectionStrings__Cache: redis:6379
       Serilog__WriteTo__1__Args__serverUrl: http://seq
-      RateLimiting__AuthPerMinute: "1000" # dev only: the front end's E2E suite signs in many times a minute
       Storage__Endpoint: http://storage:8333
       Storage__AccessKey: erp101_dev
       Storage__SecretKey: erp101_dev_secret

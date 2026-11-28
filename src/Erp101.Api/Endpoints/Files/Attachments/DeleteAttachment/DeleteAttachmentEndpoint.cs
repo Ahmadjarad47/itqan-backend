@@ -18,5 +18,5 @@ internal sealed class DeleteAttachmentEndpoint : IEndpoint
             })
             .WithTags(FilesTags.Files)
             .WithSummary("Delete a file (If-Match)")
-            .WithDescription("Needs the owner's edit permission. The row goes first, the stored object after the save commits.");
+            .WithDescription("Needs the owner's edit permission; a component picture is removed with DELETE nodes/{id}/image instead (400 File.UseImageEndpoint). The row goes first, the stored object after the save commits.");
 }

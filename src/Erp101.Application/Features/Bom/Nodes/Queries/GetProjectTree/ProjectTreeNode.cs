@@ -14,6 +14,7 @@ public sealed record ProjectTreeNode(
     UnitOfMeasure Unit,
     SourcingDecision? Decision,
     decimal? PurchaseUnitPrice,
+    Guid? ImageId,
     int Level,
     int ChildCount,
     decimal QuantityPerEndProduct,

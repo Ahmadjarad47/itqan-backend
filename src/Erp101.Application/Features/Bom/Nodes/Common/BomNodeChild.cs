@@ -12,4 +12,5 @@ public sealed record BomNodeChild(
     decimal Quantity,
     UnitOfMeasure Unit,
     SourcingDecision? Decision,
+    Guid? ImageId,
     int ChildCount);

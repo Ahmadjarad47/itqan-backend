@@ -27,6 +27,6 @@ internal sealed class GetAttachmentsEndpoint : IEndpoint
             })
             .WithTags(FilesTags.Files)
             .WithSummary("The files of one owner")
-            .WithDescription("ownerType and ownerId are required; subKey narrows a purchase request to one stage, kind to one kind. Oldest first. "
+            .WithDescription("ownerType and ownerId are required; subKey narrows a purchase request to one stage, kind to one kind. Oldest first; component pictures (kind image) are left out unless kind=image is asked for. "
                 + "Needs the owner's view permission (component projects.view, card and stock movement inventory.view, purchase procurement.view, task: its assignee or tasks.manage).");
 }

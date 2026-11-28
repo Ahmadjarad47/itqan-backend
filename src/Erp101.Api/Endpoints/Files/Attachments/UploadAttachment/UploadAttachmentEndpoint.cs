@@ -48,5 +48,5 @@ internal sealed class UploadAttachmentEndpoint : IEndpoint
                 + "kind (drawing2d | model3d | quality | document, default document; the first three only for components). "
                 + "Needs the owner's edit permission (component bom.edit, card and stock movement inventory.manage, purchase procurement.manage, task: its assignee or tasks.manage). "
                 + "Allowed extensions by kind: drawing2d pdf/dxf/dwg, model3d step/stp/iges/igs/sldprt, quality pdf/docx/xlsx, document pdf/docx/xlsx/png/jpg/zip. "
-                + "Up to 50 MB (413 File.TooLarge) and 100 files per owner (409 File.TooMany). The owner's version does not change.");
+                + "The component picture (kind image) is not uploaded here: use PUT nodes/{id}/image (400 File.UseImageEndpoint). Up to 50 MB (413 File.TooLarge) and 100 files per owner (409 File.TooMany). The owner's version does not change.");
 }

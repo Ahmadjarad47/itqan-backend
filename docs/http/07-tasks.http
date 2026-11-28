@@ -3,6 +3,7 @@
 ### Manager (tasks.manage): list, create, re-send, archive, delete. Employee (tasks.own, and being the task's assignee): seen, accept, return, start, progress, complete.
 ### Read one task and its chat: the assignee, or anyone with tasks.manage. Changes send If-Match with the ETag of the last response; chat needs none.
 ### Kind: operation | purchase | custom. Status: sent | accepted | rejected | active | completed. Reject reason: time | department | other.
+### ?view=full on GET /tasks (manager) and GET /tasks/mine: each item is what GET /tasks/{id} returns (progress entries, history, unread, version); counts, paging and visibility are unchanged. view=summary (the default) is unchanged.
 
 @host = http://localhost:8080
 @api = {{host}}/api/v1
@@ -22,12 +23,20 @@ Content-Type: application/json
 GET {{api}}/tasks?status=active
 Authorization: Bearer {{token}}
 
+### Every task in full (what GET /tasks/{id} returns): counts and paging as above
+GET {{api}}/tasks?status=active&view=full&pageSize=20
+Authorization: Bearer {{token}}
+
 ###
 GET {{api}}/tasks?kind=operation&overdue=true
 Authorization: Bearer {{token}}
 
 ### The caller's own tasks (not archived), each with the caller's unread chat count
 GET {{api}}/tasks/mine
+Authorization: Bearer {{token}}
+
+### The caller's own tasks in full (progress entries and history included)
+GET {{api}}/tasks/mine?view=full
 Authorization: Bearer {{token}}
 
 ### ─── Sending a task ─────────────────────────────────────────
