@@ -1,0 +1,38 @@
+# The whole app in one container (web app + API + PostgreSQL + Redis + object store). Meant for trying it out, demos and small
+# single-server installs; the multi-container stack (docker-compose.prod.yml) stays the way to scale each part on its own.
+#   docker compose -f docker-compose.allinone.yml up -d --build        → http://localhost:8090
+#   APP_ADMIN_PASSWORD=... APP_SEED_DEMO=false APP_DOMAIN=192.168.1.10 docker compose -f docker-compose.allinone.yml up -d --build
+#                                                                       → https://192.168.1.10:8443 (Caddy's own certificate)
+# Plain http works on localhost only: the refresh cookie is Secure, so any other address needs APP_DOMAIN (HTTPS).
+# The variables are prefixed APP_ on purpose: they must not pick up the multi-container stack's .env (ADMIN_*, OPENAPI_ENABLED ...).
+# Data lives in the `erp101-data` volume (database, files, Redis, generated secrets): `down` keeps it, `down -v` deletes it.
+name: erp101-allinone
+
+services:
+  erp101:
+    build:
+      context: .
+      dockerfile: Dockerfile.allinone
+      additional_contexts:
+        frontend: ../erp101/frontend
+    image: erp101:allinone
+    container_name: erp101
+    restart: unless-stopped
+    environment:
+      ADMIN_EMAIL: ${APP_ADMIN_EMAIL:-admin@factory.example}
+      ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:-Admin12345}
+      COMPANY_CODE: ${APP_COMPANY_CODE:-RAD}
+      COMPANY_NAME: ${APP_COMPANY_NAME:-الشركة}
+      SEED_DEMO: ${APP_SEED_DEMO:-true}
+      DEMO_PASSWORD: ${APP_DEMO_PASSWORD:-Demo12345}
+      AUTH_PER_MINUTE: ${APP_AUTH_PER_MINUTE:-10}
+      OPENAPI_ENABLED: ${APP_OPENAPI_ENABLED:-true}
+      APP_DOMAIN: ${APP_DOMAIN:-}
+    ports:
+      - "${APP_HTTP_PORT:-8090}:8000"
+      - "${APP_HTTPS_PORT:-8443}:8443"
+    volumes:
+      - erp101-data:/data
+
+volumes:
+  erp101-data:

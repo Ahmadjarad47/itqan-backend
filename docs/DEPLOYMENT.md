@@ -127,6 +127,17 @@ scp khattab@192.168.88.198:~/caddy-root.crt .
   السكربت بيشغّل `npm ci` و`ng build`، بينسخ الناتج لمجلد `web/` عالسيرفر، وبعدها بيحدّث الباقي. بدون `-Frontend` بيضل شغّال الـ API والواجهة القديمة.
 - مجلد `web/` مش بـ git (بيجي من بناء الواجهة).
 
+## كل التطبيق بحاوية وحدة (الواجهة + الـ API + قاعدة البيانات)
+للتجربة والعروض والسيرفرات الصغيرة. بالحاوية: الواجهة (Caddy) + الـ API + PostgreSQL + Redis + مخزن الملفات، وكلها تحت supervisord.
+```powershell
+docker compose -f docker-compose.allinone.yml up -d --build      # http://localhost:8090  (admin@factory.example / Admin12345، بيانات تجريبية)
+```
+- **للإنتاج:** `APP_ADMIN_PASSWORD=...` و`APP_SEED_DEMO=false` و`APP_DOMAIN=<عنوان السيرفر>` (بيفتح HTTPS على 8443 بشهادة Caddy المحلية؛ كوكي التجديد Secure فبدون HTTPS ما بيشتغل إلا على localhost).
+- **البيانات:** كلها بـ volume واحد `erp101-data` (قاعدة البيانات، الملفات، Redis، والأسرار اللي بتنولّد لحالها أول مرة). `down` بيبقيها و`down -v` بيمسحها. جرّبت: إيقاف وتشغيل الحاوية وكل البيانات والملفات رجعت.
+- **محاولات الدخول:** 10 بالدقيقة (`APP_AUTH_PER_MINUTE` لرفعها وقت الاختبارات).
+- **البناء:** الواجهة بتجي من مجلد `../erp101/frontend` (named build context).
+- بتناسب تطبيق واحد على سيرفر واحد؛ لو بدك توسّع كل جزء لحاله استعمل `docker-compose.prod.yml`.
+
 ## ملاحظات
 - **`.env` ما بينحط بـ git أبداً** (موجود بـ `.gitignore`).
 - **تغيير `JWT_SIGNING_KEY`** بيطلّع كل الناس من النظام.

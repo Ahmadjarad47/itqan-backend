@@ -1,0 +1,19 @@
+{
+	admin off
+	default_sni __DOMAIN__
+}
+
+https://__DOMAIN__:8443 {
+	tls internal
+	encode zstd gzip
+
+	@api path /api/* /hubs/* /health /docs /docs/* /openapi/*
+	handle @api {
+		reverse_proxy 127.0.0.1:5000
+	}
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+	}
+}

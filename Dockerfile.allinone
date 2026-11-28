@@ -1,0 +1,56 @@
+# syntax=docker/dockerfile:1.7
+# The whole of ERP101 in ONE container: the web app, the API, PostgreSQL, Redis and the object store, run by supervisord.
+# Build context = this repository; the front end comes in as the named context "frontend":
+#   docker build -f Dockerfile.allinone --build-context frontend=../erp101/frontend -t erp101:allinone .
+# (or: docker compose -f docker-compose.allinone.yml up -d --build)
+# One volume, /data, holds everything that must survive: the database, the files, Redis and the generated secrets.
+
+# ---- web app ----
+FROM node:22-bookworm-slim AS web
+WORKDIR /w
+COPY --from=frontend package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY --from=frontend . .
+RUN npx ng build
+
+# ---- API ----
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY src/Erp101.Domain/Erp101.Domain.csproj src/Erp101.Domain/
+COPY src/Erp101.Application/Erp101.Application.csproj src/Erp101.Application/
+COPY src/Erp101.Infrastructure/Erp101.Infrastructure.csproj src/Erp101.Infrastructure/
+COPY src/Erp101.Api/Erp101.Api.csproj src/Erp101.Api/
+RUN dotnet restore src/Erp101.Api/Erp101.Api.csproj
+COPY src/ src/
+RUN dotnet publish src/Erp101.Api/Erp101.Api.csproj -c Release --no-restore -o /app
+
+# ---- binaries copied from their official images ----
+FROM chrislusf/seaweedfs:latest AS weed
+FROM caddy:2.8 AS caddy
+
+# ---- the one image ----
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+ENV DEBIAN_FRONTEND=noninteractive \
+    PG_MAJOR=16 \
+    ASPNETCORE_ENVIRONMENT=Production
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends postgresql-16 redis-server supervisor curl ca-certificates tzdata \
+ && rm -rf /var/lib/apt/lists/* /var/lib/postgresql/16/main /etc/postgresql/16/main \
+ && mkdir -p /etc/caddy /srv/web /data
+
+COPY --from=weed /usr/bin/weed /usr/local/bin/weed
+COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
+COPY --from=build /app /app
+COPY --from=web /w/dist/erp101/browser /srv/web
+COPY deploy/allinone/supervisord.conf /etc/supervisor/supervisord.conf
+COPY deploy/allinone/Caddyfile.http deploy/allinone/Caddyfile.https /etc/caddy/
+COPY deploy/allinone/run-api.sh deploy/allinone/entrypoint.sh /usr/local/bin/
+RUN sed -i 's/\r$//' /usr/local/bin/run-api.sh /usr/local/bin/entrypoint.sh /etc/supervisor/supervisord.conf /etc/caddy/Caddyfile.* \
+ && chmod +x /usr/local/bin/run-api.sh /usr/local/bin/entrypoint.sh
+
+VOLUME /data
+EXPOSE 8000 8443
+HEALTHCHECK --interval=15s --timeout=5s --start-period=90s --retries=5 \
+  CMD curl -fsS http://127.0.0.1:8000/health || exit 1
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
