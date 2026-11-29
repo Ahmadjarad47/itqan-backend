@@ -22,7 +22,7 @@ public static class TasksSeeder
 
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        if (await db.Tasks.AnyAsync(cancellationToken))
+        if (await db.Tasks.IgnoreQueryFilters().AnyAsync(cancellationToken))
         {
             return;
         }

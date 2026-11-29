@@ -7,10 +7,10 @@ namespace Erp101.Api.Endpoints.Tasks.Chat.GetTaskMessages;
 internal sealed class GetTaskMessagesEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app) =>
-        app.MapGet("tasks/{id:guid}/messages", async (Guid id, ISender sender, CancellationToken ct) =>
-                (await sender.Send(new GetTaskMessagesQuery(id), ct)).ToHttpResult())
+        app.MapGet("tasks/{id:guid}/messages", async (Guid id, ISender sender, CancellationToken ct, Guid? before = null) =>
+                (await sender.Send(new GetTaskMessagesQuery(id, before), ct)).ToHttpResult())
             .RequireAuthorization(TasksTags.OwnOrManage)
             .WithTags(TasksTags.Chat)
             .WithSummary("The task's chat")
-            .WithDescription("Oldest first. Open to the task's assignee and to anyone with tasks.manage (403 Task.NotAssignee otherwise).");
+            .WithDescription("The newest 200, oldest first; before=<message id> gets the 200 before it. Open to the task's assignee and to anyone with tasks.manage (403 Task.NotAssignee otherwise).");
 }

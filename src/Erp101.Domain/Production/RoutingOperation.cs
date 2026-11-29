@@ -15,6 +15,9 @@ public sealed class RoutingOperation : AuditableEntity, ICustomizable
     public const int SubcontractorMaxLength = 200;
     public const int SequenceStep = 10;
 
+    /// <summary>The most inputs, and the most consumables, of one operation.</summary>
+    public const int MaxItems = 100;
+
     /// <summary>R9: operations sent back for rework keep at most this much progress.</summary>
     public const decimal ReworkProgressCap = 50;
 

@@ -28,7 +28,7 @@ changes the node row, so it is protected by the node's ETag and reaches open scr
 ## 4. Rules
 | # | Rule | Error |
 |---|---|---|
-| I1 | Extension png, jpg, jpeg or webp; the content type must be `image/png`, `image/jpeg` or `image/webp` (checked on the multipart part, not sniffed from the bytes) | 400 `File.ExtensionNotAllowed` / `File.ContentTypeNotAllowed` |
+| I1 | Extension png, jpg, jpeg or webp; the content type must be `image/png`, `image/jpeg` or `image/webp` (the whole value, no parameters); the first bytes must also be a png, jpeg or webp, and the picture is served as what they are (400 `File.ContentMismatch`) | 400 `File.ExtensionNotAllowed` / `File.ContentTypeNotAllowed` |
 | I2 | Size 1 byte to **2 MB** (also never above `Files:MaxBytes`); name rules as for any file | 413 `File.TooLarge` / 400 `File.Empty`, `File.InvalidName` |
 | I3 | Images exist **only** on components. `POST /files` refuses `kind=image` (and any non-component owner), and `DELETE /files/{id}` refuses an image row: use the node endpoints | 400 `File.UseImageEndpoint` / `File.KindNotAllowed` |
 | I4 | Replacing: the new object is stored first, then in one save the new row is added, `image_id` is switched and the old row is removed; the old object is deleted after the commit (rule A6). If the save fails the new object is removed | — |
@@ -70,13 +70,13 @@ The node row changes, so the existing interceptor already sends `changed { entit
 ## 8. Decisions
 **Need your opinion:**
 - **The picture is an attachment row plus `bom.nodes.image_id`** (not a column holding bytes, not a second table): the storage, cleanup, audit and size rules of part 09 are reused as they are.
-- **2 MB limit and three formats** (png, jpeg, webp); SVG and GIF are refused on purpose (SVG can carry scripts). Content is not sniffed or re-encoded; no thumbnails.
+- **2 MB limit and three formats** (png, jpeg, webp); SVG and GIF are refused on purpose (SVG can carry scripts). Content is checked by its first bytes but not re-encoded; no thumbnails.
 - **The picture is inside the node's ETag** (unlike other files), because `image_id` is a column of the node. Two people changing the picture or the node data at once get a 412 instead of overwriting each other.
 
 **My calls:** one picture per node is kept by the handler (replacing removes every earlier picture row of the node in the same save) and by `image_id` being a single value (a unique index would clash with the replace, which adds the new row before removing the old one in one save); the picture is also reachable by id through `GET /files/{id}[/content]` for viewers (as a download), but never listed; the ETag of the picture is its id, so clients may cache it for a day without revalidating.
 
 ## 9. Out of scope
-Several pictures per component, cropping, thumbnails or resizing, content sniffing, pictures for other owners (materials, projects).
+Several pictures per component, cropping, thumbnails or resizing, pictures for other owners (materials, projects).
 
 ## 10. Companion change: full lists in one call (`?view=full`)
 Not about pictures, but delivered with this part: at application start the client no longer needs one call per row.

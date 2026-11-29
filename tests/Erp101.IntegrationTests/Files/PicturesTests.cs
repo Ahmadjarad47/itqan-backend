@@ -71,14 +71,14 @@ public sealed class PicturesTests(ApiFactory factory)
         var first = await PutImageAsync(admin, node, etag, "one.png", Png(1200, 1));
         var firstId = (await first.JsonAsync()).GetProperty("imageId").GetGuid();
         var firstKey = await StorageKeyAsync(firstId);
-        var secondBytes = Png(1800, 9);
+        var secondBytes = Webp(1800, 9);
 
         var second = await PutImageAsync(admin, node, first.Headers.ETag, "two.webp", secondBytes, "image/webp");
 
         Assert.Equal(HttpStatusCode.OK, second.StatusCode);
         var secondId = (await second.JsonAsync()).GetProperty("imageId").GetGuid();
         Assert.NotEqual(firstId, secondId);
-        Assert.False(await ObjectGoneAsync(firstKey)); // soft delete keeps the stored object
+        Assert.True(await ObjectGoneAsync(firstKey)); // the bytes go, the row stays
         Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(U($"/api/v1/files/{firstId}"))).StatusCode);
         Assert.Equal(1, await ImageRowsAsync(node));
         var served = await GetImageAsync(admin, node, $"\"{firstId}\""); // the old validator no longer matches
@@ -103,7 +103,7 @@ public sealed class PicturesTests(ApiFactory factory)
         Assert.Equal(System.Text.Json.JsonValueKind.Null, (await delete.JsonAsync()).GetProperty("imageId").ValueKind);
         Assert.NotEqual(put.Headers.ETag, delete.Headers.ETag);
         Assert.Equal(System.Text.Json.JsonValueKind.Null, NodeByCode(await TreeAsync(admin, projectId), code).GetProperty("imageId").ValueKind);
-        Assert.False(await ObjectGoneAsync(key)); // soft delete keeps the stored object
+        Assert.True(await ObjectGoneAsync(key)); // the bytes go, the row stays
         Assert.Equal(0, await ImageRowsAsync(node));
         var gone = await GetImageAsync(admin, node);
         Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
@@ -257,7 +257,7 @@ public sealed class PicturesTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(U($"/api/v1/files/{otherPicture}"))).StatusCode);
         foreach (var key in keys)
         {
-            Assert.False(await ObjectGoneAsync(key), $"object {key} was removed; soft delete keeps it");
+            Assert.True(await ObjectGoneAsync(key), $"object {key} is still stored");
         }
     }
 

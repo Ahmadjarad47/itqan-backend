@@ -26,6 +26,7 @@ internal sealed class GetNodeImageEndpoint : IEndpoint
                 response.Headers.ETag = $"\"{result.Value.ImageId}\"";
                 response.Headers.CacheControl = "private, max-age=86400";
                 response.Headers["X-Content-Type-Options"] = "nosniff";
+                response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
                 return result.Value.Content is { } content
                     ? Results.File(content, result.Value.ContentType)
                     : Results.StatusCode(StatusCodes.Status304NotModified);

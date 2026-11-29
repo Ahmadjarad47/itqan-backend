@@ -50,16 +50,22 @@ services:
       redis: { condition: service_healthy }
       seq: { condition: service_started }
       storage: { condition: service_started }
+    networks: [default, storage]
 
   # S3-compatible object store for attachments; not published outside the compose network.
   storage:
-    image: chrislusf/seaweedfs:latest
+    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
     restart: unless-stopped
-    command: ["server", "-s3", "-dir=/data", "-volume.max=20"]
+    # Only the S3 API (which needs the keys) listens on the network. The master, volume and filer APIs ask for no
+    # credentials, so they stay on the container's own loopback.
+    command: ["server", "-s3", "-dir=/data", "-volume.max=20", "-ip=127.0.0.1", "-ip.bind=127.0.0.1", "-s3.ip.bind=0.0.0.0",
+              "-s3.port.iceberg=0", "-s3.port.lance=0"]
     environment:
       AWS_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY:?set STORAGE_ACCESS_KEY in .env}
       AWS_SECRET_ACCESS_KEY: ${STORAGE_SECRET_KEY:?set STORAGE_SECRET_KEY in .env}
     volumes: [storagedata:/data]
+    # Its S3 gRPC port cannot be bound apart from S3, so the store also has a network that only the API shares.
+    networks: [storage]
 
   postgres:
     image: postgres:17
@@ -145,19 +151,26 @@ services:
       - ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
     volumes: [redisdata:/data]
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      # REDISCLI_AUTH keeps the password out of the process list (-a would put it on a command line every 5 seconds).
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
       interval: 5s
       retries: 10
     environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
 
   seq:
     image: datalust/seq:2024.3
     restart: unless-stopped
     environment:
       ACCEPT_EULA: "Y"
+      # Read on the first start of an empty volume. On an existing one, turn authentication on in Seq (Settings > Users).
+      SEQ_FIRSTRUN_ADMINPASSWORD: ${SEQ_ADMIN_PASSWORD:?set SEQ_ADMIN_PASSWORD in .env}
     ports: ["127.0.0.1:5341:80"]
     volumes: [seqdata:/data]
+
+networks:
+  storage:
+    internal: true
 
 volumes:
   pgdata:

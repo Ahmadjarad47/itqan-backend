@@ -19,6 +19,13 @@ public sealed class RefreshToken
 
     public required string TokenHash { get; init; }
 
+    /// <summary>All the tokens of one sign-in: the first and every rotation of it. Sign-out ends the family.</summary>
+    public required Guid FamilyId { get; init; }
+
+    /// <summary>The employee's security stamp when the token was issued. A password change, reset or (de)activation changes the
+    /// stamp, so a token issued before it is refused even if it was missed by the revocation.</summary>
+    public required string SecurityStamp { get; init; }
+
     public required DateTimeOffset CreatedAt { get; init; }
 
     public required DateTimeOffset ExpiresAt { get; init; }
@@ -27,14 +34,4 @@ public sealed class RefreshToken
 
     /// <summary>Set when this token was exchanged for a new one. Presenting it again means it leaked.</summary>
     public DateTimeOffset? RotatedAt { get; private set; }
-
-    public bool IsActive(DateTimeOffset now) => RevokedAt is null && ExpiresAt > now;
-
-    public void Revoke(DateTimeOffset at) => RevokedAt ??= at;
-
-    public void Rotate(DateTimeOffset at)
-    {
-        RotatedAt ??= at;
-        Revoke(at);
-    }
 }

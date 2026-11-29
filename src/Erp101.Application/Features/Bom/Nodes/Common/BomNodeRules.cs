@@ -1,3 +1,4 @@
+using Erp101.Application.Common.Validation;
 using Erp101.Domain.Bom;
 using FluentValidation;
 
@@ -14,5 +15,5 @@ internal static class BomNodeRules
 
     /// <summary>B6.</summary>
     public static IRuleBuilderOptions<T, decimal> NodeQuantity<T>(this IRuleBuilder<T, decimal> rule) =>
-        rule.GreaterThan(0).WithMessage("الكمية يجب أن تكون أكبر من صفر.");
+        rule.GreaterThan(0).WithMessage("الكمية يجب أن تكون أكبر من صفر.").WithinQuantity();
 }

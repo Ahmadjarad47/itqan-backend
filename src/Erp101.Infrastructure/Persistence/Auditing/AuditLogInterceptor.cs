@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 namespace Erp101.Infrastructure.Persistence.Auditing;
 
 /// <summary>
-/// Adds an <see cref="AuditLogEntry"/> for every inserted, updated or deleted <see cref="IAuditable"/> record,
+/// Adds an <see cref="AuditLogEntry"/> for every inserted, updated or deleted <see cref="Entity"/> (except <see cref="IAuditExempt"/>) and <see cref="IAuditable"/> record,
 /// inside the same SaveChanges (so the same transaction). Must run after <c>AuditableEntityInterceptor</c>
 /// so the stamps are part of "after".
 /// Insert/delete store every column; update stores only the columns that changed.
@@ -45,7 +45,9 @@ public sealed class AuditLogInterceptor(IUserContext userContext, TimeProvider t
         var now = timeProvider.GetUtcNow();
         var userId = userContext.UserId;
 
-        var entries = context.ChangeTracker.Entries<IAuditable>()
+        // Every entity, child rows included (quotes, requisition lines, shelves…), plus Employee, which is not one.
+        var entries = context.ChangeTracker.Entries()
+            .Where(e => e.Entity is IAuditable || (e.Entity is Entity && e.Entity is not IAuditExempt))
             .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .Select(e => Describe(e, now, userId))
             .OfType<AuditLogEntry>()

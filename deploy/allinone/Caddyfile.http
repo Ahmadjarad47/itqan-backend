@@ -6,6 +6,13 @@
 :8000 {
 	encode zstd gzip
 
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		?Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+	}
+
 	# The API, the live channel (WebSocket) and the health check go to the API; everything else is the web app.
 	@api path /api/* /hubs/* /health /docs /docs/* /openapi/*
 	handle @api {

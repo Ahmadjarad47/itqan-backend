@@ -42,6 +42,7 @@ internal sealed class UploadAttachmentEndpoint : IEndpoint
                 return (await sender.Send(command, ct)).ToCreatedETagResult(response, a => a.Version, a => $"/api/v1/files/{a.Id}");
             })
             .DisableAntiforgery()
+            .WithMetadata(new BodyLimit(app.ServiceProvider.GetRequiredService<UploadLimit>().MaxBytes))
             .WithTags(FilesTags.Files)
             .WithSummary("Upload a file")
             .WithDescription("multipart/form-data: file, ownerType (bom-node | material | purchase | stock-movement | task), ownerId, subKey (the purchase stage, only for purchase), "

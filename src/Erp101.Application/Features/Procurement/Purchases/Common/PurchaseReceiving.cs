@@ -18,9 +18,13 @@ internal static class PurchaseReceiving
     /// missing). The movement is saved with the request, and a component's purchase price takes the chosen price.
     /// </summary>
     public static async Task<Result> ReceiveAsync(
-        IApplicationDbContext db, PurchaseRequest purchase, DateOnly today, DateTimeOffset now, CancellationToken cancellationToken)
+        IApplicationDbContext db, IDbLocks locks, PurchaseRequest purchase, DateOnly today, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var warehouseId = purchase.WarehouseId!.Value; // R4 guarantees it
+        if (!await locks.LockRowAsync<Warehouse>(warehouseId, RowLock.Share, cancellationToken))
+        {
+            return PurchaseErrors.WarehouseNotFound; // deleted since it was chosen
+        }
 
         var node = purchase.NodeId is { } nodeId ? await db.BomNodes.SingleOrDefaultAsync(n => n.Id == nodeId, cancellationToken) : null;
         Material? material;
@@ -66,7 +70,7 @@ internal static class PurchaseReceiving
         var receipt = StockMovement.Receipt(
             material.Id, warehouseId, shelfId, purchase.Quantity, purchase.UnitPrice ?? material.UnitCost, today, now, ReceiptSource.Supply,
             purchase.Number, string.Empty, null, purchase.SupplierId, purchase.Id);
-        var posted = StockPosting.Post(material, history, [receipt]);
+        var posted = StockPosting.Post(material, history, [receipt], StockDates.LatestToday(now));
         if (posted.IsFailure)
         {
             return posted.Error;

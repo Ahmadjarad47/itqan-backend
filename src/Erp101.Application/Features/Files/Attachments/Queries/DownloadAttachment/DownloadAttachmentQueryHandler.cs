@@ -27,6 +27,6 @@ internal sealed class DownloadAttachmentQueryHandler(IApplicationDbContext db, I
         }
 
         var opened = await storage.OpenReadAsync(attachment.StorageKey, cancellationToken);
-        return opened.IsFailure ? opened.Error : new FileDownload(opened.Value, attachment.FileName, attachment.ContentType, attachment.Size);
+        return opened.IsFailure ? opened.Error : new FileDownload(opened.Value, attachment.FileName, AttachmentRules.ContentTypeFor(attachment.FileName), attachment.Size);
     }
 }

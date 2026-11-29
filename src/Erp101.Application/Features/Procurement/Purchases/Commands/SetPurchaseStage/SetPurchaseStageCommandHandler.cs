@@ -6,7 +6,7 @@ using Erp101.Domain.Procurement;
 
 namespace Erp101.Application.Features.Procurement.Purchases.Commands.SetPurchaseStage;
 
-internal sealed class SetPurchaseStageCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, TimeProvider time)
+internal sealed class SetPurchaseStageCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks, TimeProvider time)
     : ICommandHandler<SetPurchaseStageCommand, PurchaseResponse>
 {
     public ValueTask<Result<PurchaseResponse>> Handle(SetPurchaseStageCommand command, CancellationToken cancellationToken) =>
@@ -18,6 +18,6 @@ internal sealed class SetPurchaseStageCommandHandler(IApplicationDbContext db, I
                 return changed;
             }
 
-            return await PurchaseReceiving.ReceiveAsync(db, purchase, today, time.GetUtcNow(), cancellationToken); // R9
+            return await PurchaseReceiving.ReceiveAsync(db, locks, purchase, today, time.GetUtcNow(), cancellationToken); // R9
         }, cancellationToken);
 }

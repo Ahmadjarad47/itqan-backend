@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Hosting;
 using Erp101.Application.Abstractions.Authentication;
 using Erp101.Domain.People;
 using Erp101.Infrastructure.Persistence;
@@ -18,6 +19,9 @@ internal static class AuthenticationSetup
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.Section))
             .ValidateDataAnnotations()
+            .Validate<IHostEnvironment>(
+                (jwt, environment) => environment.IsDevelopment() || !JwtOptions.IsPublished(jwt.SigningKey),
+                "Jwt:SigningKey is a published example value. Set a random secret of at least 32 characters.")
             .ValidateOnStart();
 
         // Employee is the Identity user; no Identity roles (our Role carries the permissions).
@@ -29,13 +33,12 @@ internal static class AuthenticationSetup
                 options.Password.RequireLowercase = false;
                 options.Password.RequireUppercase = false;
                 options.Password.RequireNonAlphanumeric = false;
-                options.Lockout.MaxFailedAccessAttempts = 5;
-                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-                options.Lockout.AllowedForNewUsers = true;
             })
             .AddEntityFrameworkStores<ApplicationDbContext>();
 
         services.AddScoped<ITokenService, TokenService>();
+        services.AddOptions<LockoutOptions>().Bind(configuration.GetSection(LockoutOptions.Section)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<ILoginThrottle, RedisLoginThrottle>();
 
         services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -60,7 +63,11 @@ internal static class AuthenticationSetup
                 };
             });
 
-        services.AddAuthorization();
+        services.AddAuthorization(options => options.DefaultPolicy = new AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .AddRequirements(new PasswordChangedRequirement())
+            .Build());
+        services.AddScoped<IAuthorizationHandler, PasswordChangedHandler>();
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 

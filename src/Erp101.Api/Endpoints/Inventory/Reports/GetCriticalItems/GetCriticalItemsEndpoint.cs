@@ -11,6 +11,7 @@ internal sealed class GetCriticalItemsEndpoint : IEndpoint
         app.MapGet("inventory/reports/critical", async (ISender sender, CancellationToken ct, Guid? warehouseId = null) =>
                 (await sender.Send(new GetCriticalItemsQuery(warehouseId), ct)).ToHttpResult())
             .RequireAuthorization(Permissions.InventoryView)
+            .RequireRateLimiting(RateLimits.Heavy)
             .WithTags(InventoryTags.Reports)
             .WithSummary("الحالات الحرجة")
             .WithDescription("بطاقات empty أو low أو over (حسب الرصيد الكلي، لأنه الحدود للبطاقة كلها)، النافد أول.");

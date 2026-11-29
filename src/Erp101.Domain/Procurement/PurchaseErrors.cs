@@ -11,6 +11,9 @@ public static class PurchaseErrors
 
     public static readonly Error QuoteNotFound = Error.NotFound("Purchase.QuoteNotFound", "عرض السعر غير موجود في هذا الطلب.");
 
+    public static readonly Error TooManyEntries = Error.Failure(
+        "Purchase.TooManyEntries", $"لا تتجاوز سجلات التواصل أو العروض {PurchaseRequest.MaxEntries} في الطلب الواحد.");
+
     /// <summary>R3.</summary>
     public static readonly Error StageOrder = Error.Failure(
         "Purchase.StageOrder", "تُنجز المراحل بالترتيب، ولا يُتراجع عن مرحلة قبل إلغاء المراحل اللاحقة لها.");

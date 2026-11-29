@@ -1,3 +1,4 @@
+using System.Data;
 using System.Linq.Expressions;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Domain.Bom;
@@ -70,6 +71,55 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<FieldDefinition> FieldDefinitions => Set<FieldDefinition>();
 
     public DbSet<Attachment> Attachments => Set<Attachment>();
+
+    private readonly List<Func<Task>> _afterCommit = [];
+
+    /// <summary>Queues a side effect of the running transaction (see <c>AfterCommitInterceptor</c>).</summary>
+    internal void RunAfterCommit(Func<Task> work) => _afterCommit.Add(work);
+
+    public async Task<TResult> InTransactionAsync<TResult>(
+        Func<CancellationToken, Task<TResult>> work, CancellationToken cancellationToken = default)
+        where TResult : Result
+    {
+        // The retrying execution strategy only allows a transaction that it can re-run as a whole.
+        var outcome = await Database.CreateExecutionStrategy().ExecuteAsync(async token =>
+        {
+            ChangeTracker.Clear();
+            _afterCommit.Clear();
+            await using var transaction = await Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+
+            var result = await work(token);
+            if (result.IsFailure)
+            {
+                await transaction.RollbackAsync(token);
+                _afterCommit.Clear();
+                return result;
+            }
+
+            try
+            {
+                await transaction.CommitAsync(token);
+            }
+            catch (Exception ex)
+            {
+                // The server may or may not have committed. Running the work again could book it twice,
+                // so this is wrapped in an exception the strategy does not retry.
+                throw new InvalidOperationException("The outcome of the commit is unknown.", ex);
+            }
+
+            return result;
+        }, cancellationToken);
+
+        // The transaction is closed here, so the side effects can query the database again.
+        var pending = _afterCommit.ToList();
+        _afterCommit.Clear();
+        foreach (var effect in pending)
+        {
+            await effect();
+        }
+
+        return outcome;
+    }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

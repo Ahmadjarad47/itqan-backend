@@ -31,6 +31,11 @@ services:
       Database__MigrateOnStartup: "true"
       ForwardedHeaders__Enabled: "true"
       RateLimiting__AuthPerMinute: "1000000"
+      # Every virtual user comes from the one k6 address, and many share a report account: lift the per-client limits.
+      RateLimiting__RefreshPerMinute: "1000000"
+      RateLimiting__HeavyPerMinute: "1000000"
+      Auth__Lockout__PerAccountAndClient: "1000"
+      Auth__Lockout__PerAccount: "100000"
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?}
       Seed__AdminEmail: admin@factory.example
       Seed__AdminPassword: ${ADMIN_PASSWORD:?}
@@ -67,7 +72,7 @@ services:
 
   storage:
     <<: *limits
-    image: chrislusf/seaweedfs:latest
+    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
     command: ["server", "-s3", "-dir=/data", "-volume.max=5"]
     environment:
       AWS_ACCESS_KEY_ID: perf

@@ -7,15 +7,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Inventory.Requisitions.Commands.CreateRequisition;
 
-internal sealed class CreateRequisitionCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, TimeProvider time)
+internal sealed class CreateRequisitionCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks, TimeProvider time)
     : ICommandHandler<CreateRequisitionCommand, RequisitionResponse>
 {
-    public async ValueTask<Result<RequisitionResponse>> Handle(CreateRequisitionCommand command, CancellationToken cancellationToken)
+    // One transaction: what is checked here stays true until the change is saved (see IDbLocks).
+    public async ValueTask<Result<RequisitionResponse>> Handle(CreateRequisitionCommand command, CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+
+    private async Task<Result<RequisitionResponse>> RunAsync(CreateRequisitionCommand command, CancellationToken cancellationToken)
     {
         var data = new RequisitionData(
             command.DepartmentId, command.Requester, command.ProjectId, command.RequestDate, command.DueDate, command.WarehouseId, command.Notes,
             [.. command.Lines.Select(l => (l.MaterialId, l.Quantity, l.Note ?? string.Empty))]);
-        var references = await RequisitionChecks.ReferencesExistAsync(db, data, cancellationToken);
+        var references = await RequisitionChecks.ReferencesExistAsync(db, locks, data, cancellationToken);
         if (references.IsFailure)
         {
             return references.Error;

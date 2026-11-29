@@ -34,6 +34,15 @@ internal sealed class SetNodeImageCommandHandler(IApplicationDbContext db, IUnit
         }
 
         var picture = created.Value;
+        var head = new byte[AttachmentRules.ImageHeadLength];
+        var read = await command.Content.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, cancellationToken);
+        command.Content.Position = 0;
+        if (AttachmentRules.DetectImageType(head.AsSpan(0, read)) is not { } detected)
+        {
+            return FileErrors.ContentMismatch;
+        }
+
+        picture.UseDetectedImageType(detected);
         var stored = await storage.PutAsync(picture.StorageKey, command.Content, picture.ContentType, cancellationToken);
         if (stored.IsFailure)
         {

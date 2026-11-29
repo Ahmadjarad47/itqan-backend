@@ -20,7 +20,7 @@ public static class OrganizationSeeder
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        if (!await db.CompanyProfiles.AnyAsync(cancellationToken))
+        if (!await db.CompanyProfiles.IgnoreQueryFilters().AnyAsync(cancellationToken))
         {
             db.CompanyProfiles.Add(CompanyProfile.Create(
                 configuration["Seed:CompanyCode"] is { Length: > 0 } code ? code : "RAD",
@@ -36,7 +36,7 @@ public static class OrganizationSeeder
 
     private static async Task SeedDemoAsync(ApplicationDbContext db, CancellationToken cancellationToken)
     {
-        if (await db.Programs.AnyAsync(cancellationToken) || await db.Projects.AnyAsync(cancellationToken))
+        if (await db.Programs.IgnoreQueryFilters().AnyAsync(cancellationToken) || await db.Projects.IgnoreQueryFilters().AnyAsync(cancellationToken))
         {
             return;
         }

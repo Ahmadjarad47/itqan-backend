@@ -11,7 +11,10 @@ public sealed record PageRequest(int Page = 1, int PageSize = 50)
 {
     public const int MaxPageSize = 200;
 
-    public int Skip => (Math.Max(Page, 1) - 1) * Take;
+    /// <summary>Far beyond any real list, and small enough that <see cref="Skip"/> cannot overflow.</summary>
+    public const int MaxPage = 1_000_000;
+
+    public int Skip => (Math.Clamp(Page, 1, MaxPage) - 1) * Take;
 
     public int Take => Math.Clamp(PageSize, 1, MaxPageSize);
 }

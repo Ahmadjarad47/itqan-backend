@@ -9,6 +9,8 @@ namespace Erp101.Application.Features.Inventory.Materials.Queries.GetMaterialLed
 
 internal sealed class GetMaterialLedgerQueryHandler(IApplicationDbContext db) : IQueryHandler<GetMaterialLedgerQuery, MaterialLedgerResponse>
 {
+    private const int MaxRows = 1000;
+
     public async ValueTask<Result<MaterialLedgerResponse>> Handle(GetMaterialLedgerQuery query, CancellationToken cancellationToken)
     {
         var material = await db.Materials.AsNoTracking().SingleOrDefaultAsync(m => m.Id == query.Id, cancellationToken);
@@ -30,7 +32,7 @@ internal sealed class GetMaterialLedgerQueryHandler(IApplicationDbContext db) : 
             Math.Round(ledger.Value, 2),
             Math.Round(ledger.UnitCost, 4),
             Math.Round(ledger.AverageCost, 4),
-            [.. ledger.Rows.Select(r => new LedgerRowResponse(
+            [.. ledger.Rows.Skip(Math.Max(0, ledger.Rows.Count - MaxRows)).Select(r => new LedgerRowResponse(
                 r.Movement.Id,
                 r.Movement.Type,
                 r.Movement.Date,
@@ -50,7 +52,8 @@ internal sealed class GetMaterialLedgerQueryHandler(IApplicationDbContext db) : 
                 r.Movement.DocumentNo,
                 r.Movement.Reference,
                 r.Movement.TransferId))],
-            [.. ledger.Lots.Select(l => new LotResponse(l.Date, l.Quantity, Math.Round(l.UnitCost, 4), l.ExpiryDate, l.Reference))]);
+            [.. ledger.Lots.Select(l => new LotResponse(l.Date, l.Quantity, Math.Round(l.UnitCost, 4), l.ExpiryDate, l.Reference))],
+            ledger.Rows.Count > MaxRows);
     }
 
     private static decimal? Round(decimal? value) => value is { } v ? Math.Round(v, 4) : null;

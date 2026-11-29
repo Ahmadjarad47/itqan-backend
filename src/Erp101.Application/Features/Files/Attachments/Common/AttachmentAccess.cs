@@ -44,7 +44,14 @@ internal static class AttachmentAccess
         var current = await access.GetAsync(id, cancellationToken);
         if (type == AttachmentOwnerType.Task)
         {
-            var caller = new TaskCaller(id, current?.Has(Permissions.TasksManage) == true);
+            // The same permission as the task and chat endpoints: tasks.manage, or tasks.own and the task is theirs.
+            var manager = current?.Has(Permissions.TasksManage) == true;
+            if (!manager && current?.Has(Permissions.TasksOwn) != true)
+            {
+                return FileErrors.Forbidden;
+            }
+
+            var caller = new TaskCaller(id, manager);
             var assignee = await db.Tasks.AsNoTracking().Where(t => t.Id == ownerId).Select(t => (Guid?)t.AssigneeId).SingleOrDefaultAsync(cancellationToken);
             return assignee is null ? FileErrors.OwnerNotFound : caller.CanRead(assignee.Value) ? id : FileErrors.Forbidden;
         }

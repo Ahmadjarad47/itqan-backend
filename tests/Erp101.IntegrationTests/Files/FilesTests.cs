@@ -59,7 +59,7 @@ public sealed class FilesTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(admin, HttpMethod.Delete, $"/api/v1/files/{id}", etag)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(U($"/api/v1/files/{id}/content"))).StatusCode);
         Assert.Equal(1, (await ListAsync(admin, "material", card)).GetArrayLength());
-        Assert.False(await ObjectGoneAsync(key)); // soft delete keeps the stored object
+        Assert.True(await ObjectGoneAsync(key)); // the bytes go, the row stays
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public sealed class FilesTests(ApiFactory factory)
 
         foreach (var key in keys)
         {
-            Assert.False(await ObjectGoneAsync(key), $"object {key} was removed; soft delete keeps it");
+            Assert.True(await ObjectGoneAsync(key), $"object {key} is still stored");
         }
     }
 

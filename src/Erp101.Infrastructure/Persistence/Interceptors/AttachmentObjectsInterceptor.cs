@@ -1,7 +1,7 @@
 using Erp101.Application.Abstractions.Storage;
 using Erp101.Domain.Files;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.Logging;
 
 namespace Erp101.Infrastructure.Persistence.Interceptors;
@@ -10,53 +10,21 @@ namespace Erp101.Infrastructure.Persistence.Interceptors;
 /// A6: when a save deletes <see cref="Attachment"/> rows (an attachment removed, or its owner deleted), the stored objects are deleted
 /// after the save has committed, so a rolled-back save never loses a file. A failed object delete is logged, never shown to the user.
 /// </summary>
-public sealed class AttachmentObjectsInterceptor(IFileStorage storage, ILogger<AttachmentObjectsInterceptor> logger) : SaveChangesInterceptor
+public sealed class AttachmentObjectsInterceptor(IFileStorage storage, ILogger<AttachmentObjectsInterceptor> logger)
+    : AfterCommitInterceptor<string>
 {
-    private List<string> _keys = [];
+    protected override IEnumerable<string> Collect(DbContext context) =>
+        context.ChangeTracker.Entries<Attachment>().Where(IsBeingDeleted).Select(e => e.Entity.StorageKey);
 
-    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
-        DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    // SoftDeleteInterceptor runs first, so a removed row arrives here as an update that sets IsDeleted. The row stays (the
+    // record of who uploaded what), the bytes go.
+    private static bool IsBeingDeleted(EntityEntry<Attachment> entry) =>
+        entry.State == EntityState.Deleted
+        || (entry.State == EntityState.Modified && entry.Entity.IsDeleted && entry.Property(a => a.IsDeleted).OriginalValue is false);
+
+    protected override async Task RunAsync(DbContext context, IReadOnlyList<string> work, CancellationToken cancellationToken)
     {
-        Collect(eventData.Context);
-        return base.SavingChangesAsync(eventData, result, cancellationToken);
-    }
-
-    public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
-    {
-        Collect(eventData.Context);
-        return base.SavingChanges(eventData, result);
-    }
-
-    public override async ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
-    {
-        await DeleteObjectsAsync(cancellationToken);
-        return await base.SavedChangesAsync(eventData, result, cancellationToken);
-    }
-
-    public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
-    {
-        DeleteObjectsAsync(CancellationToken.None).GetAwaiter().GetResult();
-        return base.SavedChanges(eventData, result);
-    }
-
-    public override void SaveChangesFailed(DbContextErrorEventData eventData) => _keys = [];
-
-    public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default)
-    {
-        _keys = [];
-        return Task.CompletedTask;
-    }
-
-    private void Collect(DbContext? context) =>
-        _keys = context is null
-            ? []
-            : [.. context.ChangeTracker.Entries<Attachment>().Where(e => e.State == EntityState.Deleted).Select(e => e.Entity.StorageKey)];
-
-    private async Task DeleteObjectsAsync(CancellationToken cancellationToken)
-    {
-        var keys = _keys;
-        _keys = [];
-        foreach (var key in keys)
+        foreach (var key in work)
         {
             var deleted = await storage.DeleteAsync(key, cancellationToken);
             if (deleted.IsFailure)

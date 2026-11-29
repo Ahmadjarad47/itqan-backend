@@ -23,4 +23,8 @@ public static class BomNodeErrors
 
     /// <summary>Spec 10, I5.</summary>
     public static readonly Error ImageNotFound = Error.NotFound("BomNode.ImageNotFound", "المكوّن ليس له صورة.");
+
+    /// <summary>The units per end product (the quantities along the path multiplied) are bounded.</summary>
+    public static readonly Error QuantityTooLarge = Error.Failure(
+        "BomNode.QuantityTooLarge", "الكمية لكل منتج نهائي تتجاوز الحد المسموح.");
 }

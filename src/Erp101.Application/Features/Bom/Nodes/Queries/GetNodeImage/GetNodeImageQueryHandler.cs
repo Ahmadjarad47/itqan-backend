@@ -3,6 +3,7 @@ using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Abstractions.Storage;
 using Erp101.Domain.Bom;
 using Erp101.Domain.Common;
+using Erp101.Domain.Files;
 using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Bom.Nodes.Queries.GetNodeImage;
@@ -31,12 +32,13 @@ internal sealed class GetNodeImageQueryHandler(IApplicationDbContext db, IFileSt
             return BomNodeErrors.ImageNotFound;
         }
 
+        var contentType = AttachmentRules.CanonicalImageType(picture.ContentType) ?? AttachmentRules.GenericContentType;
         if (query.CachedImageIds.Contains(imageId))
         {
-            return new NodeImage(imageId, picture.ContentType, picture.Size, null);
+            return new NodeImage(imageId, contentType, picture.Size, null);
         }
 
         var opened = await storage.OpenReadAsync(picture.StorageKey, cancellationToken);
-        return opened.IsFailure ? opened.Error : new NodeImage(imageId, picture.ContentType, picture.Size, opened.Value);
+        return opened.IsFailure ? opened.Error : new NodeImage(imageId, contentType, picture.Size, opened.Value);
     }
 }

@@ -9,6 +9,7 @@ using Erp101.Infrastructure.Events;
 using Erp101.Infrastructure.Persistence;
 using Erp101.Infrastructure.Persistence.Auditing;
 using Erp101.Infrastructure.Persistence.Interceptors;
+using Erp101.Infrastructure.Persistence.Locking;
 using Erp101.Infrastructure.Persistence.Seeding;
 using Erp101.Infrastructure.Realtime;
 using Erp101.Infrastructure.Storage;
@@ -44,6 +45,9 @@ public static class DependencyInjection
             options.InstanceName = "erp101:";
         });
         services.AddSingleton<ICacheService, RedisCacheService>();
+        services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(cache));
+        services.AddSingleton<LiveConnections>();
+        services.AddSingleton<IAccessChangeNotifier>(sp => sp.GetRequiredService<LiveConnections>());
         services.AddSingleton<InFlightRequests>();
         services.AddSingleton<IVersionedCache, VersionedCache>();
 
@@ -95,6 +99,8 @@ public static class DependencyInjection
             {
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", "public");
                 npgsql.EnableRetryOnFailure(maxRetryCount: 3);
+                // Sibling collections joined into one SQL query multiply their rows (a purchase: stages × contacts × quotes).
+                npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
             })
             .UseSnakeCaseNamingConvention()
             .AddInterceptors(
@@ -108,6 +114,7 @@ public static class DependencyInjection
 
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<ApplicationDbContext>());
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
+        services.AddScoped<IDbLocks, DbLocks>();
     }
 
     /// <summary>

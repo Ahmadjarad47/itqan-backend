@@ -33,7 +33,7 @@ internal sealed class ActivateEmployeeCommandHandler(IApplicationDbContext db, I
 
         employee.Activate();
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        await access.InvalidateAsync(employee.Id, cancellationToken);
+        await access.InvalidateAsync(employee.Id, CancellationToken.None); // committed: do it even if the client has gone
         return employee.ToResponse();
     }
 }

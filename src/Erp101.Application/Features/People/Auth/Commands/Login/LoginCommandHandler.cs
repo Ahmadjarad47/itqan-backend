@@ -9,36 +9,26 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.People.Auth.Commands.Login;
 
-internal sealed class LoginCommandHandler(UserManager<Employee> users, IApplicationDbContext db, ITokenService tokens)
+internal sealed class LoginCommandHandler(UserManager<Employee> users, IApplicationDbContext db, ITokenService tokens, ILoginThrottle throttle)
     : ICommandHandler<LoginCommand, SessionResult>
 {
     public async ValueTask<Result<SessionResult>> Handle(LoginCommand command, CancellationToken cancellationToken)
     {
         var normalized = users.NormalizeEmail(command.Email.Trim());
-        var employee = await db.Employees.SingleOrDefaultAsync(e => e.NormalizedEmail == normalized, cancellationToken);
+        var allowed = await throttle.TryBeginAttemptAsync(normalized, command.Client, cancellationToken);
+        var employee = await db.Employees.AsNoTracking().SingleOrDefaultAsync(e => e.NormalizedEmail == normalized, cancellationToken);
 
-        // R10 and "reveal nothing": unknown email and inactive employee look the same.
-        if (employee is null || !employee.IsActive)
+        // R10 and "reveal nothing": blocked, unknown, inactive and wrong password all answer the same, after the same hashing
+        // work. A failure writes nothing to the employee, so it changes no version, audit row or live signal.
+        var usable = allowed && employee is { IsActive: true, PasswordHash: not null };
+        var verified = users.PasswordHasher.VerifyHashedPassword(
+            null!, usable ? employee!.PasswordHash! : DummyHash.For(users), command.Password); // the hasher ignores the user
+        if (!usable || verified == PasswordVerificationResult.Failed)
         {
             return AuthErrors.InvalidCredentials;
         }
 
-        if (await users.IsLockedOutAsync(employee))
-        {
-            return AuthErrors.LockedOut;
-        }
-
-        if (!await users.CheckPasswordAsync(employee, command.Password))
-        {
-            await users.AccessFailedAsync(employee); // locks after 5 failures
-            return await users.IsLockedOutAsync(employee) ? AuthErrors.LockedOut : AuthErrors.InvalidCredentials;
-        }
-
-        if (employee.AccessFailedCount > 0)
-        {
-            await users.ResetAccessFailedCountAsync(employee);
-        }
-
-        return new SessionResult(await tokens.IssueAsync(employee, cancellationToken), employee.MustChangePassword);
+        await throttle.SucceededAsync(normalized, command.Client, cancellationToken);
+        return new SessionResult(await tokens.IssueAsync(employee!, cancellationToken), employee!.MustChangePassword);
     }
 }

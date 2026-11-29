@@ -76,7 +76,8 @@ public sealed class AuthenticationTests(ApiFactory factory)
         var sixth = await LoginAsync(client, email, "Right12345");
 
         Assert.Equal(HttpStatusCode.Unauthorized, sixth.StatusCode);
-        Assert.Equal("Auth.LockedOut", await sixth.ProblemCodeAsync());
+        // The same answer as a wrong password: being locked out reveals nothing.
+        Assert.Equal("Auth.InvalidCredentials", await sixth.ProblemCodeAsync());
     }
 
     [Fact]

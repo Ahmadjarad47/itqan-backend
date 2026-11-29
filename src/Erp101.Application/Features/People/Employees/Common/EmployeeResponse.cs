@@ -9,5 +9,5 @@ public sealed record EmployeeResponse(
     Guid DepartmentId,
     Guid RoleId,
     bool IsActive,
-    bool MustChangePassword,
+    bool? MustChangePassword,
     uint Version);

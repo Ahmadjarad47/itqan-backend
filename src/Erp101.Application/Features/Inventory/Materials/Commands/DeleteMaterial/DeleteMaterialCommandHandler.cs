@@ -1,3 +1,4 @@
+using Erp101.Domain.Procurement;
 using Erp101.Application.Features.Files.Attachments.Common;
 using Erp101.Domain.Files;
 using Erp101.Application.Abstractions.Data;
@@ -9,10 +10,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Inventory.Materials.Commands.DeleteMaterial;
 
-internal sealed class DeleteMaterialCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork) : ICommandHandler<DeleteMaterialCommand>
+internal sealed class DeleteMaterialCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks) : ICommandHandler<DeleteMaterialCommand>
 {
-    public async ValueTask<Result> Handle(DeleteMaterialCommand command, CancellationToken cancellationToken)
+    // One transaction: what is checked here stays true until the change is saved (see IDbLocks).
+    public async ValueTask<Result> Handle(DeleteMaterialCommand command, CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+
+    private async Task<Result> RunAsync(DeleteMaterialCommand command, CancellationToken cancellationToken)
     {
+        await locks.LockRowAsync<Material>(command.Id, RowLock.Update, cancellationToken); // waits for anything adding a use of it
+
         var material = await db.Materials.Include(m => m.Locations).SingleOrDefaultAsync(m => m.Id == command.Id, cancellationToken);
         if (material is null)
         {
@@ -36,6 +43,12 @@ internal sealed class DeleteMaterialCommandHandler(IApplicationDbContext db, IUn
         if (used)
         {
             return MaterialErrors.InUse; // spec 05b, P7
+        }
+
+        if (await db.PurchaseRequests.AnyAsync(
+                r => r.MaterialId == material.Id && !r.Stages.Any(s => s.Key == PurchaseStageKey.WarehouseReceipt && s.Done), cancellationToken))
+        {
+            return MaterialErrors.InUseByPurchase; // its receipt would have nowhere to go
         }
 
         await AttachmentCleanup.RemoveForAsync(db, AttachmentOwnerType.Material, [material.Id], cancellationToken); // spec 09, A4

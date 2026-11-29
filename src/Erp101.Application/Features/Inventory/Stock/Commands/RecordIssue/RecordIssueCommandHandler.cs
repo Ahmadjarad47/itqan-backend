@@ -44,7 +44,7 @@ internal sealed class RecordIssueCommandHandler(IApplicationDbContext db, IUnitO
                 material.Id, command.Type, leg.WarehouseId, leg.ShelfId, leg.Quantity, command.Date, now,
                 command.DocumentNo, command.Reference, command.SellPrice))
             .ToList();
-        var posted = StockPosting.Post(material, history, movements);
+        var posted = StockPosting.Post(material, history, movements, StockDates.LatestToday(time.GetUtcNow()));
         if (posted.IsFailure)
         {
             return posted.Error;

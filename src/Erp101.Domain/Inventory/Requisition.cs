@@ -9,6 +9,7 @@ namespace Erp101.Domain.Inventory;
 public sealed class Requisition : AuditableEntity
 {
     public const int NumberMaxLength = 40;
+    public const int MaxLines = 200;
     public const int RequesterMaxLength = 150;
     public const int NotesMaxLength = 1000;
 

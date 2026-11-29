@@ -13,13 +13,17 @@ wait_for() { # name, command...
   exit 1
 }
 
+# The secrets, readable by this user only (written by entrypoint.sh).
+# shellcheck disable=SC1091
+. /run/erp101/api.env
+
 wait_for postgres pg_isready -h 127.0.0.1 -p 5432 -U erp101 -d erp101
-wait_for redis redis-cli -h 127.0.0.1 ping
+wait_for redis env REDISCLI_AUTH="$REDIS_PASSWORD" sh -c 'redis-cli -h 127.0.0.1 ping | grep -q PONG'
 wait_for storage curl -s -o /dev/null --max-time 2 http://127.0.0.1:8333/
 
 export ASPNETCORE_URLS="http://127.0.0.1:5000"
 export ConnectionStrings__Database="Host=127.0.0.1;Port=5432;Database=erp101;Username=erp101;Password=${DB_PASSWORD};Gss Encryption Mode=Disable"
-export ConnectionStrings__Cache="127.0.0.1:6379"
+export ConnectionStrings__Cache="127.0.0.1:6379,password=${REDIS_PASSWORD}"
 export Storage__Endpoint="http://127.0.0.1:8333"
 export Storage__AccessKey="${STORAGE_ACCESS_KEY}"
 export Storage__SecretKey="${STORAGE_SECRET_KEY}"

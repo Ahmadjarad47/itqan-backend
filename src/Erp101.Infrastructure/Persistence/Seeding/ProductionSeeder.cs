@@ -27,11 +27,11 @@ public static class ProductionSeeder
         var stations = DemoProduction.Workstations
             .Select((w, index) => (w.Key, Station: Workstation.Create(w.Code, w.Name, w.Rate, DepartmentId(w.Department), WorkstationId(index + 1))))
             .ToDictionary(w => w.Key, w => w.Station);
-        var existing = await db.Workstations.Select(w => w.Id).ToListAsync(cancellationToken);
+        var existing = await db.Workstations.IgnoreQueryFilters().Select(w => w.Id).ToListAsync(cancellationToken);
         db.Workstations.AddRange(stations.Values.Where(s => !existing.Contains(s.Id)));
         await db.SaveChangesAsync(cancellationToken);
 
-        if (await db.Operations.AnyAsync(cancellationToken))
+        if (await db.Operations.IgnoreQueryFilters().AnyAsync(cancellationToken))
         {
             return;
         }

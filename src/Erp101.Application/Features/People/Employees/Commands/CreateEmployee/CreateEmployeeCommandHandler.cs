@@ -10,12 +10,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.People.Employees.Commands.CreateEmployee;
 
-internal sealed class CreateEmployeeCommandHandler(UserManager<Employee> users, IApplicationDbContext db, IUnitOfWork unitOfWork, IUserContext user, IAccessService access)
+internal sealed class CreateEmployeeCommandHandler(UserManager<Employee> users, IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks, IUserContext user, IAccessService access)
     : ICommandHandler<CreateEmployeeCommand, EmployeeResponse>
 {
-    public async ValueTask<Result<EmployeeResponse>> Handle(CreateEmployeeCommand command, CancellationToken cancellationToken)
+    // One transaction: what is checked here stays true until the change is saved (see IDbLocks).
+    public async ValueTask<Result<EmployeeResponse>> Handle(CreateEmployeeCommand command, CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+
+    private async Task<Result<EmployeeResponse>> RunAsync(CreateEmployeeCommand command, CancellationToken cancellationToken)
     {
-        var references = await EmployeeChecks.ReferencesExistAsync(db, command.DepartmentId, command.RoleId, cancellationToken);
+        var references = await EmployeeChecks.ReferencesExistAsync(locks, command.DepartmentId, command.RoleId, cancellationToken);
         if (references.IsFailure)
         {
             return references.Error;

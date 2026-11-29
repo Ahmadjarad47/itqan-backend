@@ -42,6 +42,40 @@ internal static class WarehouseChecks
             }
         }
 
-        return Result.Success();
+        // Only a new place in the tree is measured, so an older, deeper hierarchy can still be edited.
+        if (selfId is { } self && parents.GetValueOrDefault(self) == parent)
+        {
+            return Result.Success();
+        }
+
+        var above = 0;
+        var walked = new HashSet<Guid>();
+        for (Guid? current = parent; current is { } id && walked.Add(id); current = parents.GetValueOrDefault(id))
+        {
+            above++;
+        }
+
+        return above + HeightOf(parents, selfId) <= Warehouse.MaxDepth ? Result.Success() : WarehouseErrors.TooDeep;
+    }
+
+    /// <summary>Levels of the subtree that moves: 1 for a new or childless warehouse.</summary>
+    private static int HeightOf(Dictionary<Guid, Guid?> parents, Guid? rootId)
+    {
+        if (rootId is not { } root)
+        {
+            return 1;
+        }
+
+        var children = parents.ToLookup(p => p.Value, p => p.Key);
+        var seen = new HashSet<Guid> { root };
+        var level = new List<Guid> { root };
+        var height = 0;
+        while (level.Count > 0)
+        {
+            height++;
+            level = level.SelectMany(id => children[id]).Where(seen.Add).ToList();
+        }
+
+        return height;
     }
 }

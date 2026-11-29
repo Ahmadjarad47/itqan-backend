@@ -7,11 +7,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Inventory.Warehouses.Commands.RemoveShelf;
 
-internal sealed class RemoveShelfCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork)
+internal sealed class RemoveShelfCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks)
     : ICommandHandler<RemoveShelfCommand, WarehouseResponse>
 {
-    public async ValueTask<Result<WarehouseResponse>> Handle(RemoveShelfCommand command, CancellationToken cancellationToken)
+    // One transaction: what is checked here stays true until the change is saved (see IDbLocks).
+    public async ValueTask<Result<WarehouseResponse>> Handle(RemoveShelfCommand command, CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+
+    private async Task<Result<WarehouseResponse>> RunAsync(RemoveShelfCommand command, CancellationToken cancellationToken)
     {
+        await locks.LockRowAsync<Warehouse>(command.WarehouseId, RowLock.Update, cancellationToken);
+
         var warehouse = await db.Warehouses.Include(w => w.Shelves).SingleOrDefaultAsync(w => w.Id == command.WarehouseId, cancellationToken);
         if (warehouse is null)
         {

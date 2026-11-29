@@ -7,6 +7,7 @@ using Erp101.Api.Infrastructure;
 using Erp101.Application;
 using Erp101.Infrastructure;
 using Erp101.Infrastructure.Realtime;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
@@ -18,7 +19,9 @@ builder.Host.UseSerilog((context, logger) => logger.ReadFrom.Configuration(conte
 
 // Spec 09, A2: uploads up to Files:MaxBytes (the 1 MB slack covers the multipart envelope).
 var maxUploadBytes = builder.Configuration.GetValue("Files:MaxBytes", Erp101.Domain.Files.AttachmentRules.DefaultMaxBytes) + (1024 * 1024);
-builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = maxUploadBytes);
+var maxBodyBytes = builder.Configuration.GetValue("Http:MaxBodyBytes", BodyLimitMiddleware.DefaultMaxBytes);
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = maxBodyBytes);
+builder.Services.AddSingleton(new UploadLimit(maxUploadBytes));
 builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(form => form.MultipartBodyLengthLimit = maxUploadBytes);
 
 builder.Services
@@ -30,6 +33,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower, allowIntegerValues: false)));
 
 builder.Services.AddArabicProblemDetails();
+builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationMiddlewareResultHandler, AuthorizationResultHandler>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
 {
@@ -70,11 +74,27 @@ if (behindProxy)
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy(SessionCookie.RateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
-        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+    foreach (var (policy, setting, fallback) in new[]
+    {
+        (SessionCookie.RateLimitPolicy, "RateLimiting:AuthPerMinute", 10),
+        (SessionCookie.RefreshRateLimitPolicy, "RateLimiting:RefreshPerMinute", 60),
+    })
+    {
+        options.AddPolicy(policy, http => RateLimitPartition.GetFixedWindowLimiter(
+            ClientNetwork.KeyOf(http),
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = builder.Configuration.GetValue(setting, fallback),
+                Window = TimeSpan.FromMinutes(1),
+            }));
+    }
+
+    // Reports that replay whole stock histories: a limit per signed-in employee.
+    options.AddPolicy(RateLimits.Heavy, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.User.FindFirst("sub")?.Value ?? "anonymous",
         _ => new FixedWindowRateLimiterOptions
         {
-            PermitLimit = builder.Configuration.GetValue("RateLimiting:AuthPerMinute", 10),
+            PermitLimit = builder.Configuration.GetValue("RateLimiting:HeavyPerMinute", 120),
             Window = TimeSpan.FromMinutes(1),
         }));
 });
@@ -96,12 +116,24 @@ if (behindProxy)
     app.UseForwardedHeaders();
 }
 
+// For answers that reach a client without the reverse proxy's headers. An endpoint's own stricter policy wins.
+app.Use((context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
+        context.Response.Headers.TryAdd("Referrer-Policy", "no-referrer");
+        return Task.CompletedTask;
+    });
+    return next(context);
+});
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseSerilogRequestLogging();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
+app.UseBodyLimits(maxBodyBytes);
 
 if (app.Configuration.GetValue<bool>("OpenApi:Enabled"))
 {
@@ -111,8 +143,11 @@ if (app.Configuration.GetValue<bool>("OpenApi:Enabled"))
         .AddPreferredSecuritySchemes("Bearer"));
 }
 
-app.MapHealthChecks("/health");
-app.MapHub<LiveHub>("/hubs/live"); // spec 09: server-to-client "changed" signals
+// /health only says the process answers (it is anonymous and probed often); /health/ready also asks the database and Redis.
+app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
+app.MapHealthChecks("/health/ready");
+// Spec 09: server-to-client "changed" signals. A connection ends when its access token does.
+app.MapHub<LiveHub>("/hubs/live", hub => hub.CloseOnAuthenticationExpiration = true);
 
 // Everything under /api/v1 needs a signed-in employee unless an endpoint says AllowAnonymous.
 var api = app.MapGroup("/api/v1").RequireAuthorization();

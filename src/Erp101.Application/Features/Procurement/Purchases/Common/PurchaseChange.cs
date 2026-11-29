@@ -17,6 +17,17 @@ internal static class PurchaseChange
         Guid id,
         uint expectedVersion,
         Func<PurchaseRequest, DateOnly, ValueTask<Result>> change,
+        CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync(
+            token => RunAsync(db, unitOfWork, time, id, expectedVersion, change, token), cancellationToken);
+
+    private static async Task<Result<PurchaseResponse>> RunAsync(
+        IApplicationDbContext db,
+        IUnitOfWork unitOfWork,
+        TimeProvider time,
+        Guid id,
+        uint expectedVersion,
+        Func<PurchaseRequest, DateOnly, ValueTask<Result>> change,
         CancellationToken cancellationToken)
     {
         var purchase = await PurchaseLoader.LoadAsync(db, id, forChange: true, cancellationToken);

@@ -33,7 +33,7 @@ sudo ufw allow OpenSSH && sudo ufw allow 80 && sudo ufw allow 443 && sudo ufw en
 git clone <رابط الريبو> erp101-backend && cd erp101-backend
 ```
 ```bash
-cp .env.example .env && nano .env
+cp .env.example .env && chmod 600 .env && nano .env
 ```
 كل سر لازم يكون قيمة عشوائية، بتطلّعها بهالأمر:
 ```bash
@@ -148,3 +148,18 @@ $env:APP_ADMIN_PASSWORD='<كلمة سر قوية>'; docker compose -f docker-com
 - **`ADMIN_PASSWORD`** بينقرأ بأول تشغيل بس. المدير لازم يغيّر كلمة السر بأول دخول، وبعدها تغييرها بـ `.env` ما بيأثّر.
 - **`OPENAPI_ENABLED=true`** بيفتح التوثيق على `https://<الدومين>/docs`، والروابط نفسها بتضل بدها توكن. خليه `true` إذا الفريق اللي عم يربط محتاجه.
 - **الواجهة على دومين تاني؟** كوكي التجديد `SameSite=Strict`، فلازم الواجهة والـ API يكونوا على نفس الموقع (متل `app.company.com` و`api.company.com`). والطلبات من المتصفح بدها إعداد CORS. هاد مش موجود هلق، بينضاف لما نعرف دومين الواجهة.
+
+## ترقية الأمان: قبل نشر هذه النسخة
+
+- **الكل بيسجّل دخول من جديد مرة وحدة** (جلسات التجديد القديمة صارت غير صالحة).
+- **`.env`:** ضيف `SEQ_ADMIN_PASSWORD`، وتأكد إن `JWT_SIGNING_KEY` مش القيمة المثال (التطبيق ما بيقلع فيها)، و`chmod 600 .env`.
+  Seq يلي عنده بيانات من قبل: فعّل المصادقة من Settings > Users.
+- **all-in-one:** رابط HTTP صار على الجهاز نفسه فقط. باقي أجهزة الشبكة لازم `APP_DOMAIN` وHTTPS.
+- **فحص الصحة:** `/health` بيقول إن الخدمة شغالة فقط، و`/health/ready` (من داخل السيرفر) بيفحص قاعدة البيانات وRedis.
+- **قواعد جديدة** ممكن ترفض إدخال كان مقبول: حركة مخزون بتاريخ مستقبلي، أو صرف بتاريخ ما كان فيه رصيد كافي، وأرقام فوق الحدود.
+  افحص البيانات القديمة قبل النشر، ولازم يرجع الاستعلامان صفر:
+
+```sql
+SELECT count(*) FROM inventory.stock_movements WHERE abs(quantity) > 99999999 OR unit_cost > 999999999;
+SELECT count(*) FROM bom.nodes WHERE quantity > 99999999;
+```

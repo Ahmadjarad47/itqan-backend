@@ -1,7 +1,9 @@
+using Erp101.Application.Abstractions.Authentication;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Production.Operations.Common;
 using Erp101.Domain.Common;
+using Erp101.Domain.People;
 using Erp101.Domain.Production;
 
 namespace Erp101.Application.Features.Production.Operations.Commands.SetOperationCompletion;
@@ -10,7 +12,8 @@ namespace Erp101.Application.Features.Production.Operations.Commands.SetOperatio
 /// R7, and spec 05b P3–P5: the first completion takes the consumables from stock (see <see cref="OperationCompletion"/>).
 /// If one card is short, nothing is saved (P4).
 /// </summary>
-internal sealed class SetOperationCompletionCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, TimeProvider time)
+internal sealed class SetOperationCompletionCommandHandler(
+    IApplicationDbContext db, IUnitOfWork unitOfWork, TimeProvider time, IUserContext user, IAccessService access)
     : ICommandHandler<SetOperationCompletionCommand, OperationResponse>
 {
     public async ValueTask<Result<OperationResponse>> Handle(SetOperationCompletionCommand command, CancellationToken cancellationToken)
@@ -26,8 +29,10 @@ internal sealed class SetOperationCompletionCommandHandler(IApplicationDbContext
             return Error.StaleVersion;
         }
 
+        var showAmounts = user.UserId is { } caller
+            && (await access.GetAsync(caller, cancellationToken))?.Has(Permissions.InventoryView) == true;
         var completed = await OperationCompletion.SetCompletedAsync(
-            db, operation, route.LotSize, command.Completed, command.ActualFinish, time.GetUtcNow(), cancellationToken);
+            db, operation, route.LotSize, command.Completed, command.ActualFinish, time.GetUtcNow(), showAmounts, cancellationToken);
         if (completed.IsFailure)
         {
             return completed.Error; // P4: the operation stays not completed (nothing is saved)

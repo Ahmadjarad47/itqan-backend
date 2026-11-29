@@ -1,7 +1,8 @@
 # Local development stack: PostgreSQL, Redis, Seq and the API itself.
 #   docker compose up -d --build   → API on http://localhost:8080 (/health, /docs)
 #   docker compose up -d postgres redis seq   → dependencies only, then `dotnet run` the API (port 5150)
-# Credentials here are for local development; production uses environment variables.
+# Credentials here are for local development; production uses environment variables. They are public, so every port is
+# published on 127.0.0.1 only. Never change that on a machine others can reach.
 services:
   postgres:
     image: postgres:17
@@ -11,7 +12,7 @@ services:
       POSTGRES_USER: erp101
       POSTGRES_PASSWORD: erp101_dev
     # 55432 on the host: 5432 is often taken by a locally installed PostgreSQL.
-    ports: ["55432:5432"]
+    ports: ["127.0.0.1:55432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U erp101 -d erp101"]
@@ -22,7 +23,7 @@ services:
     image: redis:7
     container_name: erp101-redis
     command: redis-server --appendonly yes
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:6379:6379"]
     volumes: [redisdata:/data]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -34,18 +35,18 @@ services:
     container_name: erp101-seq
     environment:
       ACCEPT_EULA: "Y"
-    ports: ["5341:80"]
+    ports: ["127.0.0.1:5341:80"]
     volumes: [seqdata:/data]
 
   # S3-compatible object store for attachments (spec 09). Any S3 service works: set Storage__* on the api.
   storage:
-    image: chrislusf/seaweedfs:latest
+    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
     container_name: erp101-storage
     command: server -s3 -dir=/data -volume.max=20
     environment:
       AWS_ACCESS_KEY_ID: erp101_dev
       AWS_SECRET_ACCESS_KEY: erp101_dev_secret
-    ports: ["8333:8333"]
+    ports: ["127.0.0.1:8333:8333"]
     volumes: [storagedata:/data]
 
   api:
@@ -62,7 +63,7 @@ services:
       Storage__SecretKey: erp101_dev_secret
       Database__MigrateOnStartup: "true"
       OpenApi__Enabled: "true"
-    ports: ["8080:8080"]
+    ports: ["127.0.0.1:8080:8080"]
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }

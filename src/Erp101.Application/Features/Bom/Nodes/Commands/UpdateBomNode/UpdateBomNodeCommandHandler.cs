@@ -22,6 +22,12 @@ internal sealed class UpdateBomNodeCommandHandler(IApplicationDbContext db, IUni
             return Error.StaleVersion;
         }
 
+        if (node.ParentId is { } parentId && command.Quantity != node.Quantity
+            && tree.ExceedsQuantityLimit(parentId, command.Quantity, node.Id))
+        {
+            return BomNodeErrors.QuantityTooLarge;
+        }
+
         var code = command.Code.Trim();
         var free = await BomNodeChecks.CodeFreeAsync(db, code, node.Id, cancellationToken);
         if (free.IsFailure)

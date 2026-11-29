@@ -17,16 +17,23 @@ internal static class OperationCompletion
     /// the fullest places first) as <c>consumption</c> movements, once in the operation's life. If one card is short the result fails (P4)
     /// and the caller must not save. Undoing the completion does not return them.
     /// </summary>
+    /// <remarks><c>showAmounts</c>: the caller may see stock figures (inventory.view); otherwise a shortage names no numbers.</remarks>
     public static async Task<Result> SetCompletedAsync(
-        IApplicationDbContext db, RoutingOperation operation, decimal lotSize, bool completed, DateOnly? actualFinish, DateTimeOffset now, CancellationToken cancellationToken)
+        IApplicationDbContext db, RoutingOperation operation, decimal lotSize, bool completed, DateOnly? actualFinish, DateTimeOffset now,
+        bool showAmounts, CancellationToken cancellationToken)
     {
+        if (completed && actualFinish > StockDates.LatestToday(now))
+        {
+            return StockErrors.FutureDate; // it dates the consumption movements
+        }
+
         operation.SetCompleted(completed, actualFinish, DateOnly.FromDateTime(now.UtcDateTime));
         if (!operation.Completed || operation.ConsumablesPosted || operation.Consumables.Count == 0)
         {
             return Result.Success();
         }
 
-        var posted = await ConsumeAsync(db, operation, lotSize, now, cancellationToken);
+        var posted = await ConsumeAsync(db, operation, lotSize, now, showAmounts, cancellationToken);
         if (posted.IsFailure)
         {
             return posted;
@@ -37,7 +44,8 @@ internal static class OperationCompletion
     }
 
     private static async Task<Result> ConsumeAsync(
-        IApplicationDbContext db, RoutingOperation operation, decimal lotSize, DateTimeOffset now, CancellationToken cancellationToken)
+        IApplicationDbContext db, RoutingOperation operation, decimal lotSize, DateTimeOffset now, bool showAmounts,
+        CancellationToken cancellationToken)
     {
         var date = operation.ActualFinish ?? DateOnly.FromDateTime(now.UtcDateTime);
         var reference = $"عملية {operation.Sequence} - {operation.Name}";
@@ -52,16 +60,16 @@ internal static class OperationCompletion
             var needed = consumable.Quantity * lotSize;
             if (material.PlanDeduction(needed) is not { } legs)
             {
-                return StockErrors.InsufficientFor(material.Name, material.Stock, needed);
+                return showAmounts ? StockErrors.InsufficientFor(material.Name, material.Stock, needed) : StockErrors.Shortage(material.Name);
             }
 
             var movements = legs
                 .Select(leg => StockMovement.Consumption(material.Id, operation.Id, leg.WarehouseId, leg.ShelfId, leg.Quantity, date, now, reference))
                 .ToList();
-            var posted = StockPosting.Post(material, history, movements);
+            var posted = StockPosting.Post(material, history, movements, StockDates.LatestToday(now));
             if (posted.IsFailure)
             {
-                return posted.Error;
+                return showAmounts ? posted.Error : StockErrors.Shortage(material.Name);
             }
 
             db.StockMovements.AddRange(movements);

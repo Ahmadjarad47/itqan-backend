@@ -11,8 +11,15 @@ public static class StockPosting
     /// <param name="material">The card, loaded with its locations.</param>
     /// <param name="history">The card's movements before these ones.</param>
     /// <param name="movements">New movements of the same card, in order (a transfer's out leg first).</param>
-    public static Result Post(Material material, IReadOnlyCollection<StockMovement> history, IReadOnlyList<StockMovement> movements)
+    /// <param name="today">No movement may be dated after it (see <see cref="StockDates"/>).</param>
+    public static Result Post(
+        Material material, IReadOnlyCollection<StockMovement> history, IReadOnlyList<StockMovement> movements, DateOnly today)
     {
+        if (movements.Any(m => m.Date > today))
+        {
+            return StockErrors.FutureDate;
+        }
+
         foreach (var movement in movements)
         {
             var available = material.QuantityAt(movement.WarehouseId, movement.ShelfId);
@@ -20,6 +27,12 @@ public static class StockPosting
             {
                 return StockErrors.Insufficient(available);
             }
+        }
+
+        var covered = CoveredOnTheirDates(history, movements);
+        if (covered.IsFailure)
+        {
+            return covered;
         }
 
         foreach (var movement in movements)
@@ -35,6 +48,46 @@ public static class StockPosting
         }
 
         material.SetUnitCost(ledger.UnitCost);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// An outgoing movement must have been possible on its own date: from that point on, the balance of its location must
+    /// cover it everywhere. Otherwise the ledger would replay the issue before the stock arrived and value it at zero.
+    /// </summary>
+    private static Result CoveredOnTheirDates(IReadOnlyCollection<StockMovement> history, IReadOnlyList<StockMovement> movements)
+    {
+        var posted = history.ToList();
+        foreach (var movement in movements)
+        {
+            posted.Add(movement);
+            if (!movement.IsOutgoing)
+            {
+                continue;
+            }
+
+            decimal balance = 0;
+            decimal? lowest = null;
+            var reached = false;
+            foreach (var entry in posted
+                .Where(m => m.WarehouseId == movement.WarehouseId && m.ShelfId == movement.ShelfId)
+                .OrderBy(m => m.Date)
+                .ThenBy(m => m.At))
+            {
+                balance += entry.Quantity;
+                reached |= ReferenceEquals(entry, movement);
+                if (reached)
+                {
+                    lowest = lowest is { } low ? Math.Min(low, balance) : balance;
+                }
+            }
+
+            if (lowest < 0)
+            {
+                return StockErrors.InsufficientAsOf(movement.Date, Math.Max(0, lowest.Value - movement.Quantity));
+            }
+        }
+
         return Result.Success();
     }
 

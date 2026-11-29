@@ -12,12 +12,27 @@ namespace Erp101.Application.Features.People.Employees.Commands.DeactivateEmploy
 internal sealed class DeactivateEmployeeCommandHandler(
     IApplicationDbContext db,
     IUnitOfWork unitOfWork,
+    IDbLocks locks,
     IUserContext user,
     ITokenService tokens,
     IAccessService access) : ICommandHandler<DeactivateEmployeeCommand, EmployeeResponse>
 {
     public async ValueTask<Result<EmployeeResponse>> Handle(DeactivateEmployeeCommand command, CancellationToken cancellationToken)
     {
+        var saved = await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+        if (saved.IsSuccess)
+        {
+            // Committed: this must happen even when the client has gone.
+            await tokens.RevokeAllAsync(command.Id, CancellationToken.None); // R10
+            await access.InvalidateAsync(command.Id, CancellationToken.None);
+        }
+
+        return saved;
+    }
+
+    private async Task<Result<EmployeeResponse>> RunAsync(DeactivateEmployeeCommand command, CancellationToken cancellationToken)
+    {
+        await locks.LockAsync(EmployeeChecks.AdministratorsLock, null, cancellationToken);
         var employee = await db.Employees.SingleOrDefaultAsync(e => e.Id == command.Id, cancellationToken);
         if (employee is null)
         {
@@ -48,8 +63,6 @@ internal sealed class DeactivateEmployeeCommandHandler(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        await tokens.RevokeAllAsync(employee.Id, cancellationToken); // R10
-        await access.InvalidateAsync(employee.Id, cancellationToken);
         return employee.ToResponse();
     }
 }

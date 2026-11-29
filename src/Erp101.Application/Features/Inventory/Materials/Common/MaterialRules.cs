@@ -1,3 +1,4 @@
+using Erp101.Application.Common.Validation;
 using Erp101.Domain.Inventory;
 using FluentValidation;
 
@@ -16,14 +17,14 @@ internal static class MaterialRules
         rule.NotNull().MaximumLength(Material.NotesMaxLength);
 
     public static IRuleBuilderOptions<T, decimal> NotNegative<T>(this IRuleBuilder<T, decimal> rule) =>
-        rule.GreaterThanOrEqualTo(0).WithMessage("القيمة لا يمكن أن تكون سالبة.");
+        rule.GreaterThanOrEqualTo(0).WithMessage("القيمة لا يمكن أن تكون سالبة.").WithinPrice();
 
     public static IRuleBuilderOptions<T, decimal> Positive<T>(this IRuleBuilder<T, decimal> rule) =>
-        rule.GreaterThan(0).WithMessage("الكمية يجب أن تكون أكبر من صفر.");
+        rule.GreaterThan(0).WithMessage("الكمية يجب أن تكون أكبر من صفر.").WithinQuantity();
 
     /// <summary>M3: the maximum, when set, is not below the minimum.</summary>
     public static IRuleBuilderOptions<T, decimal> MaxStock<T>(this IRuleBuilder<T, decimal> rule, Func<T, decimal> min) =>
-        rule.GreaterThanOrEqualTo(0)
+        rule.GreaterThanOrEqualTo(0).WithinQuantity()
             .Must((item, max) => max == 0 || max >= min(item))
             .WithMessage("الحد الأقصى يجب ألا يكون أقل من الحد الأدنى.");
 }

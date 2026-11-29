@@ -32,11 +32,43 @@ public sealed class ImageAttachmentTests
         }
     }
 
+    [Fact]
+    public void The_stored_content_type_is_the_canonical_one_never_the_clients_text()
+    {
+        Assert.Equal("image/webp", Make("a.webp", " IMAGE/WebP ").Value.ContentType);
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0 }, "image/png")]
+    [InlineData(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0, 0, 0, 0, 0 }, "image/jpeg")]
+    [InlineData(new byte[] { 0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50 }, "image/webp")]
+    [InlineData(new byte[] { 0x3C, 0x73, 0x76, 0x67, 0x20, 0x78, 0x6D, 0x6C, 0x6E, 0x73, 0x3D, 0x22 }, null)]
+    [InlineData(new byte[] { 0x89, 0x50 }, null)]
+    public void The_picture_type_is_read_from_its_first_bytes(byte[] head, string? expected) =>
+        Assert.Equal(expected, AttachmentRules.DetectImageType(head));
+
+    [Theory]
+    [InlineData("image/png;x=y", "image/png")]
+    [InlineData("text/html", null)]
+    public void An_old_stored_type_is_reduced_to_an_allowed_one_or_nothing(string stored, string? expected) =>
+        Assert.Equal(expected, AttachmentRules.CanonicalImageType(stored));
+
+    [Theory]
+    [InlineData("a.pdf", "application/pdf")]
+    [InlineData("a.PNG", "image/png")]
+    [InlineData("a.html", "application/octet-stream")]
+    [InlineData("a.svg", "application/octet-stream")]
+    [InlineData("a.step", "application/octet-stream")]
+    public void The_download_type_comes_from_the_extension(string name, string expected) =>
+        Assert.Equal(expected, AttachmentRules.ContentTypeFor(name));
+
     [Theory]
     [InlineData("image/png", true)]
     [InlineData("image/jpeg", true)]
     [InlineData("IMAGE/WEBP", true)]
-    [InlineData("image/png; charset=binary", true)]
+    [InlineData("image/png; charset=binary", false)]
+    [InlineData("image/png;x=<script>alert(1)</script>", false)]
+    [InlineData("image/png, text/html", false)]
     [InlineData("image/svg+xml", false)]
     [InlineData("image/gif", false)]
     [InlineData("text/html", false)]

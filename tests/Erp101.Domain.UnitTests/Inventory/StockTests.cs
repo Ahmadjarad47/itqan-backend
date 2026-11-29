@@ -5,6 +5,8 @@ namespace Erp101.Domain.UnitTests.Inventory;
 
 public sealed class StockTests
 {
+    private static readonly DateOnly Later = new(2100, 1, 1);
+
     private static readonly DateOnly Day = new(2026, 11, 1);
     private static readonly Guid Store = Guid.CreateVersion7();
     private static readonly Guid Shelf1 = Guid.CreateVersion7();
@@ -21,7 +23,7 @@ public sealed class StockTests
 
     private static List<StockMovement> Post(Material m, List<StockMovement> history, params StockMovement[] movements)
     {
-        Assert.True(StockPosting.Post(m, history, movements).IsSuccess);
+        Assert.True(StockPosting.Post(m, history, movements, Later).IsSuccess);
         history.AddRange(movements);
         return history;
     }
@@ -61,7 +63,7 @@ public sealed class StockTests
         var m = Card(CostMethod.Average);
         var history = Post(m, [], Receive(m, 10, 2, 0));
 
-        var result = StockPosting.Post(m, history, [Issue(m, 11, 1)]);
+        var result = StockPosting.Post(m, history, [Issue(m, 11, 1)], Later);
 
         Assert.Equal("Stock.Insufficient", result.Error.Code);
         Assert.Equal(10, m.Stock);

@@ -11,6 +11,7 @@ internal sealed class GetExpiringLotsEndpoint : IEndpoint
         app.MapGet("inventory/reports/expiring", async (ISender sender, CancellationToken ct, Guid? warehouseId = null, int days = 30) =>
                 (await sender.Send(new GetExpiringLotsQuery(warehouseId, days), ct)).ToHttpResult())
             .RequireAuthorization(Permissions.InventoryView)
+            .RequireRateLimiting(RateLimits.Heavy)
             .WithTags(InventoryTags.Reports)
             .WithSummary("الصلاحية")
             .WithDescription("الدفعات الباقية اللي بتنتهي خلال days يوم أو انتهت (days سالب)، الأقرب أول.");

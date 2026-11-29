@@ -15,6 +15,9 @@ public static class MaterialErrors
         "Material.HasMovements", "لا يمكن حذف بطاقة لها حركات مخزون. البطاقة تبقى للسجل.");
 
     /// <summary>Spec 05b, P7.</summary>
+    public static readonly Error InUseByPurchase = Error.Conflict(
+        "Material.InUseByPurchase", "لا يمكن حذف البطاقة: طلب شراء لم يُستلم بعد يخصّها.");
+
     public static readonly Error InUse = Error.Conflict(
         "Material.InUse", "لا يمكن حذف البطاقة: مستخدمة في مسارات الإنتاج أو مواد المكوّنات أو طلبات الاحتياج.");
 

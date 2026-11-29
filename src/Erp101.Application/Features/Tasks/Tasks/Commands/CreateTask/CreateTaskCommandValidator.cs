@@ -17,5 +17,6 @@ internal sealed class CreateTaskCommandValidator : AbstractValidator<CreateTaskC
         RuleFor(c => c.AssigneeId).NotEmpty();
         RuleFor(c => c.EndDate).GreaterThanOrEqualTo(c => c.StartDate).WithMessage("تاريخ النهاية قبل تاريخ البداية.");
         RuleFor(c => c.TargetQuantity).GreaterThan(0).When(c => c.TargetQuantity is not null).WithMessage("الكمية المستهدفة يجب أن تكون أكبر من صفر.");
+        RuleFor(c => c.TargetQuantity).LessThanOrEqualTo(99_999_999m);
     }
 }

@@ -10,8 +10,11 @@ namespace Erp101.Api.Endpoints.People.Auth.Common;
 /// </summary>
 internal static class SessionCookie
 {
-    /// <summary>Rate limiting policy of sign-in and refresh (spec 01 §5).</summary>
+    /// <summary>Rate limiting policy of sign-in (spec 01 §5).</summary>
     public const string RateLimitPolicy = "auth";
+
+    /// <summary>Refresh has a bucket of its own, so failed sign-ins from an address do not end the sessions behind it.</summary>
+    public const string RefreshRateLimitPolicy = "auth-refresh";
 
     public const string Name = "erp101_refresh";
     private const string Path = "/api/v1/auth";

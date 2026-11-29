@@ -32,7 +32,8 @@ services:
       OPENAPI_ENABLED: ${APP_OPENAPI_ENABLED:-false}
       APP_DOMAIN: ${APP_DOMAIN:-}
     ports:
-      - "${APP_HTTP_PORT:-8090}:8000"
+      # Plain HTTP carries passwords and tokens in the clear: this machine only. Other devices use HTTPS (APP_DOMAIN).
+      - "127.0.0.1:${APP_HTTP_PORT:-8090}:8000"
       - "${APP_HTTPS_PORT:-8443}:8443"
     volumes:
       - erp101-data:/data

@@ -85,7 +85,12 @@ public sealed class Employee : IdentityUser<Guid>, IAuditable
 
     public void ChangeRole(Guid roleId) => RoleId = roleId;
 
-    public void Activate() => IsActive = true;
+    /// <summary>Activating and deactivating both change the stamp, so no token issued before either one works after it.</summary>
+    public void Activate()
+    {
+        IsActive = true;
+        SecurityStamp = Guid.NewGuid().ToString("N");
+    }
 
     /// <summary>R5 (not yourself) is checked here; R4 with <see cref="EnsureNotLastAdministrator"/>.</summary>
     public Result Deactivate(Guid? currentUserId)
@@ -96,6 +101,7 @@ public sealed class Employee : IdentityUser<Guid>, IAuditable
         }
 
         IsActive = false;
+        SecurityStamp = Guid.NewGuid().ToString("N");
         return Result.Success();
     }
 
