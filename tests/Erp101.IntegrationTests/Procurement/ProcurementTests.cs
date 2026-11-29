@@ -352,9 +352,10 @@ public sealed class ProcurementTests(ApiFactory factory)
     {
         using var admin = await factory.AdminClientAsync();
         var (warehouse, shelves, _) = await WarehouseAsync(admin);
+        var code = Unique("LOW").ToUpperInvariant();
         var created = await admin.PostAsJsonAsync(U("/api/v1/materials"), new
         {
-            code = Unique("LOW"),
+            code,
             name = "بطاقة ناقصة",
             kind = "raw",
             unit = "kg",
@@ -366,14 +367,14 @@ public sealed class ProcurementTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var card = (await created.JsonAsync()).GetProperty("id").GetGuid();
 
-        var suggestion = (await (await admin.GetAsync(U("/api/v1/inventory/supply-suggestions"))).JsonAsync())
-            .EnumerateArray().Single(s => s.GetProperty("item").GetProperty("materialId").GetGuid() == card);
+        var suggestion = (await (await admin.GetAsync(U($"/api/v1/inventory/supply-suggestions?q={code}"))).JsonAsync())
+            .GetProperty("items").EnumerateArray().Single(s => s.GetProperty("item").GetProperty("materialId").GetGuid() == card);
         Assert.Equal(47m, suggestion.GetProperty("suggestedQuantity").GetDecimal());
         Assert.Equal(JsonValueKind.Null, suggestion.GetProperty("openRequestId").ValueKind);
 
         var flow = await PurchaseAsync(admin, quantity: 47, materialId: card, warehouseId: warehouse, unit: "kg");
-        var withRequest = (await (await admin.GetAsync(U("/api/v1/inventory/supply-suggestions"))).JsonAsync())
-            .EnumerateArray().Single(s => s.GetProperty("item").GetProperty("materialId").GetGuid() == card);
+        var withRequest = (await (await admin.GetAsync(U($"/api/v1/inventory/supply-suggestions?q={code}"))).JsonAsync())
+            .GetProperty("items").EnumerateArray().Single(s => s.GetProperty("item").GetProperty("materialId").GetGuid() == card);
         Assert.Equal(flow.Id, withRequest.GetProperty("openRequestId").GetGuid());
     }
 
