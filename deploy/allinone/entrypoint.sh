@@ -15,6 +15,10 @@ demo="$(printf '%s' "$SEED_DEMO" | tr '[:upper:]' '[:lower:]')"
 if [ "$demo" = "true" ] && [ -z "$DEMO_PASSWORD" ]; then
   refuse "SEED_DEMO=true needs DEMO_PASSWORD (compose: APP_DEMO_PASSWORD)."
 fi
+# APP_DOMAIN is pasted into the web server's configuration below.
+case "${APP_DOMAIN:-}" in
+  *[!A-Za-z0-9.-]*) refuse "APP_DOMAIN must be a host name or an IPv4 address (letters, digits, dots and hyphens)." ;;
+esac
 # The administrator's password is read only when the database is first seeded.
 if [ ! -s "$DATA/postgres/PG_VERSION" ]; then
   [ -n "$ADMIN_PASSWORD" ] || refuse "first start: set ADMIN_PASSWORD (compose: APP_ADMIN_PASSWORD)."
@@ -26,7 +30,10 @@ fi
 mkdir -p "$DATA/postgres" "$DATA/redis" "$DATA/storage" "$DATA/caddy" "$DATA/caddy-config" /run/postgresql
 chown postgres:postgres "$DATA/postgres" /run/postgresql
 chown redis:redis "$DATA/redis"
-chown app:app "$DATA/storage" "$DATA/caddy" "$DATA/caddy-config"
+# The object store and the web server run as users of their own, so neither can read the API's secrets.
+# Recursive because volumes made by earlier versions are owned by "app".
+chown -R weed:weed "$DATA/storage"
+chown -R caddy:caddy "$DATA/caddy" "$DATA/caddy-config"
 chmod 700 "$DATA/postgres"
 
 # Secrets nobody has to invent: created once, kept in the volume, never printed.
@@ -44,8 +51,14 @@ if [ ! -f "$SECRETS" ]; then
     } > "$SECRETS"
   )
 fi
+# Added later than the others, so an existing volume gets it here.
+if ! grep -q '^GENERATED_REDIS_PASSWORD=' "$SECRETS"; then
+  (umask 077; echo "GENERATED_REDIS_PASSWORD=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32)" >> "$SECRETS")
+fi
+chmod 600 "$SECRETS"
 # shellcheck disable=SC1090
 . "$SECRETS"
+REDIS_PASSWORD="$GENERATED_REDIS_PASSWORD"
 export DB_PASSWORD="${DB_PASSWORD:-$GENERATED_DB_PASSWORD}"
 export STORAGE_ACCESS_KEY="${STORAGE_ACCESS_KEY:-$GENERATED_STORAGE_ACCESS_KEY}"
 export STORAGE_SECRET_KEY="${STORAGE_SECRET_KEY:-$GENERATED_STORAGE_SECRET_KEY}"
@@ -61,8 +74,10 @@ export PG_MAJOR
 as_postgres() { runuser -u postgres -- "$@"; }
 BIN="/usr/lib/postgresql/$PG_MAJOR/bin"
 if [ ! -s "$DATA/postgres/PG_VERSION" ]; then
-  as_postgres "$BIN/initdb" -D "$DATA/postgres" --encoding=UTF8 --locale=C.UTF-8 --auth-local=trust --auth-host=scram-sha-256 >/dev/null
+  as_postgres "$BIN/initdb" -D "$DATA/postgres" --encoding=UTF8 --locale=C.UTF-8 --auth-local=peer --auth-host=scram-sha-256 >/dev/null
 fi
+# Clusters made by earlier versions let every local process in as any user without a password.
+sed -i -E 's/^(local[[:space:]].*[[:space:]])trust[[:space:]]*$/\1peer/' "$DATA/postgres/pg_hba.conf"
 as_postgres "$BIN/pg_ctl" -D "$DATA/postgres" -w -o "-c listen_addresses='' -c unix_socket_directories=/run/postgresql" start >/dev/null
 as_postgres psql -h /run/postgresql -d postgres -v ON_ERROR_STOP=1 -q <<SQL
 DO \$\$ BEGIN
@@ -83,4 +98,26 @@ else
   cp /etc/caddy/Caddyfile.http /etc/caddy/Caddyfile
 fi
 
-exec /usr/bin/supervisord -c /etc/supervisor/supervisord.conf
+# Each secret goes only to the program that needs it, in a file only that program's user can read.
+quote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+mkdir -p /run/erp101
+chmod 755 /run/erp101
+rm -f /run/erp101/api.env /run/erp101/redis.conf /run/erp101/s3.json
+(
+  umask 077
+  for name in DB_PASSWORD REDIS_PASSWORD STORAGE_ACCESS_KEY STORAGE_SECRET_KEY JWT_SIGNING_KEY ADMIN_PASSWORD DEMO_PASSWORD; do
+    eval "value=\${$name}"
+    printf '%s=%s\n' "$name" "$(quote "$value")"
+  done > /run/erp101/api.env
+  printf 'requirepass %s\n' "$REDIS_PASSWORD" > /run/erp101/redis.conf
+  printf '{"identities":[{"name":"erp101","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}\n' \
+    "$STORAGE_ACCESS_KEY" "$STORAGE_SECRET_KEY" > /run/erp101/s3.json
+)
+chown app:app /run/erp101/api.env
+chown redis:redis /run/erp101/redis.conf
+chown weed:weed /run/erp101/s3.json
+chmod 400 /run/erp101/api.env /run/erp101/redis.conf /run/erp101/s3.json
+
+exec env -u DB_PASSWORD -u REDIS_PASSWORD -u STORAGE_ACCESS_KEY -u STORAGE_SECRET_KEY -u JWT_SIGNING_KEY -u ADMIN_PASSWORD -u DEMO_PASSWORD \
+  -u GENERATED_DB_PASSWORD -u GENERATED_STORAGE_ACCESS_KEY -u GENERATED_STORAGE_SECRET_KEY -u GENERATED_JWT_SIGNING_KEY -u GENERATED_REDIS_PASSWORD \
+  /usr/bin/supervisord -c /etc/supervisor/supervisord.conf

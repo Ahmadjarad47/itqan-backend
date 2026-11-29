@@ -33,7 +33,7 @@ sudo ufw allow OpenSSH && sudo ufw allow 80 && sudo ufw allow 443 && sudo ufw en
 git clone <رابط الريبو> erp101-backend && cd erp101-backend
 ```
 ```bash
-cp .env.example .env && nano .env
+cp .env.example .env && chmod 600 .env && nano .env
 ```
 كل سر لازم يكون قيمة عشوائية، بتطلّعها بهالأمر:
 ```bash

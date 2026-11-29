@@ -39,7 +39,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private const string StorageUser = "erp101-tests";
     private const string StoragePassword = "erp101-tests-secret";
 
-    private readonly IContainer _storage = new ContainerBuilder("chrislusf/seaweedfs:latest")
+    private readonly IContainer _storage = new ContainerBuilder("chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9")
         .WithCommand("server", "-s3", "-dir=/data", "-master.volumeSizeLimitMB=64", "-volume.max=20")
         .WithEnvironment("AWS_ACCESS_KEY_ID", StorageUser)
         .WithEnvironment("AWS_SECRET_ACCESS_KEY", StoragePassword)

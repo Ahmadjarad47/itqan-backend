@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Hosting;
 using Erp101.Application.Abstractions.Authentication;
 using Erp101.Domain.People;
 using Erp101.Infrastructure.Persistence;
@@ -18,6 +19,9 @@ internal static class AuthenticationSetup
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.Section))
             .ValidateDataAnnotations()
+            .Validate<IHostEnvironment>(
+                (jwt, environment) => environment.IsDevelopment() || !JwtOptions.IsPublished(jwt.SigningKey),
+                "Jwt:SigningKey is a published example value. Set a random secret of at least 32 characters.")
             .ValidateOnStart();
 
         // Employee is the Identity user; no Identity roles (our Role carries the permissions).

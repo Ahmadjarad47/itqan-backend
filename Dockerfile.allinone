@@ -26,7 +26,8 @@ COPY src/ src/
 RUN dotnet publish src/Erp101.Api/Erp101.Api.csproj -c Release --no-restore -o /app
 
 # ---- binaries copied from their official images ----
-FROM chrislusf/seaweedfs:latest AS weed
+# Pinned by digest: this binary runs inside the container beside every secret. Update it deliberately.
+FROM chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9 AS weed
 FROM caddy:2.8 AS caddy
 
 # ---- the one image ----
@@ -37,7 +38,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
 RUN apt-get update \
  && apt-get install -y --no-install-recommends postgresql-16 redis-server supervisor curl ca-certificates tzdata \
  && rm -rf /var/lib/apt/lists/* /var/lib/postgresql/16/main /etc/postgresql/16/main \
- && mkdir -p /etc/caddy /srv/web /data
+ && mkdir -p /etc/caddy /srv/web /data \
+ && useradd --system --no-create-home --shell /usr/sbin/nologin weed \
+ && useradd --system --no-create-home --shell /usr/sbin/nologin caddy
 
 COPY --from=weed /usr/bin/weed /usr/local/bin/weed
 COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy

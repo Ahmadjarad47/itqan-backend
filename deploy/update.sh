@@ -27,7 +27,11 @@ fi
 
 backups="${BACKUP_DIR:-$HOME/erp101-backups}"
 if compose ps --status running --services | grep -qx postgres; then
+  # The dump holds every record and password hash: owner only, for the folder and the files.
+  umask 077
   mkdir -p "$backups"
+  chmod 700 "$backups"
+  chmod 600 "$backups"/*.dump 2>/dev/null || true
   file="$backups/erp101-$(date +%F-%H%M%S).dump"
   echo "==> Backing up the database to $file"
   compose exec -T postgres pg_dump -U erp101 -Fc erp101 > "$file"
@@ -36,6 +40,8 @@ else
   echo "==> No running database yet, skipping the backup"
 fi
 
+umask 022 # the strict mask was for the backups only
+chmod 600 .env
 echo "==> Building and starting version $commit"
 compose up -d --build
 

@@ -116,6 +116,17 @@ if (behindProxy)
     app.UseForwardedHeaders();
 }
 
+// For answers that reach a client without the reverse proxy's headers. An endpoint's own stricter policy wins.
+app.Use((context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
+        context.Response.Headers.TryAdd("Referrer-Policy", "no-referrer");
+        return Task.CompletedTask;
+    });
+    return next(context);
+});
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseSerilogRequestLogging();
