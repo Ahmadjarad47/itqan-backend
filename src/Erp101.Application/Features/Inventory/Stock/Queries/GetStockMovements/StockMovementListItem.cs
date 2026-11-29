@@ -1,3 +1,4 @@
+using Erp101.Domain.Bom;
 using Erp101.Domain.Inventory;
 
 namespace Erp101.Application.Features.Inventory.Stock.Queries.GetStockMovements;
@@ -8,6 +9,7 @@ public sealed record StockMovementListItem(
     Guid MaterialId,
     string MaterialCode,
     string MaterialName,
+    UnitOfMeasure Unit,
     StockMovementType Type,
     decimal Quantity,
     DateOnly Date,
