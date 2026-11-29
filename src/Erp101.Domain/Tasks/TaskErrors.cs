@@ -23,6 +23,8 @@ public static class TaskErrors
     public static readonly Error ChatFull = Error.Failure(
         "Task.ChatFull", $"بلغت محادثة المهمة الحد الأقصى ({TaskMessage.MaxPerTask} رسالة).");
 
+    public static readonly Error Archived = Error.Failure("Task.Archived", "المهمة مؤرشفة ولا يمكن العمل عليها.");
+
     /// <summary>T10.</summary>
     public static readonly Error Started = Error.Conflict("Task.Started", "استلم الموظف المهمة أو بدأ العمل فيها ولا يمكن حذفها.");
 

@@ -9,8 +9,10 @@ internal static class RequisitionChecks
 {
     private const int MaxSequenceDigits = 9;
 
-    /// <summary>The department, project, warehouse and every line's card exist.</summary>
-    public static async Task<Result> ReferencesExistAsync(IApplicationDbContext db, RequisitionData data, CancellationToken cancellationToken)
+    /// <summary>The department, project, warehouse and every line's card exist. The warehouse and the cards are held until the
+    /// requisition is saved, so none can be deleted in between.</summary>
+    public static async Task<Result> ReferencesExistAsync(
+        IApplicationDbContext db, IDbLocks locks, RequisitionData data, CancellationToken cancellationToken)
     {
         if (data.DepartmentId is { } department && !await db.Departments.AnyAsync(d => d.Id == department, cancellationToken))
         {
@@ -22,15 +24,20 @@ internal static class RequisitionChecks
             return RequisitionErrors.ProjectNotFound;
         }
 
-        if (data.WarehouseId is { } warehouse && !await db.Warehouses.AnyAsync(w => w.Id == warehouse, cancellationToken))
+        if (data.WarehouseId is { } warehouse && !await locks.LockRowAsync<Warehouse>(warehouse, RowLock.Share, cancellationToken))
         {
             return RequisitionErrors.WarehouseNotFound;
         }
 
-        var ids = data.Lines.Select(l => l.MaterialId).Distinct().ToList();
-        return await db.Materials.CountAsync(m => ids.Contains(m.Id), cancellationToken) == ids.Count
-            ? Result.Success()
-            : RequisitionErrors.MaterialNotFound;
+        foreach (var id in data.Lines.Select(l => l.MaterialId).Distinct().Order())
+        {
+            if (!await locks.LockRowAsync<Material>(id, RowLock.Share, cancellationToken))
+            {
+                return RequisitionErrors.MaterialNotFound;
+            }
+        }
+
+        return Result.Success();
     }
 
     /// <summary>Q1: MR-&lt;year&gt;-&lt;NNN&gt;, one after the year's highest system number.</summary>

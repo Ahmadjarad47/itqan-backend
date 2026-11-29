@@ -1,3 +1,4 @@
+using Erp101.Application.Features.Inventory.Warehouses.Common;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Inventory.Materials.Common;
@@ -7,12 +8,16 @@ using Erp101.Domain.Inventory;
 namespace Erp101.Application.Features.Inventory.Materials.Commands.CreateMaterial;
 
 /// <summary>The card and its opening receipts are saved together: all or nothing.</summary>
-internal sealed class CreateMaterialCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, TimeProvider time)
+internal sealed class CreateMaterialCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks, TimeProvider time)
     : ICommandHandler<CreateMaterialCommand, MaterialResponse>
 {
     private const string OpeningReference = "رصيد افتتاحي";
 
-    public async ValueTask<Result<MaterialResponse>> Handle(CreateMaterialCommand command, CancellationToken cancellationToken)
+    // One transaction: what is checked here stays true until the change is saved (see IDbLocks).
+    public async ValueTask<Result<MaterialResponse>> Handle(CreateMaterialCommand command, CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+
+    private async Task<Result<MaterialResponse>> RunAsync(CreateMaterialCommand command, CancellationToken cancellationToken)
     {
         var code = string.IsNullOrWhiteSpace(command.Code)
             ? await MaterialChecks.SuggestCodeAsync(db, command.CategoryId, command.NatureId, cancellationToken)
@@ -22,6 +27,13 @@ internal sealed class CreateMaterialCommandHandler(IApplicationDbContext db, IUn
         if (check.IsFailure)
         {
             return check.Error;
+        }
+
+        var held = await WarehouseLocks.HoldAsync(
+            locks, command.Opening.Select(o => o.WarehouseId).Concat(command.Storage.Select(s => s.WarehouseId)), cancellationToken);
+        if (held.IsFailure)
+        {
+            return held.Error;
         }
 
         foreach (var (warehouseId, shelfId) in command.Opening.Select(o => (o.WarehouseId, o.ShelfId)).Concat(command.Storage.Select(s => (s.WarehouseId, s.ShelfId))))

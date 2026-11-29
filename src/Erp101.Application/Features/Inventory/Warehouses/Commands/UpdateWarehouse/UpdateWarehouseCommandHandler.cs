@@ -7,11 +7,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Inventory.Warehouses.Commands.UpdateWarehouse;
 
-internal sealed class UpdateWarehouseCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork)
+internal sealed class UpdateWarehouseCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks)
     : ICommandHandler<UpdateWarehouseCommand, WarehouseResponse>
 {
-    public async ValueTask<Result<WarehouseResponse>> Handle(UpdateWarehouseCommand command, CancellationToken cancellationToken)
+    // One transaction: what is checked here stays true until the change is saved (see IDbLocks).
+    public async ValueTask<Result<WarehouseResponse>> Handle(UpdateWarehouseCommand command, CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+
+    private async Task<Result<WarehouseResponse>> RunAsync(UpdateWarehouseCommand command, CancellationToken cancellationToken)
     {
+        await locks.LockAsync(WarehouseLocks.Tree, null, cancellationToken);
+
         var warehouse = await db.Warehouses.Include(w => w.Shelves).SingleOrDefaultAsync(w => w.Id == command.Id, cancellationToken);
         if (warehouse is null)
         {

@@ -6,18 +6,22 @@ using Erp101.Domain.Procurement;
 
 namespace Erp101.Application.Features.Procurement.Purchases.Commands.CreatePurchase;
 
-internal sealed class CreatePurchaseCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, TimeProvider time)
+internal sealed class CreatePurchaseCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks, TimeProvider time)
     : ICommandHandler<CreatePurchaseCommand, PurchaseResponse>
 {
-    public async ValueTask<Result<PurchaseResponse>> Handle(CreatePurchaseCommand command, CancellationToken cancellationToken)
+    // One transaction: what is checked here stays true until the change is saved (see IDbLocks).
+    public async ValueTask<Result<PurchaseResponse>> Handle(CreatePurchaseCommand command, CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+
+    private async Task<Result<PurchaseResponse>> RunAsync(CreatePurchaseCommand command, CancellationToken cancellationToken)
     {
-        var material = await PurchaseChecks.MaterialExistsAsync(db, command.MaterialId, cancellationToken);
+        var material = await PurchaseChecks.MaterialExistsAsync(locks, command.MaterialId, cancellationToken);
         if (material.IsFailure)
         {
             return material.Error;
         }
 
-        var warehouse = await PurchaseChecks.WarehouseExistsAsync(db, command.WarehouseId, cancellationToken);
+        var warehouse = await PurchaseChecks.WarehouseExistsAsync(locks, command.WarehouseId, cancellationToken);
         if (warehouse.IsFailure)
         {
             return warehouse.Error;

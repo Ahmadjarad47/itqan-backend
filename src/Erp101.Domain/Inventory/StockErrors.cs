@@ -13,6 +13,9 @@ public static class StockErrors
     public static Error InsufficientFor(string material, decimal available, decimal needed) => Error.Failure(
         "Stock.Insufficient", $"رصيد «{material}» غير كافٍ: المطلوب {needed:0.####} والمتاح {available:0.####}.");
 
+    /// <summary>S2 for a caller who may not see stock figures.</summary>
+    public static Error Shortage(string material) => Error.Failure("Stock.Insufficient", $"رصيد «{material}» غير كافٍ.");
+
     /// <summary>A movement is never dated after today.</summary>
     public static readonly Error FutureDate = Error.Validation("Stock.FutureDate", "لا يمكن تسجيل حركة بتاريخ مستقبلي.");
 

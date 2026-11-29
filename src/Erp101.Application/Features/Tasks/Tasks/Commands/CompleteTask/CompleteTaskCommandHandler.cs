@@ -1,3 +1,4 @@
+using Erp101.Domain.People;
 using Erp101.Application.Abstractions.Authentication;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
@@ -22,8 +23,13 @@ internal sealed class CompleteTaskCommandHandler(IApplicationDbContext db, IUnit
 
             // T7: the operation is completed with it; short consumables refuse both (P4).
             var (operation, route) = await RouteLoader.ForOperationAsync(db, operationId, forChange: true, cancellationToken);
-            return operation is null || route is null
-                ? completed
-                : await OperationCompletion.SetCompletedAsync(db, operation, route.LotSize, completed: true, actualFinish: null, now, cancellationToken);
+            if (operation is null || route is null)
+            {
+                return completed;
+            }
+
+            var showAmounts = (await access.GetAsync(caller.Id, cancellationToken))?.Has(Permissions.InventoryView) == true;
+            return await OperationCompletion.SetCompletedAsync(
+                db, operation, route.LotSize, completed: true, actualFinish: null, now, showAmounts, cancellationToken);
         }, cancellationToken);
 }

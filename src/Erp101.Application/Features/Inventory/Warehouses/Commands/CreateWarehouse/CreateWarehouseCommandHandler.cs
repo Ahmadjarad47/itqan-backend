@@ -6,11 +6,17 @@ using Erp101.Domain.Inventory;
 
 namespace Erp101.Application.Features.Inventory.Warehouses.Commands.CreateWarehouse;
 
-internal sealed class CreateWarehouseCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork)
+internal sealed class CreateWarehouseCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks)
     : ICommandHandler<CreateWarehouseCommand, WarehouseResponse>
 {
-    public async ValueTask<Result<WarehouseResponse>> Handle(CreateWarehouseCommand command, CancellationToken cancellationToken)
+    // One transaction: what is checked here stays true until the change is saved (see IDbLocks).
+    public async ValueTask<Result<WarehouseResponse>> Handle(CreateWarehouseCommand command, CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+
+    private async Task<Result<WarehouseResponse>> RunAsync(CreateWarehouseCommand command, CancellationToken cancellationToken)
     {
+        await locks.LockAsync(WarehouseLocks.Tree, null, cancellationToken);
+
         var code = command.Code.Trim().ToUpperInvariant();
         var check = await WarehouseChecks.CanSaveAsync(db, code, command.ParentId, command.ManagerId, selfId: null, cancellationToken);
         if (check.IsFailure)

@@ -6,10 +6,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Procurement.Suppliers.Commands.DeleteSupplier;
 
-internal sealed class DeleteSupplierCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork) : ICommandHandler<DeleteSupplierCommand>
+internal sealed class DeleteSupplierCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks) : ICommandHandler<DeleteSupplierCommand>
 {
-    public async ValueTask<Result> Handle(DeleteSupplierCommand command, CancellationToken cancellationToken)
+    // One transaction: what is checked here stays true until the change is saved (see IDbLocks).
+    public async ValueTask<Result> Handle(DeleteSupplierCommand command, CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+
+    private async Task<Result> RunAsync(DeleteSupplierCommand command, CancellationToken cancellationToken)
     {
+        await locks.LockRowAsync<Supplier>(command.Id, RowLock.Update, cancellationToken);
+
         var supplier = await db.Suppliers.SingleOrDefaultAsync(s => s.Id == command.Id, cancellationToken);
         if (supplier is null)
         {

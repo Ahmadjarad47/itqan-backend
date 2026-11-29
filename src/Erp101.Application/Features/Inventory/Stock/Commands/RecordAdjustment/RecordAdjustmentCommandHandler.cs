@@ -1,3 +1,4 @@
+using Erp101.Application.Features.Inventory.Warehouses.Common;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Inventory.Materials.Common;
@@ -7,11 +8,21 @@ using Erp101.Domain.Inventory;
 
 namespace Erp101.Application.Features.Inventory.Stock.Commands.RecordAdjustment;
 
-internal sealed class RecordAdjustmentCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, TimeProvider time)
+internal sealed class RecordAdjustmentCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks, TimeProvider time)
     : ICommandHandler<RecordAdjustmentCommand, StockPostedResponse>
 {
-    public async ValueTask<Result<StockPostedResponse>> Handle(RecordAdjustmentCommand command, CancellationToken cancellationToken)
+    // One transaction: what is checked here stays true until the change is saved (see IDbLocks).
+    public async ValueTask<Result<StockPostedResponse>> Handle(RecordAdjustmentCommand command, CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+
+    private async Task<Result<StockPostedResponse>> RunAsync(RecordAdjustmentCommand command, CancellationToken cancellationToken)
     {
+        var held = await WarehouseLocks.HoldAsync(locks, [command.WarehouseId], cancellationToken);
+        if (held.IsFailure)
+        {
+            return held.Error;
+        }
+
         var (material, history) = await StockLoader.LoadAsync(db, command.MaterialId, cancellationToken);
         if (material is null)
         {

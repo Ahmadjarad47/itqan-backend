@@ -40,6 +40,11 @@ internal static class TaskChange
             return TaskErrors.NotAssignee;
         }
 
+        if (actor == TaskActor.Assignee && task.Archived)
+        {
+            return TaskErrors.Archived; // completing it would still consume stock
+        }
+
         if (!task.HasVersion(expectedVersion))
         {
             return Error.StaleVersion;

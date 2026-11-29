@@ -8,10 +8,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.People.Roles.Commands.DeleteRole;
 
-internal sealed class DeleteRoleCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IUserContext user, IAccessService access) : ICommandHandler<DeleteRoleCommand>
+internal sealed class DeleteRoleCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks, IUserContext user, IAccessService access) : ICommandHandler<DeleteRoleCommand>
 {
-    public async ValueTask<Result> Handle(DeleteRoleCommand command, CancellationToken cancellationToken)
+    // One transaction: what is checked here stays true until the change is saved (see IDbLocks).
+    public async ValueTask<Result> Handle(DeleteRoleCommand command, CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+
+    private async Task<Result> RunAsync(DeleteRoleCommand command, CancellationToken cancellationToken)
     {
+        await locks.LockRowAsync<Role>(command.Id, RowLock.Update, cancellationToken);
+
         var role = await db.Roles.SingleOrDefaultAsync(r => r.Id == command.Id, cancellationToken);
         if (role is null)
         {

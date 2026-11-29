@@ -1,3 +1,4 @@
+using Erp101.Domain.Inventory;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Domain.Common;
 using Erp101.Domain.Procurement;
@@ -7,14 +8,19 @@ namespace Erp101.Application.Features.Procurement.Purchases.Common;
 
 internal static class PurchaseChecks
 {
-    public static async Task<Result> SupplierExistsAsync(IApplicationDbContext db, Guid supplierId, CancellationToken cancellationToken) =>
-        await db.Suppliers.AnyAsync(s => s.Id == supplierId, cancellationToken) ? Result.Success() : PurchaseErrors.SupplierNotFound;
+    // Each of these holds the row until the request is saved, so it cannot be deleted in between.
+    public static async Task<Result> SupplierExistsAsync(IDbLocks locks, Guid supplierId, CancellationToken cancellationToken) =>
+        await locks.LockRowAsync<Supplier>(supplierId, RowLock.Share, cancellationToken) ? Result.Success() : PurchaseErrors.SupplierNotFound;
 
-    public static async Task<Result> WarehouseExistsAsync(IApplicationDbContext db, Guid? warehouseId, CancellationToken cancellationToken) =>
-        warehouseId is not { } id || await db.Warehouses.AnyAsync(w => w.Id == id, cancellationToken) ? Result.Success() : PurchaseErrors.WarehouseNotFound;
+    public static async Task<Result> WarehouseExistsAsync(IDbLocks locks, Guid? warehouseId, CancellationToken cancellationToken) =>
+        warehouseId is not { } id || await locks.LockRowAsync<Warehouse>(id, RowLock.Share, cancellationToken)
+            ? Result.Success()
+            : PurchaseErrors.WarehouseNotFound;
 
-    public static async Task<Result> MaterialExistsAsync(IApplicationDbContext db, Guid? materialId, CancellationToken cancellationToken) =>
-        materialId is not { } id || await db.Materials.AnyAsync(m => m.Id == id, cancellationToken) ? Result.Success() : PurchaseErrors.MaterialNotFound;
+    public static async Task<Result> MaterialExistsAsync(IDbLocks locks, Guid? materialId, CancellationToken cancellationToken) =>
+        materialId is not { } id || await locks.LockRowAsync<Material>(id, RowLock.Share, cancellationToken)
+            ? Result.Success()
+            : PurchaseErrors.MaterialNotFound;
 
     /// <summary>R1: PR-&lt;year&gt;-&lt;NNN&gt;, one after the year's highest.</summary>
     public static async Task<string> NextNumberAsync(IApplicationDbContext db, int year, CancellationToken cancellationToken)

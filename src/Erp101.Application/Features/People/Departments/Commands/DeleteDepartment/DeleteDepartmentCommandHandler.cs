@@ -6,11 +6,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.People.Departments.Commands.DeleteDepartment;
 
-internal sealed class DeleteDepartmentCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork)
+internal sealed class DeleteDepartmentCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks)
     : ICommandHandler<DeleteDepartmentCommand>
 {
-    public async ValueTask<Result> Handle(DeleteDepartmentCommand command, CancellationToken cancellationToken)
+    // One transaction: what is checked here stays true until the change is saved (see IDbLocks).
+    public async ValueTask<Result> Handle(DeleteDepartmentCommand command, CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+
+    private async Task<Result> RunAsync(DeleteDepartmentCommand command, CancellationToken cancellationToken)
     {
+        await locks.LockRowAsync<Department>(command.Id, RowLock.Update, cancellationToken);
+
         var department = await db.Departments.SingleOrDefaultAsync(d => d.Id == command.Id, cancellationToken);
         if (department is null)
         {

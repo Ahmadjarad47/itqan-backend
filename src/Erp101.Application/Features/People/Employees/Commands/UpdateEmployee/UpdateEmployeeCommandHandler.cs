@@ -14,11 +14,25 @@ internal sealed class UpdateEmployeeCommandHandler(
     UserManager<Employee> users,
     IApplicationDbContext db,
     IUnitOfWork unitOfWork,
+    IDbLocks locks,
     IUserContext user,
     IAccessService access) : ICommandHandler<UpdateEmployeeCommand, EmployeeResponse>
 {
     public async ValueTask<Result<EmployeeResponse>> Handle(UpdateEmployeeCommand command, CancellationToken cancellationToken)
     {
+        var saved = await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+        if (saved.IsSuccess)
+        {
+            // Committed: this must happen even when the client has gone, and for every change, not only a new role.
+            await access.InvalidateAsync(command.Id, CancellationToken.None);
+        }
+
+        return saved;
+    }
+
+    private async Task<Result<EmployeeResponse>> RunAsync(UpdateEmployeeCommand command, CancellationToken cancellationToken)
+    {
+        await locks.LockAsync(EmployeeChecks.AdministratorsLock, null, cancellationToken);
         var employee = await db.Employees.SingleOrDefaultAsync(e => e.Id == command.Id, cancellationToken);
         if (employee is null)
         {
@@ -36,7 +50,7 @@ internal sealed class UpdateEmployeeCommandHandler(
             return allowed.Error; // R12
         }
 
-        var references = await EmployeeChecks.ReferencesExistAsync(db, command.DepartmentId, command.RoleId, cancellationToken);
+        var references = await EmployeeChecks.ReferencesExistAsync(locks, command.DepartmentId, command.RoleId, cancellationToken);
         if (references.IsFailure)
         {
             return references.Error;
@@ -67,12 +81,6 @@ internal sealed class UpdateEmployeeCommandHandler(
         employee.UpdateProfile(command.Name, command.Title, command.Email, normalized, command.DepartmentId);
         employee.ChangeRole(command.RoleId);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        if (roleChanged)
-        {
-            await access.InvalidateAsync(employee.Id, cancellationToken);
-        }
-
         return employee.ToResponse();
     }
 }

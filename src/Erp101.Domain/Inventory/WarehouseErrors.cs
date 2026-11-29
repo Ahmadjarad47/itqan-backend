@@ -22,6 +22,9 @@ public static class WarehouseErrors
     public static readonly Error HasStock = Error.Conflict(
         "Warehouse.HasStock", "لا يمكن حذف المستودع: فيه رصيد أو سجل حركات. انقل الرصيد أولاً، والمستودع الذي له حركات يبقى للسجل.");
 
+    public static readonly Error AwaitedByPurchase = Error.Conflict(
+        "Warehouse.AwaitedByPurchase", "لا يمكن حذف المستودع: طلب شراء لم يُستلم بعد سيُستلم فيه.");
+
     /// <summary>W1.</summary>
     public static readonly Error ShelfCodeTaken = Error.Conflict("Shelf.CodeTaken", "يوجد في هذا المستودع رف بهذا الرمز.");
 
