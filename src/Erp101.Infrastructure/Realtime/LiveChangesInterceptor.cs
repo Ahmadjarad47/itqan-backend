@@ -1,4 +1,5 @@
 using Erp101.Domain.Bom;
+using Erp101.Domain.Common;
 using Erp101.Domain.CustomFields;
 using Erp101.Domain.Files;
 using Erp101.Domain.Inventory;
@@ -66,7 +67,9 @@ public sealed class LiveChangesInterceptor(IHubContext<LiveHub> hub, ILogger<Liv
         var action = entry.State switch
         {
             EntityState.Added => "created",
-            EntityState.Modified => "updated",
+            EntityState.Modified => entry.Entity is Entity { IsDeleted: true } && entry.Property(nameof(Entity.IsDeleted)).OriginalValue is false
+                ? "deleted"
+                : "updated",
             EntityState.Deleted => "deleted",
             _ => null,
         };
@@ -82,12 +85,14 @@ public sealed class LiveChangesInterceptor(IHubContext<LiveHub> hub, ILogger<Liv
             BomNode e => Of("bom-node", e.Id, LiveGroups.Projects, LiveGroups.Projects),
             Domain.Organization.Project e => Of("project", e.Id, LiveGroups.Projects, LiveGroups.Projects),
             Domain.Organization.Program e => Of("program", e.Id, LiveGroups.Projects, LiveGroups.Projects),
+            Domain.Organization.ProjectModel e => Of("project-model", e.Id, LiveGroups.Projects, LiveGroups.Projects),
             RoutingOperation e => Of("operation", e.Id, LiveGroups.Production, LiveGroups.Production),
             Workstation e => Of("workstation", e.Id, LiveGroups.Production, LiveGroups.Production),
             Material e => Of("material", e.Id, LiveGroups.Inventory, LiveGroups.Inventory),
             Warehouse e => Of("warehouse", e.Id, LiveGroups.Inventory, LiveGroups.Inventory),
             StockMovement e => Of("stock-movement", e.Id, LiveGroups.Inventory, LiveGroups.Inventory),
             Requisition e => Of("requisition", e.Id, LiveGroups.Inventory, LiveGroups.Inventory),
+            CatalogOption e => Of("catalog-option", e.Id, LiveGroups.Inventory, LiveGroups.Inventory),
             Supplier e => Of("supplier", e.Id, LiveGroups.Procurement, LiveGroups.Procurement),
             PurchaseRequest e => Of("purchase", e.Id, LiveGroups.Procurement, LiveGroups.Procurement),
             WorkTask e => Of(

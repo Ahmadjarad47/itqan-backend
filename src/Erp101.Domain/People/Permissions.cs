@@ -82,4 +82,8 @@ public static class Permissions
     private static readonly HashSet<string> Known = [.. All];
 
     public static bool IsKnown(string permission) => Known.Contains(permission);
+
+    /// <summary>True when every permission in <paramref name="wanted"/> is also in <paramref name="held"/> (R12).</summary>
+    public static bool Covers(IEnumerable<string> held, IEnumerable<string> wanted) =>
+        !wanted.Except(held, StringComparer.Ordinal).Any();
 }

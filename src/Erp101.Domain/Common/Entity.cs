@@ -23,6 +23,23 @@ public abstract class Entity
     /// <summary>False means someone else saved this record after the client read it.</summary>
     public bool HasVersion(uint expected) => Version == expected;
 
+    /// <summary>
+    /// Soft delete: "deleting" a record only sets this flag (the row stays for history and audit). Set by
+    /// <c>SoftDeleteInterceptor</c> when a handler calls <c>Remove</c>; every query hides deleted rows.
+    /// </summary>
+    public bool IsDeleted { get; private set; }
+
+    public DateTimeOffset? DeletedAt { get; private set; }
+
+    public Guid? DeletedBy { get; private set; }
+
+    public void MarkDeleted(DateTimeOffset at, Guid? by)
+    {
+        IsDeleted = true;
+        DeletedAt = at;
+        DeletedBy = by;
+    }
+
     public IReadOnlyCollection<IDomainEvent> DomainEvents => _domainEvents.AsReadOnly();
 
     public void ClearDomainEvents() => _domainEvents.Clear();

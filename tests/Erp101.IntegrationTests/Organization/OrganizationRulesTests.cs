@@ -124,12 +124,79 @@ public sealed class OrganizationRulesTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.UnprocessableEntity, demote.StatusCode);
         Assert.Equal("Employee.LastActiveAdministrator", await demote.ProblemCodeAsync());
 
-        // Someone with admin.users but not an administrator cannot deactivate the last one either.
+        // Someone with admin.users but not an administrator cannot touch an administrator at all (R12).
         var (userManagerRole, _) = await CreateRoleAsync(adminAgain, Permissions.AdminUsers);
         var (_, managerEmail, _) = await CreateEmployeeAsync(adminAgain, userManagerRole);
         using var manager = await factory.SignedInClientAsync(managerEmail, "First12345");
         var deactivateLast = await SendAsync(manager, HttpMethod.Post, $"/api/v1/employees/{adminId}/deactivate", reactivated.Headers.ETag);
-        Assert.Equal("Employee.LastActiveAdministrator", await deactivateLast.ProblemCodeAsync());
+        await AssertBeyondOwnPermissionsAsync(deactivateLast);
+    }
+
+    [Fact]
+    public async Task R12_a_user_manager_cannot_reach_above_their_own_permissions()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var (managerRole, _) = await CreateRoleAsync(admin, Permissions.DashboardView, Permissions.AdminUsers);
+        var (weakerRole, _) = await CreateRoleAsync(admin, Permissions.DashboardView);
+        var (managerId, managerEmail, _) = await CreateEmployeeAsync(admin, managerRole);
+        var (strongId, _, _) = await CreateEmployeeAsync(admin, AdminRole);
+        using var manager = await factory.SignedInClientAsync(managerEmail, "First12345");
+        var departmentId = await AnyDepartmentIdAsync(admin);
+
+        object Profile(Guid roleId) => new
+        {
+            name = "موظف اختبار",
+            title = "فني",
+            email = $"t-{Guid.NewGuid():N}@factory.example",
+            departmentId,
+            roleId,
+            password = "First12345",
+        };
+
+        // Granting: a new administrator, or making themselves one.
+        await AssertBeyondOwnPermissionsAsync(await manager.PostAsJsonAsync(U("/api/v1/employees"), Profile(AdminRole)));
+        var ownETag = await ETagOfAsync(manager, $"/api/v1/employees/{managerId}");
+        await AssertBeyondOwnPermissionsAsync(await SendAsync(manager, HttpMethod.Put, $"/api/v1/employees/{managerId}", ownETag, Profile(AdminRole)));
+
+        // Acting on someone stronger: take over, rename or switch off an administrator.
+        await AssertBeyondOwnPermissionsAsync(
+            await manager.PostAsJsonAsync(U($"/api/v1/employees/{strongId}/reset-password"), new { newPassword = "Taken12345" }));
+        var strongETag = await ETagOfAsync(manager, $"/api/v1/employees/{strongId}");
+        await AssertBeyondOwnPermissionsAsync(await SendAsync(manager, HttpMethod.Put, $"/api/v1/employees/{strongId}", strongETag, Profile(weakerRole)));
+        await AssertBeyondOwnPermissionsAsync(await SendAsync(manager, HttpMethod.Post, $"/api/v1/employees/{strongId}/deactivate", strongETag));
+
+        // Within their own permissions everything still works.
+        var created = await manager.PostAsJsonAsync(U("/api/v1/employees"), Profile(weakerRole));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+    }
+
+    [Fact]
+    public async Task R12_a_role_manager_cannot_add_permissions_they_do_not_hold()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var (managerRole, _) = await CreateRoleAsync(admin, Permissions.DashboardView, Permissions.AdminRoles);
+        var (strongRole, strongETag) = await CreateRoleAsync(admin, Permissions.AdminUsers);
+        var (_, managerEmail, _) = await CreateEmployeeAsync(admin, managerRole);
+        using var manager = await factory.SignedInClientAsync(managerEmail, "First12345");
+
+        var ownETag = await ETagOfAsync(manager, $"/api/v1/roles/{managerRole}");
+        await AssertBeyondOwnPermissionsAsync(await SendAsync(manager, HttpMethod.Put, $"/api/v1/roles/{managerRole}/permissions", ownETag,
+            new { permissions = new[] { Permissions.DashboardView, Permissions.AdminRoles, Permissions.AdminUsers } }));
+        await AssertBeyondOwnPermissionsAsync(await SendAsync(manager, HttpMethod.Put, $"/api/v1/roles/{strongRole}/permissions", strongETag,
+            new { permissions = new[] { Permissions.DashboardView } }));
+        await AssertBeyondOwnPermissionsAsync(await SendAsync(manager, HttpMethod.Delete, $"/api/v1/roles/{strongRole}", strongETag));
+        await AssertBeyondOwnPermissionsAsync(await manager.PostAsJsonAsync(U("/api/v1/roles"),
+            new { name = $"نسخة {Guid.NewGuid():N}", description = "", color = "#33658a", copyFromRoleId = AdminRole }));
+
+        var allowed = await SendAsync(manager, HttpMethod.Put, $"/api/v1/roles/{managerRole}/permissions", ownETag,
+            new { permissions = new[] { Permissions.DashboardView, Permissions.AdminRoles } });
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+    }
+
+    private static async Task AssertBeyondOwnPermissionsAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal("People.BeyondOwnPermissions", await response.ProblemCodeAsync());
     }
 
     private static async Task DeactivateOtherAdministratorsAsync(HttpClient admin, Guid[] keep)

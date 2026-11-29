@@ -6,6 +6,12 @@ namespace Erp101.Domain.Bom;
 /// </summary>
 public sealed class BomTree
 {
+    /// <summary>
+    /// Deepest level a node may be added at (same value as the front end's <c>MAX_BOM_DEPTH</c>). Real products stay far below it;
+    /// without a cap, one employee with bom.edit could chain thousands of levels and make the recursive walks overflow the stack.
+    /// </summary>
+    public const int MaxDepth = 100;
+
     private readonly Dictionary<Guid, BomNode> _byId;
     private readonly Dictionary<Guid, List<BomNode>> _children = [];
 

@@ -67,10 +67,16 @@ public sealed class AuditLogInterceptor(IUserContext userContext, TimeProvider t
             .Where(p => !p.Metadata.IsExcludedFromAudit() && !p.Metadata.IsConcurrencyToken)
             .ToList();
 
+        // A soft delete arrives as an update that flips IsDeleted; it is recorded as a Delete with the full row.
+        var softDeleted = entry.State == EntityState.Modified
+            && entry.Entity is Entity { IsDeleted: true }
+            && entry.Property(nameof(Entity.IsDeleted)).OriginalValue is false;
+
         var (action, before, after) = entry.State switch
         {
             EntityState.Added => (AuditAction.Insert, null, Snapshot(properties, p => p.CurrentValue)),
             EntityState.Deleted => (AuditAction.Delete, Snapshot(properties, p => p.OriginalValue), null),
+            _ when softDeleted => (AuditAction.Delete, Snapshot(properties, p => p.OriginalValue), null),
             _ => Changed(properties),
         };
 

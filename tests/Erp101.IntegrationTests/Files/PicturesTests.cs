@@ -78,7 +78,7 @@ public sealed class PicturesTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, second.StatusCode);
         var secondId = (await second.JsonAsync()).GetProperty("imageId").GetGuid();
         Assert.NotEqual(firstId, secondId);
-        Assert.True(await ObjectGoneAsync(firstKey));
+        Assert.False(await ObjectGoneAsync(firstKey)); // soft delete keeps the stored object
         Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(U($"/api/v1/files/{firstId}"))).StatusCode);
         Assert.Equal(1, await ImageRowsAsync(node));
         var served = await GetImageAsync(admin, node, $"\"{firstId}\""); // the old validator no longer matches
@@ -103,7 +103,7 @@ public sealed class PicturesTests(ApiFactory factory)
         Assert.Equal(System.Text.Json.JsonValueKind.Null, (await delete.JsonAsync()).GetProperty("imageId").ValueKind);
         Assert.NotEqual(put.Headers.ETag, delete.Headers.ETag);
         Assert.Equal(System.Text.Json.JsonValueKind.Null, NodeByCode(await TreeAsync(admin, projectId), code).GetProperty("imageId").ValueKind);
-        Assert.True(await ObjectGoneAsync(key));
+        Assert.False(await ObjectGoneAsync(key)); // soft delete keeps the stored object
         Assert.Equal(0, await ImageRowsAsync(node));
         var gone = await GetImageAsync(admin, node);
         Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
@@ -257,7 +257,7 @@ public sealed class PicturesTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(U($"/api/v1/files/{otherPicture}"))).StatusCode);
         foreach (var key in keys)
         {
-            Assert.True(await ObjectGoneAsync(key), $"object {key} still stored");
+            Assert.False(await ObjectGoneAsync(key), $"object {key} was removed; soft delete keeps it");
         }
     }
 

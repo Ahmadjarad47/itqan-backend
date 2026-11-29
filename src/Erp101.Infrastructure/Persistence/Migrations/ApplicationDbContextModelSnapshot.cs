@@ -55,6 +55,14 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("decision");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -70,6 +78,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ImageId")
                         .HasColumnType("uuid")
                         .HasColumnName("image_id");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<int>("MaterialsRevision")
                         .HasColumnType("integer")
@@ -128,7 +140,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique()
-                        .HasDatabaseName("ix_nodes_code");
+                        .HasDatabaseName("ix_nodes_code")
+                        .HasFilter("is_deleted = false");
 
                     b.HasIndex("ImageId")
                         .HasDatabaseName("ix_nodes_image_id");
@@ -142,7 +155,7 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.HasIndex("ProjectId")
                         .IsUnique()
                         .HasDatabaseName("ux_nodes_project_root")
-                        .HasFilter("parent_id IS NULL");
+                        .HasFilter("(parent_id IS NULL) AND is_deleted = false");
 
                     b.HasIndex("ProjectId", "ParentId")
                         .HasDatabaseName("ix_nodes_project_id_parent_id");
@@ -166,6 +179,18 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<Guid>("MaterialId")
                         .HasColumnType("uuid")
@@ -194,7 +219,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("NodeId", "MaterialId")
                         .IsUnique()
-                        .HasDatabaseName("ix_node_materials_node_id_material_id");
+                        .HasDatabaseName("ix_node_materials_node_id_material_id")
+                        .HasFilter("is_deleted = false");
 
                     b.ToTable("node_materials", "bom", t =>
                         {
@@ -220,11 +246,23 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
                     b.Property<string>("Entity")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("entity");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<string>("Label")
                         .IsRequired()
@@ -286,7 +324,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Entity", "Label")
                         .IsUnique()
-                        .HasDatabaseName("ix_field_definitions_entity_label");
+                        .HasDatabaseName("ix_field_definitions_entity_label")
+                        .HasFilter("is_deleted = false");
 
                     b.HasIndex("Entity", "Position")
                         .HasDatabaseName("ix_field_definitions_entity_position");
@@ -323,11 +362,23 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
                     b.Property<string>("FileName")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("file_name");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<string>("Kind")
                         .IsRequired()
@@ -383,7 +434,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("StorageKey")
                         .IsUnique()
-                        .HasDatabaseName("ix_attachments_storage_key");
+                        .HasDatabaseName("ix_attachments_storage_key")
+                        .HasFilter("is_deleted = false");
 
                     b.HasIndex("OwnerType", "OwnerId")
                         .HasDatabaseName("ix_attachments_owner_type_owner_id");
@@ -424,6 +476,18 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
                     b.Property<string>("List")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -455,7 +519,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("List", "Code")
                         .IsUnique()
-                        .HasDatabaseName("ix_catalog_options_list_code");
+                        .HasDatabaseName("ix_catalog_options_list_code")
+                        .HasFilter("is_deleted = false");
 
                     b.ToTable("catalog_options", "inventory", t =>
                         {
@@ -499,6 +564,18 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("custom_fields")
                         .HasDefaultValueSql("'{}'::jsonb");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<string>("Kind")
                         .IsRequired()
@@ -580,7 +657,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique()
-                        .HasDatabaseName("ix_materials_code");
+                        .HasDatabaseName("ix_materials_code")
+                        .HasFilter("is_deleted = false");
 
                     b.HasIndex("NatureId")
                         .HasDatabaseName("ix_materials_nature_id");
@@ -617,6 +695,14 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
                     b.Property<DateOnly?>("DeliveredAt")
                         .HasColumnType("date")
                         .HasColumnName("delivered_at");
@@ -628,6 +714,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("DueDate")
                         .HasColumnType("date")
                         .HasColumnName("due_date");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<int>("LinesRevision")
                         .HasColumnType("integer")
@@ -697,7 +787,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Number")
                         .IsUnique()
-                        .HasDatabaseName("ix_requisitions_number");
+                        .HasDatabaseName("ix_requisitions_number")
+                        .HasFilter("is_deleted = false");
 
                     b.HasIndex("ProjectId")
                         .HasDatabaseName("ix_requisitions_project_id");
@@ -725,6 +816,18 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<Guid>("MaterialId")
                         .HasColumnType("uuid")
@@ -778,6 +881,18 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("code");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -799,7 +914,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("WarehouseId", "Code")
                         .IsUnique()
-                        .HasDatabaseName("ix_shelves_warehouse_id_code");
+                        .HasDatabaseName("ix_shelves_warehouse_id_code")
+                        .HasFilter("is_deleted = false");
 
                     b.ToTable("shelves", "inventory");
                 });
@@ -809,6 +925,18 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<Guid>("MaterialId")
                         .HasColumnType("uuid")
@@ -844,7 +972,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("MaterialId", "WarehouseId", "ShelfId")
                         .IsUnique()
-                        .HasDatabaseName("ix_stock_locations_material_id_warehouse_id_shelf_id");
+                        .HasDatabaseName("ix_stock_locations_material_id_warehouse_id_shelf_id")
+                        .HasFilter("is_deleted = false");
 
                     NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("MaterialId", "WarehouseId", "ShelfId"), false);
 
@@ -876,6 +1005,14 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("date");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
                     b.Property<string>("DocumentNo")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -885,6 +1022,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly?>("ExpiryDate")
                         .HasColumnType("date")
                         .HasColumnName("expiry_date");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<Guid>("MaterialId")
                         .HasColumnType("uuid")
@@ -1027,6 +1168,18 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
                     b.Property<Guid?>("ManagerId")
                         .HasColumnType("uuid")
                         .HasColumnName("manager_id");
@@ -1070,7 +1223,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique()
-                        .HasDatabaseName("ix_warehouses_code");
+                        .HasDatabaseName("ix_warehouses_code")
+                        .HasFilter("is_deleted = false");
 
                     b.HasIndex("ManagerId")
                         .HasDatabaseName("ix_warehouses_manager_id");
@@ -1100,6 +1254,18 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1150,11 +1316,23 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("description");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1181,7 +1359,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique()
-                        .HasDatabaseName("ix_programs_code");
+                        .HasDatabaseName("ix_programs_code")
+                        .HasFilter("is_deleted = false");
 
                     b.ToTable("programs", "org");
                 });
@@ -1212,9 +1391,21 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(150)")
                         .HasColumnName("customer");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
                     b.Property<DateOnly>("DueDate")
                         .HasColumnType("date")
                         .HasColumnName("due_date");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1255,7 +1446,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique()
-                        .HasDatabaseName("ix_projects_code");
+                        .HasDatabaseName("ix_projects_code")
+                        .HasFilter("is_deleted = false");
 
                     b.HasIndex("ProgramId")
                         .HasDatabaseName("ix_projects_program_id");
@@ -1288,11 +1480,23 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("description");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1327,7 +1531,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique()
-                        .HasDatabaseName("ix_project_models_code");
+                        .HasDatabaseName("ix_project_models_code")
+                        .HasFilter("is_deleted = false");
 
                     b.HasIndex("ProjectId")
                         .HasDatabaseName("ix_project_models_project_id");
@@ -1348,6 +1553,18 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<Guid>("ModelId")
                         .HasColumnType("uuid")
@@ -1394,11 +1611,13 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Serial")
                         .IsUnique()
-                        .HasDatabaseName("ix_serial_units_serial");
+                        .HasDatabaseName("ix_serial_units_serial")
+                        .HasFilter("is_deleted = false");
 
                     b.HasIndex("ModelId", "Number")
                         .IsUnique()
-                        .HasDatabaseName("ix_serial_units_model_id_number");
+                        .HasDatabaseName("ix_serial_units_model_id_number")
+                        .HasFilter("is_deleted = false");
 
                     b.ToTable("serial_units", "org", t =>
                         {
@@ -1422,11 +1641,23 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
                     b.Property<string>("Icon")
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("icon");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1453,7 +1684,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_departments_name");
+                        .HasDatabaseName("ix_departments_name")
+                        .HasFilter("is_deleted = false");
 
                     b.ToTable("departments", "people");
                 });
@@ -1606,6 +1838,14 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -1615,6 +1855,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsAdministrator")
                         .HasColumnType("boolean")
                         .HasColumnName("is_administrator");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<bool>("IsSystem")
                         .HasColumnType("boolean")
@@ -1651,11 +1895,12 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.HasIndex("IsAdministrator")
                         .IsUnique()
                         .HasDatabaseName("ix_roles_is_administrator")
-                        .HasFilter("is_administrator");
+                        .HasFilter("(is_administrator) AND is_deleted = false");
 
                     b.HasIndex("Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_roles_name");
+                        .HasDatabaseName("ix_roles_name")
+                        .HasFilter("is_deleted = false");
 
                     b.ToTable("roles", "people", t =>
                         {
@@ -1696,9 +1941,21 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnName("custom_fields")
                         .HasDefaultValueSql("'{}'::jsonb");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
                     b.Property<DateOnly?>("Eta")
                         .HasColumnType("date")
                         .HasColumnName("eta");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<Guid?>("MaterialId")
                         .HasColumnType("uuid")
@@ -1794,11 +2051,13 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("NodeId")
                         .IsUnique()
-                        .HasDatabaseName("ix_purchase_requests_node_id");
+                        .HasDatabaseName("ix_purchase_requests_node_id")
+                        .HasFilter("is_deleted = false");
 
                     b.HasIndex("Number")
                         .IsUnique()
-                        .HasDatabaseName("ix_purchase_requests_number");
+                        .HasDatabaseName("ix_purchase_requests_number")
+                        .HasFilter("is_deleted = false");
 
                     b.HasIndex("ProjectId")
                         .HasDatabaseName("ix_purchase_requests_project_id");
@@ -1833,9 +2092,21 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("date");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
                     b.Property<bool>("Done")
                         .HasColumnType("boolean")
                         .HasColumnName("done");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<string>("Key")
                         .IsRequired()
@@ -1872,7 +2143,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("RequestId", "Key")
                         .IsUnique()
-                        .HasDatabaseName("ix_purchase_stages_request_id_key");
+                        .HasDatabaseName("ix_purchase_stages_request_id_key")
+                        .HasFilter("is_deleted = false");
 
                     b.ToTable("purchase_stages", "procurement", t =>
                         {
@@ -1921,11 +2193,23 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnName("custom_fields")
                         .HasDefaultValueSql("'{}'::jsonb");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("email");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1962,7 +2246,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_suppliers_name");
+                        .HasDatabaseName("ix_suppliers_name")
+                        .HasFilter("is_deleted = false");
 
                     b.ToTable("suppliers", "procurement", t =>
                         {
@@ -1986,9 +2271,21 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("contacted_at");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
                     b.Property<DateOnly?>("ExpectedReplyDate")
                         .HasColumnType("date")
                         .HasColumnName("expected_reply_date");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<string>("Note")
                         .IsRequired()
@@ -2040,6 +2337,18 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)")
                         .HasColumnName("channel");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<int>("LeadTimeDays")
                         .HasColumnType("integer")
@@ -2118,6 +2427,18 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
                     b.Property<Guid>("MaterialId")
                         .HasColumnType("uuid")
                         .HasColumnName("material_id");
@@ -2145,7 +2466,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OperationId", "MaterialId")
                         .IsUnique()
-                        .HasDatabaseName("ix_operation_consumables_operation_id_material_id");
+                        .HasDatabaseName("ix_operation_consumables_operation_id_material_id")
+                        .HasFilter("is_deleted = false");
 
                     b.ToTable("operation_consumables", "production", t =>
                         {
@@ -2158,6 +2480,18 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<string>("Kind")
                         .IsRequired()
@@ -2255,6 +2589,14 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("delay_reason");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
                     b.Property<Guid?>("DepartmentId")
                         .HasColumnType("uuid")
                         .HasColumnName("department_id");
@@ -2283,6 +2625,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("instructions");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<DateOnly>("LatestFinish")
                         .HasColumnType("date")
@@ -2392,7 +2738,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("NodeId", "Sequence")
                         .IsUnique()
-                        .HasDatabaseName("ix_operations_node_id_sequence");
+                        .HasDatabaseName("ix_operations_node_id_sequence")
+                        .HasFilter("is_deleted = false");
 
                     b.ToTable("operations", "production", t =>
                         {
@@ -2432,6 +2779,14 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
                     b.Property<Guid>("DepartmentId")
                         .HasColumnType("uuid")
                         .HasColumnName("department_id");
@@ -2440,6 +2795,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("hourly_rate");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -2466,7 +2825,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique()
-                        .HasDatabaseName("ix_workstations_code");
+                        .HasDatabaseName("ix_workstations_code")
+                        .HasFilter("is_deleted = false");
 
                     b.HasIndex("DepartmentId")
                         .HasDatabaseName("ix_workstations_department_id");
@@ -2513,6 +2873,18 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ById")
                         .HasColumnType("uuid")
                         .HasColumnName("by_id");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<string>("Note")
                         .IsRequired()
@@ -2565,6 +2937,18 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("author_id");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
                     b.Property<Guid>("TaskId")
                         .HasColumnType("uuid")
                         .HasColumnName("task_id");
@@ -2610,6 +2994,18 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("completed_quantity");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<string>("Note")
                         .IsRequired()
@@ -2669,6 +3065,14 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by_id");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
                     b.Property<Guid>("DepartmentId")
                         .HasColumnType("uuid")
                         .HasColumnName("department_id");
@@ -2682,6 +3086,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("EndDate")
                         .HasColumnType("date")
                         .HasColumnName("end_date");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
 
                     b.Property<string>("Kind")
                         .IsRequired()
@@ -2790,7 +3198,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Number")
                         .IsUnique()
-                        .HasDatabaseName("ix_tasks_number");
+                        .HasDatabaseName("ix_tasks_number")
+                        .HasFilter("is_deleted = false");
 
                     b.HasIndex("OperationId")
                         .HasDatabaseName("ix_tasks_operation_id");

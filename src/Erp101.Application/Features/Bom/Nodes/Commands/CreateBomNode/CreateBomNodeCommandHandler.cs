@@ -21,6 +21,11 @@ internal sealed class CreateBomNodeCommandHandler(IApplicationDbContext db, IUni
             return BomNodeErrors.NotFound;
         }
 
+        if (tree.Level(parent.Id) + 1 > BomTree.MaxDepth)
+        {
+            return BomNodeErrors.TooDeep;
+        }
+
         var code = string.IsNullOrWhiteSpace(command.Code)
             ? await BomNodeChecks.SuggestChildCodeAsync(db, parent, cancellationToken)
             : command.Code.Trim();

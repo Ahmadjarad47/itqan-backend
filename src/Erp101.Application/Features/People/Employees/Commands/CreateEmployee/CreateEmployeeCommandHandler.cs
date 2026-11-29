@@ -1,3 +1,4 @@
+using Erp101.Application.Abstractions.Authentication;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.People.Common;
@@ -9,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.People.Employees.Commands.CreateEmployee;
 
-internal sealed class CreateEmployeeCommandHandler(UserManager<Employee> users, IApplicationDbContext db, IUnitOfWork unitOfWork)
+internal sealed class CreateEmployeeCommandHandler(UserManager<Employee> users, IApplicationDbContext db, IUnitOfWork unitOfWork, IUserContext user, IAccessService access)
     : ICommandHandler<CreateEmployeeCommand, EmployeeResponse>
 {
     public async ValueTask<Result<EmployeeResponse>> Handle(CreateEmployeeCommand command, CancellationToken cancellationToken)
@@ -18,6 +19,12 @@ internal sealed class CreateEmployeeCommandHandler(UserManager<Employee> users, 
         if (references.IsFailure)
         {
             return references.Error;
+        }
+
+        var allowed = await PrivilegeGuard.EnsureCoversRoleAsync(db, user, access, command.RoleId, cancellationToken);
+        if (allowed.IsFailure)
+        {
+            return allowed.Error; // R12
         }
 
         var normalized = users.NormalizeEmail(command.Email.Trim());

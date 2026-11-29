@@ -17,6 +17,10 @@ public static class BomNodeErrors
     /// <summary>B7.</summary>
     public static readonly Error OwnerNotFound = Error.Failure("BomNode.OwnerNotFound", "الموظف المسؤول المختار غير موجود.");
 
+    /// <summary>Security review 2026-11-28: a chain deeper than <see cref="BomTree.MaxDepth"/> would make every tree walk (reports, costing) unbounded.</summary>
+    public static readonly Error TooDeep = Error.Failure(
+        "BomNode.TooDeep", $"لا يمكن إضافة مكوّن تحت المستوى {BomTree.MaxDepth}.");
+
     /// <summary>Spec 10, I5.</summary>
     public static readonly Error ImageNotFound = Error.NotFound("BomNode.ImageNotFound", "المكوّن ليس له صورة.");
 }

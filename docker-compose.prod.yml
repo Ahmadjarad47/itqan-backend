@@ -57,6 +57,8 @@ services:
   postgres:
     image: postgres:17
     restart: unless-stopped
+    # jit=off: the API runs short queries; JIT compiling one of them cost ~100 ms when the planner over-estimated it.
+    command: ["postgres", "-c", "jit=off"]
     environment:
       POSTGRES_DB: erp101
       POSTGRES_USER: erp101

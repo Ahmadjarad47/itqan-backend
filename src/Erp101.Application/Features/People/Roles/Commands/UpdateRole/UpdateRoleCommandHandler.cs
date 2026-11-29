@@ -1,5 +1,7 @@
+using Erp101.Application.Abstractions.Authentication;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
+using Erp101.Application.Features.People.Common;
 using Erp101.Application.Features.People.Roles.Common;
 using Erp101.Domain.Common;
 using Erp101.Domain.People;
@@ -7,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.People.Roles.Commands.UpdateRole;
 
-internal sealed class UpdateRoleCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork)
+internal sealed class UpdateRoleCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IUserContext user, IAccessService access)
     : ICommandHandler<UpdateRoleCommand, RoleResponse>
 {
     public async ValueTask<Result<RoleResponse>> Handle(UpdateRoleCommand command, CancellationToken cancellationToken)
@@ -21,6 +23,12 @@ internal sealed class UpdateRoleCommandHandler(IApplicationDbContext db, IUnitOf
         if (!role.HasVersion(command.ExpectedVersion))
         {
             return Error.StaleVersion;
+        }
+
+        var allowed = await PrivilegeGuard.EnsureCoversAsync(user, access, role.EffectivePermissions, cancellationToken);
+        if (allowed.IsFailure)
+        {
+            return allowed.Error; // R12
         }
 
         var name = command.Name.Trim();

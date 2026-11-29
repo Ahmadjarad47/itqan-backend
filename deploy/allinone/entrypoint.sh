@@ -4,6 +4,25 @@
 set -eu
 
 DATA=/data
+export SEED_DEMO="${SEED_DEMO:-false}"
+export DEMO_PASSWORD="${DEMO_PASSWORD:-}"
+export ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"
+
+# No password ships with the image. Checked before anything is created, so a refused first start leaves no half-made database.
+refuse() { echo "erp101: $1" >&2; exit 1; }
+demo="$(printf '%s' "$SEED_DEMO" | tr '[:upper:]' '[:lower:]')"
+# The API reads the demo password on every start while demo data is on.
+if [ "$demo" = "true" ] && [ -z "$DEMO_PASSWORD" ]; then
+  refuse "SEED_DEMO=true needs DEMO_PASSWORD (compose: APP_DEMO_PASSWORD)."
+fi
+# The administrator's password is read only when the database is first seeded.
+if [ ! -s "$DATA/postgres/PG_VERSION" ]; then
+  [ -n "$ADMIN_PASSWORD" ] || refuse "first start: set ADMIN_PASSWORD (compose: APP_ADMIN_PASSWORD)."
+  if [ "$demo" != "true" ] && [ "$ADMIN_PASSWORD" = "Admin12345" ]; then
+    refuse "Admin12345 is the published development password; choose another ADMIN_PASSWORD (compose: APP_ADMIN_PASSWORD)."
+  fi
+fi
+
 mkdir -p "$DATA/postgres" "$DATA/redis" "$DATA/storage" "$DATA/caddy" "$DATA/caddy-config" /run/postgresql
 chown postgres:postgres "$DATA/postgres" /run/postgresql
 chown redis:redis "$DATA/redis"
@@ -13,13 +32,17 @@ chmod 700 "$DATA/postgres"
 # Secrets nobody has to invent: created once, kept in the volume, never printed.
 SECRETS="$DATA/secrets.env"
 if [ ! -f "$SECRETS" ]; then
-  umask 077
-  {
-    echo "GENERATED_DB_PASSWORD=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32)"
-    echo "GENERATED_STORAGE_ACCESS_KEY=erp101"
-    echo "GENERATED_STORAGE_SECRET_KEY=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32)"
-    echo "GENERATED_JWT_SIGNING_KEY=$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 64)"
-  } > "$SECRETS"
+  # In a subshell: the strict umask is for this file only. Left on, the web server's config further down would be
+  # created readable by root alone, and Caddy (which runs as "app") could not start on the very first run.
+  (
+    umask 077
+    {
+      echo "GENERATED_DB_PASSWORD=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32)"
+      echo "GENERATED_STORAGE_ACCESS_KEY=erp101"
+      echo "GENERATED_STORAGE_SECRET_KEY=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32)"
+      echo "GENERATED_JWT_SIGNING_KEY=$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 64)"
+    } > "$SECRETS"
+  )
 fi
 # shellcheck disable=SC1090
 . "$SECRETS"
@@ -28,12 +51,9 @@ export STORAGE_ACCESS_KEY="${STORAGE_ACCESS_KEY:-$GENERATED_STORAGE_ACCESS_KEY}"
 export STORAGE_SECRET_KEY="${STORAGE_SECRET_KEY:-$GENERATED_STORAGE_SECRET_KEY}"
 export JWT_SIGNING_KEY="${JWT_SIGNING_KEY:-$GENERATED_JWT_SIGNING_KEY}"
 
-: "${ADMIN_PASSWORD:?Set ADMIN_PASSWORD (the first administrator's password; they must change it at first sign-in)}"
 export ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.com}"
 export COMPANY_CODE="${COMPANY_CODE:-RAD}"
 export COMPANY_NAME="${COMPANY_NAME:-Company}"
-export SEED_DEMO="${SEED_DEMO:-false}"
-export DEMO_PASSWORD="${DEMO_PASSWORD:-}"
 export OPENAPI_ENABLED="${OPENAPI_ENABLED:-false}"
 export PG_MAJOR
 

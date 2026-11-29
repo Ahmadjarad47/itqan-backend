@@ -15,6 +15,7 @@ internal sealed class ResetEmployeePasswordCommandHandler(
     IApplicationDbContext db,
     IUnitOfWork unitOfWork,
     ITokenService tokens,
+    IUserContext user,
     IAccessService access) : ICommandHandler<ResetEmployeePasswordCommand, EmployeeResponse>
 {
     public async ValueTask<Result<EmployeeResponse>> Handle(ResetEmployeePasswordCommand command, CancellationToken cancellationToken)
@@ -23,6 +24,12 @@ internal sealed class ResetEmployeePasswordCommandHandler(
         if (employee is null)
         {
             return EmployeeErrors.NotFound;
+        }
+
+        var allowed = await PrivilegeGuard.EnsureCoversRoleAsync(db, user, access, employee.RoleId, cancellationToken);
+        if (allowed.IsFailure)
+        {
+            return allowed.Error; // R12
         }
 
         var set = await Passwords.SetAsync(users, employee, command.NewPassword);

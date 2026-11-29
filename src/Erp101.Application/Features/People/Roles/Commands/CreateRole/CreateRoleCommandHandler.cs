@@ -1,5 +1,7 @@
+using Erp101.Application.Abstractions.Authentication;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
+using Erp101.Application.Features.People.Common;
 using Erp101.Application.Features.People.Roles.Common;
 using Erp101.Domain.Common;
 using Erp101.Domain.People;
@@ -7,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.People.Roles.Commands.CreateRole;
 
-internal sealed class CreateRoleCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork)
+internal sealed class CreateRoleCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IUserContext user, IAccessService access)
     : ICommandHandler<CreateRoleCommand, RoleResponse>
 {
     public async ValueTask<Result<RoleResponse>> Handle(CreateRoleCommand command, CancellationToken cancellationToken)
@@ -28,6 +30,11 @@ internal sealed class CreateRoleCommandHandler(IApplicationDbContext db, IUnitOf
             }
 
             permissions = source.EffectivePermissions;
+            var allowed = await PrivilegeGuard.EnsureCoversAsync(user, access, permissions, cancellationToken);
+            if (allowed.IsFailure)
+            {
+                return allowed.Error; // R12
+            }
         }
 
         var role = Role.Create(name, command.Description, command.Color, permissions);

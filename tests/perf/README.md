@@ -63,6 +63,7 @@ docker compose -f docker-compose.allinone.yml down
 - بعد التشغيل: تقرير HTML وملف JSON بمجلد `results\`. للوحة حية على <http://localhost:5665> ضيف `-Live`، وسكّر التبويب بالآخر وإلا k6 ما بيخلص.
 - الملخص بيعرض p95 لكل endpoint (سطور `http_req_duration{name:...}`)، وحدّها العالي مقصود: للعرض مو للحكم.
 - حد اتصالات قاعدة البيانات `Database:MaxPoolSize` (الافتراضي 50، متغير البيئة `Database__MaxPoolSize`). خلّي (عدد نسخ الـ API × الحد) أقل من `max_connections` بـ PostgreSQL. وقبل القياس أوقف أي Containers تانية.
+- الاختبارات بتطلب ردود مضغوطة (`Accept-Encoding: gzip`) متل المتصفحات. لإيقافها: `-Env ACCEPT_ENCODING=identity`. أرقام قبل هالتغيير ما بتنقارن مباشرة. وقبل ما تحكم على السيرفر، قيس سرعة الشبكة بين جهاز k6 وبينه.
 - **Response time:** ‏`http_req_duration`، وركّز على p95 و p99 مو المتوسط.
 - **Throughput:** ‏`http_reqs` (طلب/ثانية).
 - **Error rate:** ‏`http_req_failed` و `checks`.

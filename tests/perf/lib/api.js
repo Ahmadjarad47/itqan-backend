@@ -1,11 +1,14 @@
 import http from 'k6/http';
 import { check } from 'k6';
-import { API } from './config.js';
+import { API, ACCEPT_ENCODING } from './config.js';
 
 // `name` groups URLs that carry ids or query strings, so they do not create one metric series each.
 function params(token, name, kind, headers = {}, responseType = 'text') {
   return {
-    headers: Object.assign({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, headers),
+    headers: Object.assign(
+      { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'Accept-Encoding': ACCEPT_ENCODING },
+      headers,
+    ),
     tags: { name, kind },
     responseType,
   };

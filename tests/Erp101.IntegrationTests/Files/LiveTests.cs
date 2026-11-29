@@ -110,6 +110,24 @@ public sealed class LiveTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task S7_models_and_catalog_lists_tell_clients_too()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var (project, _, _, _) = await CreateProjectAsync(admin);
+        await using var live = await ConnectAsync(admin);
+
+        var model = await admin.PostAsJsonAsync(U($"/api/v1/projects/{project}/models"), new { name = "موديل حي", description = string.Empty });
+        Assert.Equal(System.Net.HttpStatusCode.Created, model.StatusCode);
+        var modelId = (await model.JsonAsync()).GetProperty("id").GetGuid();
+        Assert.NotNull(await live.WaitForAsync(m => m.Entity == "project-model" && m.Id == modelId && m.Action == "created"));
+
+        var option = await admin.PostAsJsonAsync(U("/api/v1/catalog-options"), new { list = "category", name = $"فئة حية {Guid.NewGuid():N}", code = $"L{Random.Shared.Next(100, 999)}" });
+        Assert.Equal(System.Net.HttpStatusCode.Created, option.StatusCode);
+        var optionId = (await option.JsonAsync()).GetProperty("id").GetGuid();
+        Assert.NotNull(await live.WaitForAsync(m => m.Entity == "catalog-option" && m.Id == optionId && m.Action == "created"));
+    }
+
+    [Fact]
     public async Task S5_a_connection_without_a_valid_token_is_refused_L1()
     {
         var anonymous = new HubConnectionBuilder().WithUrl(new Uri(factory.Server.BaseAddress, "/hubs/live"), Options(null)).Build();

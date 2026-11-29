@@ -15,6 +15,10 @@ export const USERS = {
   operator: user('e-1'),
 };
 
+// Browsers ask for compressed responses; without this the tests measure far more network traffic than real users make.
+// ACCEPT_ENCODING=identity turns it off. k6 decompresses the body itself.
+export const ACCEPT_ENCODING = __ENV.ACCEPT_ENCODING || 'gzip';
+
 export const TREND_STATS = ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'];
 
 const ENDPOINTS = [

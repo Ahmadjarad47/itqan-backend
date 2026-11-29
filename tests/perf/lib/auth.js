@@ -1,6 +1,6 @@
 import http from 'k6/http';
 import { check, fail } from 'k6';
-import { API } from './config.js';
+import { API, ACCEPT_ENCODING } from './config.js';
 
 // The access token lives 15 minutes; log in again a bit earlier. The refresh cookie is Secure, so it is not used over http.
 const MAX_TOKEN_AGE_MS = Number(__ENV.TOKEN_MAX_AGE_S || 780) * 1000;
@@ -10,7 +10,7 @@ const cache = {};
 
 export function login(user) {
   const res = http.post(`${API}/auth/login`, JSON.stringify({ email: user.email, password: user.password }), {
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'Accept-Encoding': ACCEPT_ENCODING },
     tags: { name: 'POST /auth/login', kind: 'auth' },
   });
   if (!check(res, { 'login 200': (r) => r.status === 200 })) {

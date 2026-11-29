@@ -7,6 +7,15 @@ public sealed class RoleTests
     private static Role Planner() =>
         Role.Create("مهندس تخطيط", "", "#428177", [Permissions.DashboardView, Permissions.BomEdit]);
 
+    [Theory]
+    [InlineData(new[] { "admin.users", "dashboard.view" }, new[] { "dashboard.view" }, true)]
+    [InlineData(new[] { "admin.users" }, new[] { "admin.users" }, true)]
+    [InlineData(new[] { "admin.users" }, new string[0], true)]
+    [InlineData(new[] { "admin.users" }, new[] { "admin.users", "admin.roles" }, false)]
+    [InlineData(new string[0], new[] { "dashboard.view" }, false)]
+    public void R12_permissions_are_covered_only_when_all_are_held(string[] held, string[] wanted, bool covered) =>
+        Assert.Equal(covered, Permissions.Covers(held, wanted));
+
     [Fact]
     public void Catalog_has_the_twenty_permissions_of_the_front_end()
     {

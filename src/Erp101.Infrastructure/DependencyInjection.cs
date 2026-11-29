@@ -79,6 +79,7 @@ public static class DependencyInjection
     private static void AddPersistence(IServiceCollection services, string connectionString)
     {
         services.AddScoped<DomainEventsDispatcher>();
+        services.AddScoped<SoftDeleteInterceptor>();
         services.AddScoped<AuditableEntityInterceptor>();
         services.AddScoped<AuditLogInterceptor>();
         services.AddScoped<DomainEventsInterceptor>();
@@ -94,6 +95,7 @@ public static class DependencyInjection
             })
             .UseSnakeCaseNamingConvention()
             .AddInterceptors(
+                sp.GetRequiredService<SoftDeleteInterceptor>(),
                 sp.GetRequiredService<AuditableEntityInterceptor>(),
                 sp.GetRequiredService<AuditLogInterceptor>(),
                 sp.GetRequiredService<DomainEventsInterceptor>(),

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Domain.Bom;
 using Erp101.Domain.Common;
@@ -105,6 +106,19 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             entity.Property(nameof(Entity.Id)).ValueGeneratedNever();
             entity.Ignore(nameof(Entity.DomainEvents));
             entity.Property(nameof(Entity.Version)).IsRowVersion();
+
+            // Soft delete: hide deleted rows from every query (see SoftDeleteInterceptor).
+            var parameter = Expression.Parameter(type, "e");
+            entity.HasQueryFilter(Expression.Lambda(
+                Expression.Not(Expression.Property(parameter, nameof(Entity.IsDeleted))), parameter));
+
+            // A deleted row must not block re-using its code/name/number: unique indexes only cover live rows.
+            foreach (var index in entity.Metadata.GetIndexes().Where(i => i.IsUnique))
+            {
+                index.SetFilter(index.GetFilter() is { } existing
+                    ? $"({existing}) AND is_deleted = false"
+                    : "is_deleted = false");
+            }
         }
     }
 }

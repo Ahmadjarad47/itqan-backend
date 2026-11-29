@@ -130,9 +130,13 @@ scp khattab@192.168.88.198:~/caddy-root.crt .
 ## كل التطبيق بحاوية وحدة (الواجهة + الـ API + قاعدة البيانات)
 للتجربة والعروض والسيرفرات الصغيرة. بالحاوية: الواجهة (Caddy) + الـ API + PostgreSQL + Redis + مخزن الملفات، وكلها تحت supervisord.
 ```powershell
-docker compose -f docker-compose.allinone.yml up -d --build      # http://localhost:8090  (admin@factory.example / Admin12345، بيانات تجريبية)
+$env:APP_ADMIN_PASSWORD='<كلمة سر قوية>'; docker compose -f docker-compose.allinone.yml up -d --build      # http://localhost:8090  (admin@factory.example)
 ```
-- **للإنتاج:** `APP_ADMIN_PASSWORD=...` و`APP_SEED_DEMO=false` و`APP_DOMAIN=<عنوان السيرفر>` (بيفتح HTTPS على 8443 بشهادة Caddy المحلية؛ كوكي التجديد Secure فبدون HTTPS ما بيشتغل إلا على localhost).
+- **ما في كلمات سر افتراضية:** `APP_ADMIN_PASSWORD` إجباري بأول تشغيل (volume فاضي)، والمدير بينجبر يغيّرها بأول دخول. إذا ناقص، الحاوية بترفض تقلّع والسبب بيطلع بـ `docker compose -f docker-compose.allinone.yml logs`.
+- **البيانات التجريبية اختيارية:** `APP_SEED_DEMO=true` مع `APP_DEMO_PASSWORD=...` (الاتنين مطلوبين مع كل `up` طول ما هي مفعّلة). بوضع التجربة المدير **ما بينجبر** يغيّر كلمة سره، فلا تستعمله على سيرفر حقيقي.
+- **توثيق الـ API (`/docs`)** مطفي افتراضياً؛ `APP_OPENAPI_ENABLED=true` بيفتحه.
+- **للإنتاج:** `APP_ADMIN_PASSWORD=...` و`APP_DOMAIN=<عنوان السيرفر>` (بيفتح HTTPS على 8443 بشهادة Caddy المحلية؛ كوكي التجديد Secure فبدون HTTPS ما بيشتغل إلا على localhost).
+- **نسخة قديمة شغّلتها بالقيم الافتراضية؟** تغيير الإعدادات ما بيغيّر كلمات السر المخزّنة بقاعدة البيانات: غيّر كلمة سر المدير وعطّل الموظفين التجريبيين من التطبيق، أو امسح البيانات بـ `down -v` (بيمسح كل شي) وابدأ من جديد.
 - **البيانات:** كلها بـ volume واحد `erp101-data` (قاعدة البيانات، الملفات، Redis، والأسرار اللي بتنولّد لحالها أول مرة). `down` بيبقيها و`down -v` بيمسحها. جرّبت: إيقاف وتشغيل الحاوية وكل البيانات والملفات رجعت.
 - **محاولات الدخول:** 10 بالدقيقة (`APP_AUTH_PER_MINUTE` لرفعها وقت الاختبارات).
 - **البناء:** الواجهة بتجي من مجلد `../erp101/frontend` (named build context).
