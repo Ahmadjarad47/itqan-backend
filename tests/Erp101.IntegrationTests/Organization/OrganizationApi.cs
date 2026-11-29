@@ -25,9 +25,9 @@ internal static class OrganizationApi
 
     /// <summary>Creates a fresh employee (unique email) with the given role; the admin-chosen password must be changed.</summary>
     public static async Task<(Guid Id, string Email, EntityTagHeaderValue ETag)> CreateEmployeeAsync(
-        HttpClient admin, Guid roleId, string password = "First12345")
+        HttpClient admin, Guid roleId, string password = "First12345", string? withEmail = null)
     {
-        var email = $"t-{Guid.NewGuid():N}@factory.example";
+        var email = withEmail ?? $"t-{Guid.NewGuid():N}@factory.example";
         var response = await admin.PostAsJsonAsync(U("/api/v1/employees"), new
         {
             name = "موظف اختبار",

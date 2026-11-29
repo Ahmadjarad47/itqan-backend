@@ -16,7 +16,8 @@ internal sealed class ChangeMyPasswordCommandHandler(
     IUnitOfWork unitOfWork,
     IUserContext user,
     ITokenService tokens,
-    IAccessService access) : ICommandHandler<ChangeMyPasswordCommand, SessionResult>
+    IAccessService access,
+    ILoginThrottle throttle) : ICommandHandler<ChangeMyPasswordCommand, SessionResult>
 {
     public async ValueTask<Result<SessionResult>> Handle(ChangeMyPasswordCommand command, CancellationToken cancellationToken)
     {
@@ -26,10 +27,19 @@ internal sealed class ChangeMyPasswordCommandHandler(
             return EmployeeErrors.NotFound;
         }
 
+        // A stolen access token must not allow guessing the current password without end.
+        var guesses = $"password:{employee.Id}";
+        if (!await throttle.TryBeginAttemptAsync(guesses, "self", cancellationToken))
+        {
+            return AuthErrors.TooManyAttempts;
+        }
+
         if (!await users.CheckPasswordAsync(employee, command.CurrentPassword))
         {
             return AuthErrors.WrongCurrentPassword;
         }
+
+        await throttle.SucceededAsync(guesses, "self", cancellationToken);
 
         var set = await Passwords.SetAsync(users, employee, command.NewPassword);
         if (set.IsFailure)
@@ -40,8 +50,9 @@ internal sealed class ChangeMyPasswordCommandHandler(
         employee.PasswordChangedByOwner();
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        await tokens.RevokeAllAsync(employee.Id, cancellationToken);
-        await access.InvalidateAsync(employee.Id, cancellationToken);
+        // Committed: these run even if the client has gone. The new stamp already refuses every older token.
+        await tokens.RevokeAllAsync(employee.Id, CancellationToken.None);
+        await access.InvalidateAsync(employee.Id, CancellationToken.None);
         return new SessionResult(await tokens.IssueAsync(employee, cancellationToken), MustChangePassword: false);
     }
 }

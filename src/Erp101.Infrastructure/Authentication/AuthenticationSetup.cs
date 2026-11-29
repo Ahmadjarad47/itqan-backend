@@ -29,13 +29,12 @@ internal static class AuthenticationSetup
                 options.Password.RequireLowercase = false;
                 options.Password.RequireUppercase = false;
                 options.Password.RequireNonAlphanumeric = false;
-                options.Lockout.MaxFailedAccessAttempts = 5;
-                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-                options.Lockout.AllowedForNewUsers = true;
             })
             .AddEntityFrameworkStores<ApplicationDbContext>();
 
         services.AddScoped<ITokenService, TokenService>();
+        services.AddOptions<LockoutOptions>().Bind(configuration.GetSection(LockoutOptions.Section)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<ILoginThrottle, RedisLoginThrottle>();
 
         services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

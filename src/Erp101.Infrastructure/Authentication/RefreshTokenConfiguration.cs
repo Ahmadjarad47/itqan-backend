@@ -15,6 +15,8 @@ internal sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refre
         builder.Property(t => t.TokenHash).HasMaxLength(64).ExcludeFromAudit();
         builder.HasIndex(t => t.TokenHash).IsUnique();
         builder.HasIndex(t => t.EmployeeId);
+        builder.HasIndex(t => t.FamilyId);
+        builder.Property(t => t.SecurityStamp).HasMaxLength(64).ExcludeFromAudit();
         builder.HasOne<Employee>().WithMany().HasForeignKey(t => t.EmployeeId).OnDelete(DeleteBehavior.Cascade)
             .HasConstraintName("fk_refresh_tokens_employees_employee_id");
     }

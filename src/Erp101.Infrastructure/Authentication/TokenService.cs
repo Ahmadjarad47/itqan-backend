@@ -23,7 +23,7 @@ internal sealed class TokenService(ApplicationDbContext db, IOptions<JwtOptions>
 
     private readonly JwtOptions _options = options.Value;
 
-    public async Task<AuthTokens> IssueAsync(Employee employee, CancellationToken cancellationToken)
+    public async Task<AuthTokens> IssueAsync(Employee employee, CancellationToken cancellationToken, Guid? familyId = null)
     {
         var now = time.GetUtcNow();
         var accessExpires = now.AddMinutes(_options.AccessTokenMinutes);
@@ -46,48 +46,59 @@ internal sealed class TokenService(ApplicationDbContext db, IOptions<JwtOptions>
             ]),
         });
 
-        var (refreshToken, entity) = NewRefreshToken(employee.Id, now);
+        var (refreshToken, entity) = NewRefreshToken(employee, familyId ?? Guid.CreateVersion7(), now);
         db.RefreshTokens.Add(entity);
         await db.SaveChangesAsync(cancellationToken);
 
         return new AuthTokens(accessToken, accessExpires, refreshToken, entity.ExpiresAt);
     }
 
-    public async Task<Result<Guid>> RedeemAsync(string refreshToken, CancellationToken cancellationToken)
+    public async Task<Result<RedeemedToken>> RedeemAsync(string refreshToken, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
-        var stored = await db.RefreshTokens.SingleOrDefaultAsync(t => t.TokenHash == Hash(refreshToken), cancellationToken);
-        if (stored is null)
+        var hash = Hash(refreshToken);
+
+        // The condition and the write are one statement: of two requests presenting this token, one changes no row.
+        var rotated = await db.RefreshTokens
+            .Where(t => t.TokenHash == hash && t.RotatedAt == null && t.RevokedAt == null && t.ExpiresAt > now)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RotatedAt, now).SetProperty(t => t.RevokedAt, now), cancellationToken);
+        if (rotated != 1)
         {
-            return Result.Failure<Guid>(Domain.People.AuthErrors.InvalidRefreshToken);
+            return Result.Failure<RedeemedToken>(Domain.People.AuthErrors.InvalidRefreshToken);
         }
 
-        // Reuse of a rotated token: someone else has it. End every session of this employee.
-        if (stored.RotatedAt is not null)
+        return await db.RefreshTokens.AsNoTracking()
+            .Where(t => t.TokenHash == hash)
+            .Select(t => new RedeemedToken(t.EmployeeId, t.FamilyId, t.SecurityStamp))
+            .SingleAsync(cancellationToken);
+    }
+
+    public async Task<Guid?> EndSessionsIfReusedAsync(string refreshToken, CancellationToken cancellationToken)
+    {
+        var hash = Hash(refreshToken);
+        var employeeId = await db.RefreshTokens.AsNoTracking()
+            .Where(t => t.TokenHash == hash && t.RotatedAt != null)
+            .Select(t => (Guid?)t.EmployeeId)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (employeeId is not { } id)
         {
-            await RevokeAllAsync(stored.EmployeeId, cancellationToken);
-            return Result.Failure<Guid>(Domain.People.AuthErrors.InvalidRefreshToken);
+            return null;
         }
 
-        if (!stored.IsActive(now))
-        {
-            return Result.Failure<Guid>(Domain.People.AuthErrors.InvalidRefreshToken);
-        }
-
-        // The caller issues the replacement (IssueAsync) right after.
-        stored.Rotate(now);
-        await db.SaveChangesAsync(cancellationToken);
-        return stored.EmployeeId;
+        var stamp = Guid.NewGuid().ToString("N");
+        await db.Users.Where(e => e.Id == id).ExecuteUpdateAsync(s => s.SetProperty(e => e.SecurityStamp, stamp), cancellationToken);
+        await RevokeAllAsync(id, cancellationToken);
+        return id;
     }
 
     public async Task RevokeAsync(string refreshToken, CancellationToken cancellationToken)
     {
-        var stored = await db.RefreshTokens.SingleOrDefaultAsync(t => t.TokenHash == Hash(refreshToken), cancellationToken);
-        if (stored is not null)
-        {
-            stored.Revoke(time.GetUtcNow());
-            await db.SaveChangesAsync(cancellationToken);
-        }
+        var hash = Hash(refreshToken);
+        var now = time.GetUtcNow();
+        var family = db.RefreshTokens.Where(t => t.TokenHash == hash).Select(t => t.FamilyId);
+        await db.RefreshTokens
+            .Where(t => family.Contains(t.FamilyId) && t.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), cancellationToken);
     }
 
     public async Task RevokeAllAsync(Guid employeeId, CancellationToken cancellationToken)
@@ -100,12 +111,14 @@ internal sealed class TokenService(ApplicationDbContext db, IOptions<JwtOptions>
 
     internal static SymmetricSecurityKey SigningKey(JwtOptions options) => new(Encoding.UTF8.GetBytes(options.SigningKey));
 
-    private (string Token, RefreshToken Entity) NewRefreshToken(Guid employeeId, DateTimeOffset now)
+    private (string Token, RefreshToken Entity) NewRefreshToken(Employee employee, Guid familyId, DateTimeOffset now)
     {
         var token = Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(64));
         return (token, new RefreshToken
         {
-            EmployeeId = employeeId,
+            EmployeeId = employee.Id,
+            FamilyId = familyId,
+            SecurityStamp = employee.SecurityStamp ?? string.Empty,
             TokenHash = Hash(token),
             CreatedAt = now,
             ExpiresAt = now.AddDays(_options.RefreshTokenDays),

@@ -3250,6 +3250,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
+                    b.Property<Guid>("FamilyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("family_id");
+
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("revoked_at");
@@ -3257,6 +3261,13 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("RotatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("rotated_at");
+
+                    b.Property<string>("SecurityStamp")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("security_stamp")
+                        .HasAnnotation("Erp101:ExcludeFromAudit", true);
 
                     b.Property<string>("TokenHash")
                         .IsRequired()
@@ -3270,6 +3281,9 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("EmployeeId")
                         .HasDatabaseName("ix_refresh_tokens_employee_id");
+
+                    b.HasIndex("FamilyId")
+                        .HasDatabaseName("ix_refresh_tokens_family_id");
 
                     b.HasIndex("TokenHash")
                         .IsUnique()

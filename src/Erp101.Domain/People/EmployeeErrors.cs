@@ -14,6 +14,9 @@ public static class EmployeeErrors
     public static readonly Error CannotDeactivateSelf = Error.Failure(
         "Employee.CannotDeactivateSelf", "لا يمكنك تعطيل حسابك الحالي.");
 
+    public static readonly Error CannotResetOwnPassword = Error.Failure(
+        "Employee.CannotResetOwnPassword", "غيّر كلمة سرك من صفحة تغيير كلمة السر.");
+
     /// <summary>R6.</summary>
     public static readonly Error EmailTaken = Error.Conflict("Employee.EmailTaken", "هذا البريد مستخدم لموظف آخر.");
 

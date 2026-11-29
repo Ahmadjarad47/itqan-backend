@@ -44,7 +44,7 @@ internal sealed class SetRolePermissionsCommandHandler(IApplicationDbContext db,
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        await access.InvalidateRoleAsync(role.Id, cancellationToken);
+        await access.InvalidateRoleAsync(role.Id, CancellationToken.None);
         return role.ToResponse();
     }
 }

@@ -45,6 +45,7 @@ public static class DependencyInjection
             options.InstanceName = "erp101:";
         });
         services.AddSingleton<ICacheService, RedisCacheService>();
+        services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(cache));
 
         // Spec 09: file bytes in MinIO (S3 API), and the live hub whose signals reach every API instance through Redis.
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.Section));

@@ -12,6 +12,7 @@ public enum ErrorType
     Unauthorized = 6,
     TooLarge = 7,
     Unavailable = 8,
+    TooManyRequests = 9,
 }
 
 /// <summary>
@@ -38,6 +39,8 @@ public sealed record Error(string Code, string Description, ErrorType Type)
 
     /// <summary>The request body is bigger than allowed (413).</summary>
     public static Error TooLarge(string code, string description) => new(code, description, ErrorType.TooLarge);
+
+    public static Error TooManyRequests(string code, string description) => new(code, description, ErrorType.TooManyRequests);
 
     /// <summary>A service the request depends on is down (503).</summary>
     public static Error Unavailable(string code, string description) => new(code, description, ErrorType.Unavailable);

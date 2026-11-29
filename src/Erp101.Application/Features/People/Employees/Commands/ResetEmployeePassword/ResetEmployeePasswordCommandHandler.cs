@@ -16,10 +16,16 @@ internal sealed class ResetEmployeePasswordCommandHandler(
     IUnitOfWork unitOfWork,
     ITokenService tokens,
     IUserContext user,
-    IAccessService access) : ICommandHandler<ResetEmployeePasswordCommand, EmployeeResponse>
+    IAccessService access,
+    ILoginThrottle throttle) : ICommandHandler<ResetEmployeePasswordCommand, EmployeeResponse>
 {
     public async ValueTask<Result<EmployeeResponse>> Handle(ResetEmployeePasswordCommand command, CancellationToken cancellationToken)
     {
+        if (command.Id == user.UserId)
+        {
+            return EmployeeErrors.CannotResetOwnPassword; // it would skip proving the current password
+        }
+
         var employee = await db.Employees.SingleOrDefaultAsync(e => e.Id == command.Id, cancellationToken);
         if (employee is null)
         {
@@ -43,8 +49,10 @@ internal sealed class ResetEmployeePasswordCommandHandler(
         employee.AccessFailedCount = 0;
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        await tokens.RevokeAllAsync(employee.Id, cancellationToken);
-        await access.InvalidateAsync(employee.Id, cancellationToken);
+        // Committed: these run even if the client has gone. The new stamp already refuses every older token.
+        await tokens.RevokeAllAsync(employee.Id, CancellationToken.None);
+        await access.InvalidateAsync(employee.Id, CancellationToken.None);
+        await throttle.ClearAsync(employee.NormalizedEmail!, CancellationToken.None); // the new password can be used at once
         return employee.ToResponse();
     }
 }

@@ -139,6 +139,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Seed:DemoPassword", DemoPassword);
         builder.UseSetting("Jwt:SigningKey", "integration-tests-signing-key-0123456789-abcdef");
         builder.UseSetting("RateLimiting:AuthPerMinute", "1000");
+        builder.UseSetting("RateLimiting:RefreshPerMinute", "1000");
+        builder.UseSetting("Auth:Lockout:PerAccount", "200"); // every test shares one client and a few seeded accounts
         builder.UseSetting("RateLimiting:HeavyPerMinute", "100000");
         builder.UseSetting("Serilog:WriteTo:1:Args:serverUrl", "http://localhost:1");
 

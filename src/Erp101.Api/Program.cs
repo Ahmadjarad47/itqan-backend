@@ -73,13 +73,20 @@ if (behindProxy)
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy(SessionCookie.RateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
-        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = builder.Configuration.GetValue("RateLimiting:AuthPerMinute", 10),
-            Window = TimeSpan.FromMinutes(1),
-        }));
+    foreach (var (policy, setting, fallback) in new[]
+    {
+        (SessionCookie.RateLimitPolicy, "RateLimiting:AuthPerMinute", 10),
+        (SessionCookie.RefreshRateLimitPolicy, "RateLimiting:RefreshPerMinute", 60),
+    })
+    {
+        options.AddPolicy(policy, http => RateLimitPartition.GetFixedWindowLimiter(
+            ClientNetwork.KeyOf(http),
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = builder.Configuration.GetValue(setting, fallback),
+                Window = TimeSpan.FromMinutes(1),
+            }));
+    }
 
     // Reports that replay whole stock histories: a limit per signed-in employee.
     options.AddPolicy(RateLimits.Heavy, http => RateLimitPartition.GetFixedWindowLimiter(
