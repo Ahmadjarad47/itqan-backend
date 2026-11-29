@@ -107,16 +107,39 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await db.Database.ExecuteSqlRawAsync("TRUNCATE test.probe_items, public.audit_log;");
     }
 
-    /// <summary>A client signed in as the given employee (Bearer access token).</summary>
+    /// <summary>
+    /// A client signed in as the given employee (Bearer access token). Most tests create an employee and use them at once, so a
+    /// pending password change is cleared first; tests of that rule sign in with LoginAsync.
+    /// </summary>
     public async Task<HttpClient> SignedInClientAsync(string email, string password)
     {
         var client = CreateClient();
+        var session = await SignInAsync(client, email, password);
+        if (session.MustChangePassword)
+        {
+            await ClearPasswordChangeAsync(email);
+            session = await SignInAsync(client, email, password);
+        }
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        return client;
+    }
+
+    private static async Task<SessionDto> SignInAsync(HttpClient client, string email, string password)
+    {
         var response = await client.PostAsJsonAsync(new Uri("/api/v1/auth/login", UriKind.Relative), new { email, password });
         response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<SessionDto>())!;
+    }
 
-        var session = await response.Content.ReadFromJsonAsync<SessionDto>();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session!.AccessToken);
-        return client;
+    private async Task ClearPasswordChangeAsync(string email)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var employee = await db.Employees.SingleAsync(e => e.Email == email);
+        employee.PasswordChangedByOwner();
+        await db.SaveChangesAsync();
+        await scope.ServiceProvider.GetRequiredService<Erp101.Application.Abstractions.Authentication.IAccessService>().InvalidateAsync(employee.Id);
     }
 
     public Task<HttpClient> AdminClientAsync() => SignedInClientAsync(AdminEmail, AdminPassword);

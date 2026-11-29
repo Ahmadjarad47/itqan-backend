@@ -110,6 +110,8 @@ public sealed class OrganizationRulesTests(ApiFactory factory)
 
         // Remove the other one: the seeded administrator is now the last active one.
         using var adminAgain = await factory.AdminClientAsync();
+        // Fresh: signing the other one in cleared their pending password change, which saved them.
+        otherETag = await ETagOfAsync(adminAgain, $"/api/v1/employees/{otherId}");
         var removeOther = await SendAsync(adminAgain, HttpMethod.Post, $"/api/v1/employees/{otherId}/deactivate", otherETag);
         Assert.Equal(HttpStatusCode.OK, removeOther.StatusCode);
 

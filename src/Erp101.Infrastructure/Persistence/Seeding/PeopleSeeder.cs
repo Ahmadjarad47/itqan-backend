@@ -38,6 +38,11 @@ public static class PeopleSeeder
         await SeedDepartmentsAsync(db, demo, cancellationToken);
         await SeedAdministratorAsync(db, users, configuration, demo, cancellationToken);
 
+        if (!demo)
+        {
+            await RequireNewPasswordsAsync(db, users, cancellationToken);
+        }
+
         if (demo)
         {
             await SeedDemoEmployeesAsync(db, users, Required(configuration, "Seed:DemoPassword"), cancellationToken);
@@ -123,6 +128,24 @@ public static class PeopleSeeder
             admin.PasswordSetByAdministrator();
             await db.SaveChangesAsync(cancellationToken);
         }
+    }
+
+    /// <summary>Passwords that are public because this repository and earlier installers printed them.</summary>
+    private static readonly string[] PublishedPasswords = ["Admin12345", "Demo12345"];
+
+    private static async Task RequireNewPasswordsAsync(ApplicationDbContext db, UserManager<Employee> users, CancellationToken cancellationToken)
+    {
+        var candidates = await db.Employees.Where(e => e.IsActive && !e.MustChangePassword).ToListAsync(cancellationToken);
+        foreach (var employee in candidates.Where(e => e.PasswordHash is not null))
+        {
+            if (PublishedPasswords.Any(known =>
+                    users.PasswordHasher.VerifyHashedPassword(employee, employee.PasswordHash!, known) != PasswordVerificationResult.Failed))
+            {
+                employee.PasswordSetByAdministrator();
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     private static async Task SeedDemoEmployeesAsync(ApplicationDbContext db, UserManager<Employee> users, string password, CancellationToken cancellationToken)

@@ -16,6 +16,12 @@ public static class LiveGroups
 
     public static string User(Guid employeeId) => $"user:{employeeId}";
 
+    /// <summary>Joined only with tasks.own: where the signals about tasks assigned to the employee go.</summary>
+    public static string TaskAssignee(Guid employeeId) => $"task-assignee:{employeeId}";
+
+    /// <summary>Joined only with tasks.manage: where the signals about tasks the employee created go.</summary>
+    public static string TaskCreator(Guid employeeId) => $"task-creator:{employeeId}";
+
     /// <summary>The groups a signed-in employee joins when connecting: their own, the open ones, and one per area they may view.</summary>
     public static IReadOnlyList<string> For(UserAccess access)
     {
@@ -33,6 +39,9 @@ public static class LiveGroups
         Add(Permissions.InventoryView, Inventory);
         Add(Permissions.ProcurementView, Procurement);
         Add(Permissions.TasksManage, Tasks);
+        Add(Permissions.TasksManage, TaskCreator(access.EmployeeId));
+        Add(Permissions.TasksOwn, TaskAssignee(access.EmployeeId));
+        Add(Permissions.TasksManage, TaskAssignee(access.EmployeeId)); // a manager may be assigned a task too
         return groups;
     }
 }

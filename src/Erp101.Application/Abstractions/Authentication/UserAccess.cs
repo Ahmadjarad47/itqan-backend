@@ -6,7 +6,8 @@ public sealed record UserAccess(
     string SecurityStamp,
     Guid RoleId,
     bool IsAdministrator,
-    IReadOnlyList<string> Permissions)
+    IReadOnlyList<string> Permissions,
+    bool MustChangePassword = false)
 {
     public bool Has(string permission) => IsActive && Permissions.Contains(permission);
 }

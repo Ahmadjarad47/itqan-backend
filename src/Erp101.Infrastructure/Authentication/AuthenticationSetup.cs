@@ -59,7 +59,11 @@ internal static class AuthenticationSetup
                 };
             });
 
-        services.AddAuthorization();
+        services.AddAuthorization(options => options.DefaultPolicy = new AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .AddRequirements(new PasswordChangedRequirement())
+            .Build());
+        services.AddScoped<IAuthorizationHandler, PasswordChangedHandler>();
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 

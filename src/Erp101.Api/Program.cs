@@ -33,6 +33,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower, allowIntegerValues: false)));
 
 builder.Services.AddArabicProblemDetails();
+builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationMiddlewareResultHandler, AuthorizationResultHandler>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
 {
@@ -134,7 +135,8 @@ if (app.Configuration.GetValue<bool>("OpenApi:Enabled"))
 // /health only says the process answers (it is anonymous and probed often); /health/ready also asks the database and Redis.
 app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready");
-app.MapHub<LiveHub>("/hubs/live"); // spec 09: server-to-client "changed" signals
+// Spec 09: server-to-client "changed" signals. A connection ends when its access token does.
+app.MapHub<LiveHub>("/hubs/live", hub => hub.CloseOnAuthenticationExpiration = true);
 
 // Everything under /api/v1 needs a signed-in employee unless an endpoint says AllowAnonymous.
 var api = app.MapGroup("/api/v1").RequireAuthorization();

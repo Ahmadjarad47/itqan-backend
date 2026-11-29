@@ -18,5 +18,8 @@ public static class AuthErrors
     public static readonly Error WrongCurrentPassword = Error.Failure(
         "Auth.WrongCurrentPassword", "كلمة السر الحالية غير صحيحة.");
 
+    public static readonly Error PasswordChangeRequired = Error.Forbidden(
+        "Auth.PasswordChangeRequired", "غيّر كلمة السر أولاً للمتابعة.");
+
     public static Error WeakPassword(string details) => Error.Validation("Auth.WeakPassword", details);
 }

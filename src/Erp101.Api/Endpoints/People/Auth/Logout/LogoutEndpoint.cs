@@ -1,3 +1,4 @@
+using Erp101.Infrastructure.Authentication;
 using Erp101.Api.Endpoints.People.Auth.Common;
 using Erp101.Application.Features.People.Auth.Commands.Logout;
 using Mediator;
@@ -13,6 +14,7 @@ internal sealed class LogoutEndpoint : IEndpoint
                 SessionCookie.Delete(response);
                 return Results.NoContent();
             })
+            .WithMetadata(new AllowWhilePasswordChangeRequired())
             .WithTags(PeopleTags.Auth)
             .WithSummary("تسجيل الخروج");
 }
