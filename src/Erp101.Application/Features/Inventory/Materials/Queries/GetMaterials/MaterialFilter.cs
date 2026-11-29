@@ -24,6 +24,12 @@ internal static class MaterialFilter
             materials = materials.Where(m => m.Code.Contains(term) || m.Name.Contains(term) || m.Notes.Contains(term));
         }
 
+        if (!string.IsNullOrWhiteSpace(query.Code))
+        {
+            var code = query.Code.Trim().ToUpperInvariant(); // codes are stored in capitals
+            materials = materials.Where(m => m.Code == code);
+        }
+
         if (query.Kind is { } kind)
         {
             materials = materials.Where(m => m.Kind == kind);

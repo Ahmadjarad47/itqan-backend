@@ -16,7 +16,8 @@ public sealed record GetMaterialsQuery(
     StockLevel? Level,
     PageRequest Page,
     Guid? NatureId = null,
-    string? Sort = null) : IQuery<PagedList<MaterialListItem>>
+    string? Sort = null,
+    string? Code = null) : IQuery<PagedList<MaterialListItem>>
 {
     /// <summary>By code when null; a leading "-" reverses. Ties are settled by the code, which is unique.</summary>
     public static readonly IReadOnlyList<string> Sorts = ["code", "-code", "name", "-name", "stock", "-stock", "value", "-value"];

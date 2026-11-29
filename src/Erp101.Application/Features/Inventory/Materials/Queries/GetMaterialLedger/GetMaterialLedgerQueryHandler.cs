@@ -32,29 +32,8 @@ internal sealed class GetMaterialLedgerQueryHandler(IApplicationDbContext db) : 
             Math.Round(ledger.Value, 2),
             Math.Round(ledger.UnitCost, 4),
             Math.Round(ledger.AverageCost, 4),
-            [.. ledger.Rows.Skip(Math.Max(0, ledger.Rows.Count - MaxRows)).Select(r => new LedgerRowResponse(
-                r.Movement.Id,
-                r.Movement.Type,
-                r.Movement.Date,
-                r.Movement.At,
-                r.Movement.WarehouseId,
-                places.WarehouseName(r.Movement.WarehouseId),
-                r.Movement.ShelfId,
-                places.ShelfCode(r.Movement.ShelfId),
-                r.Movement.Quantity,
-                Round(r.UnitPrice),
-                Round(r.Amount),
-                Round(r.IssuedCost),
-                r.BalanceQuantity,
-                Math.Round(r.AverageCost, 4),
-                r.BalanceValue,
-                r.Movement.Source,
-                r.Movement.DocumentNo,
-                r.Movement.Reference,
-                r.Movement.TransferId))],
+            [.. ledger.Rows.Skip(Math.Max(0, ledger.Rows.Count - MaxRows)).Select(r => r.ToResponse(places))],
             [.. ledger.Lots.Select(l => new LotResponse(l.Date, l.Quantity, Math.Round(l.UnitCost, 4), l.ExpiryDate, l.Reference))],
             ledger.Rows.Count > MaxRows);
     }
-
-    private static decimal? Round(decimal? value) => value is { } v ? Math.Round(v, 4) : null;
 }

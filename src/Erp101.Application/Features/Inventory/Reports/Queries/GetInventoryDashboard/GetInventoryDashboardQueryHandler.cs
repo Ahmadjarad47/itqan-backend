@@ -2,6 +2,7 @@ using Erp101.Application.Abstractions.Caching;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Inventory.Reports.Common;
+using Erp101.Application.Features.Inventory.Supply.Queries.GetSupplyRequests;
 using Erp101.Domain.Bom;
 using Erp101.Domain.Common;
 using Erp101.Domain.Inventory;
@@ -14,6 +15,7 @@ internal sealed class GetInventoryDashboardQueryHandler(IApplicationDbContext db
 {
     private const int RecentDays = 30;
     private const int ExpiryDays = 30;
+    private const int AlertsPerKind = 25;
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromMinutes(1);
 
     /// <summary>
@@ -23,8 +25,23 @@ internal sealed class GetInventoryDashboardQueryHandler(IApplicationDbContext db
     public async ValueTask<Result<InventoryDashboardResponse>> Handle(GetInventoryDashboardQuery query, CancellationToken cancellationToken)
     {
         var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
-        return await cache.GetOrCreateAsync(
+        var dashboard = await cache.GetOrCreateAsync(
             CacheAreas.Inventory, $"dashboard:{today:yyyy-MM-dd}", CacheLifetime, token => ComputeAsync(today, token), cancellationToken);
+
+        // A purchase can reach this state without touching the inventory, so the figure is counted outside the cache.
+        var awaiting = await db.PurchaseRequests.AsNoTracking()
+            .Where(p => p.MaterialId != null)
+            .In(SupplySegment.Awaiting, today)
+            .CountAsync(cancellationToken);
+
+        return dashboard with { Totals = dashboard.Totals with { AwaitingReceipt = awaiting } };
+    }
+
+    /// <summary>The first alerts of each kind, in their order: a big store has one for every card under its limit.</summary>
+    private static List<InventoryAlert> FirstOfEachKind(List<InventoryAlert> alerts)
+    {
+        var sent = new Dictionary<AlertKind, int>();
+        return [.. alerts.Where(a => (sent[a.Kind] = sent.GetValueOrDefault(a.Kind) + 1) <= AlertsPerKind)];
     }
 
     /// <summary>
@@ -132,8 +149,14 @@ internal sealed class GetInventoryDashboardQueryHandler(IApplicationDbContext db
             critical.Count(c => c.Level == StockLevel.Over),
             expiring.Count,
             open.Count,
-            open.Count(r => r.DueDate < today));
+            open.Count(r => r.DueDate < today),
+            data.Materials.Count(m => m.Stock > 0),
+            AwaitingReceipt: 0); // counted on every request, see Handle
+        var counts = new AlertCounts(
+            alerts.Count(a => a.Tone == AlertTone.Danger),
+            alerts.Count(a => a.Tone == AlertTone.Warning),
+            alerts.Count(a => a.Tone == AlertTone.Info));
 
-        return new InventoryDashboardResponse(totals, summaries, alerts);
+        return new InventoryDashboardResponse(totals, summaries, FirstOfEachKind(alerts), counts);
     }
 }
