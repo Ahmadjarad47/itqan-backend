@@ -125,6 +125,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     {
         // Identity's own mapping first, then ours (which renames its tables into the people schema).
         base.OnModelCreating(builder);
+        NaturalCollation.Define(builder);
         builder.ApplyConfigurationsFromAssembly(typeof(AssemblyReference).Assembly);
         MapIdentityTables(builder);
         ApplyEntityConventions(builder);

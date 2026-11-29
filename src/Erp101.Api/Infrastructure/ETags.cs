@@ -34,7 +34,7 @@ public static class ETags
         }
 
         if (EntityTagHeaderValue.TryParse(header, out var tag) && !tag.IsWeak
-            && uint.TryParse(tag.Tag.AsSpan().Trim('"'), NumberStyles.None, CultureInfo.InvariantCulture, out var version))
+            && uint.TryParse(WithoutEncodingSuffix(tag.Tag.AsSpan().Trim('"')), NumberStyles.None, CultureInfo.InvariantCulture, out var version))
         {
             return version;
         }
@@ -42,6 +42,22 @@ public static class ETags
         problem = Problem(StatusCodes.Status400BadRequest, "Concurrency.IfMatchInvalid",
             "قيمة If-Match غير صالحة. استخدم قيمة ETag كما وصلتك.");
         return null;
+    }
+
+    /// <summary>What a compressing proxy appends to our ETag: Caddy's "encode" sends version 12 as "12-gzip".</summary>
+    private static readonly string[] EncodingSuffixes = ["-gzip", "-zstd", "-br"];
+
+    private static ReadOnlySpan<char> WithoutEncodingSuffix(ReadOnlySpan<char> value)
+    {
+        foreach (var suffix in EncodingSuffixes)
+        {
+            if (value.EndsWith(suffix, StringComparison.Ordinal))
+            {
+                return value[..^suffix.Length];
+            }
+        }
+
+        return value;
     }
 
     private static IResult Problem(int status, string code, string detail) =>

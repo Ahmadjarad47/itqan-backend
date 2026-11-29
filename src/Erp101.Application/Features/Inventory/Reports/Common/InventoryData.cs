@@ -14,30 +14,12 @@ internal sealed record InventoryData(IReadOnlyList<Material> Materials, IReadOnl
         await db.Materials.AsNoTracking().Include(m => m.Locations).ToListAsync(cancellationToken),
         await db.Warehouses.AsNoTracking().ToDictionaryAsync(w => w.Id, w => w.ParentId, cancellationToken));
 
+    private WarehouseTree? _tree;
+
+    public WarehouseTree Tree => _tree ??= new WarehouseTree(Parents.Select(p => (p.Key, p.Value)));
+
     /// <summary>The warehouse and all its sub-warehouses; null (no filter) when <paramref name="warehouseId"/> is null.</summary>
-    public IReadOnlySet<Guid>? Scope(Guid? warehouseId)
-    {
-        if (warehouseId is not { } root)
-        {
-            return null;
-        }
-
-        var children = Parents.ToLookup(p => p.Value, p => p.Key);
-        var ids = new HashSet<Guid> { root };
-        var pending = new Queue<Guid>([root]);
-        while (pending.TryDequeue(out var current))
-        {
-            foreach (var child in children[current])
-            {
-                if (ids.Add(child))
-                {
-                    pending.Enqueue(child);
-                }
-            }
-        }
-
-        return ids;
-    }
+    public IReadOnlySet<Guid>? Scope(Guid? warehouseId) => warehouseId is { } root ? Tree.Subtree(root) : null;
 
     public static decimal QuantityIn(Material material, IReadOnlySet<Guid>? scope) =>
         scope is null ? material.Stock : material.Locations.Where(l => scope.Contains(l.WarehouseId)).Sum(l => l.Quantity);

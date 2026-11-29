@@ -83,6 +83,50 @@ public sealed class ConcurrencyTests(ApiFactory factory)
         Assert.Equal("Concurrency.IfMatchInvalid", (await Problem.ReadAsync(response)).Code);
     }
 
+    // A compressing proxy (Caddy's "encode") sends ETag "N" as "N-gzip"; clients send back what they received.
+    [Theory]
+    [InlineData("gzip")]
+    [InlineData("zstd")]
+    [InlineData("br")]
+    public async Task Update_with_the_etag_of_a_compressed_response_succeeds(string encoding)
+    {
+        using var client = factory.CreateClient();
+        var (id, etag) = await CreateAsync(client, "compressed");
+
+        var response = await PutAsync(client, id, "after", Suffixed(etag, encoding));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_stale_etag_from_a_compressed_response_is_still_412()
+    {
+        using var client = factory.CreateClient();
+        var (id, etag) = await CreateAsync(client, "compressed stale");
+        await PutAsync(client, id, "changed", etag);
+
+        var response = await PutAsync(client, id, "late", Suffixed(etag, "gzip"));
+
+        Assert.Equal(HttpStatusCode.PreconditionFailed, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("other")]
+    [InlineData("gzip-gzip")]
+    [InlineData("")]
+    public async Task An_unknown_etag_suffix_is_400(string suffix)
+    {
+        using var client = factory.CreateClient();
+        var (id, etag) = await CreateAsync(client, "unknown suffix");
+
+        var response = await PutAsync(client, id, "x", Suffixed(etag, suffix));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("Concurrency.IfMatchInvalid", (await Problem.ReadAsync(response)).Code);
+    }
+
+    private static EntityTagHeaderValue Suffixed(EntityTagHeaderValue etag, string suffix) => new($"\"{etag.Tag.Trim('"')}-{suffix}\"");
+
     [Fact]
     public async Task Delete_with_a_stale_etag_is_412_and_keeps_the_record()
     {

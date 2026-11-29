@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Erp101.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261129113333_RefreshTokenFamilies")]
+    [Migration("20261129121502_RefreshTokenFamilies")]
     partial class RefreshTokenFamilies
     {
         /// <inheritdoc />
@@ -21,6 +21,7 @@ namespace Erp101.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasAnnotation("Npgsql:CollationDefinition:natural_text", "und-u-kn-true,und-u-kn-true,icu,True")
                 .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
@@ -545,7 +546,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
-                        .HasColumnName("code");
+                        .HasColumnName("code")
+                        .UseCollation("natural_text");
 
                     b.Property<string>("CostMethod")
                         .IsRequired()
@@ -1131,6 +1133,11 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("WarehouseId")
                         .HasDatabaseName("ix_stock_movements_warehouse_id");
+
+                    b.HasIndex("Date", "At")
+                        .IsDescending()
+                        .HasDatabaseName("ix_stock_movements_date_at")
+                        .HasFilter("is_deleted = false");
 
                     b.HasIndex("MaterialId", "Date", "At")
                         .HasDatabaseName("ix_stock_movements_material_id_date_at");

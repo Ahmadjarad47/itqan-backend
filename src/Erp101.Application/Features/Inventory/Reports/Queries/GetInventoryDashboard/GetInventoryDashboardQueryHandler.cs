@@ -1,3 +1,4 @@
+using Erp101.Application.Abstractions.Caching;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Inventory.Reports.Common;
@@ -8,41 +9,89 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Inventory.Reports.Queries.GetInventoryDashboard;
 
-internal sealed class GetInventoryDashboardQueryHandler(IApplicationDbContext db, TimeProvider time)
+internal sealed class GetInventoryDashboardQueryHandler(IApplicationDbContext db, TimeProvider time, IVersionedCache cache)
     : IQueryHandler<GetInventoryDashboardQuery, InventoryDashboardResponse>
 {
     private const int RecentDays = 30;
     private const int ExpiryDays = 30;
+    private static readonly TimeSpan CacheLifetime = TimeSpan.FromMinutes(1);
 
+    /// <summary>
+    /// The dashboard reads every card, so it is computed once per inventory change (and day) and shared: it does not depend on
+    /// who asks, only on the permission the endpoint already checks.
+    /// </summary>
     public async ValueTask<Result<InventoryDashboardResponse>> Handle(GetInventoryDashboardQuery query, CancellationToken cancellationToken)
     {
         var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        return await cache.GetOrCreateAsync(
+            CacheAreas.Inventory, $"dashboard:{today:yyyy-MM-dd}", CacheLifetime, token => ComputeAsync(today, token), cancellationToken);
+    }
+
+    /// <summary>
+    /// Each warehouse stands for its whole subtree, so every balance and movement total is added to its warehouse and to each
+    /// one above it. That is one pass over the data (times the depth of the tree), however many warehouses there are.
+    /// </summary>
+    private static List<WarehouseSummary> Summarize(
+        IReadOnlyList<Warehouse> warehouses, InventoryData data, IReadOnlyList<MovementTotals> recent)
+    {
+        var chains = warehouses.ToDictionary(w => w.Id, w => data.Tree.SelfAndAncestors(w.Id));
+        var onHand = warehouses.ToDictionary(w => w.Id, _ => (Items: 0, Quantity: 0m, Value: 0m));
+        var moved = warehouses.ToDictionary(w => w.Id, w => new MovementTotals(w.Id, 0, 0, 0, 0));
+
+        var held = new Dictionary<Guid, decimal>(); // one card's quantity per subtree, reused from card to card
+        foreach (var material in data.Materials)
+        {
+            held.Clear();
+            foreach (var location in material.Locations)
+            {
+                foreach (var id in chains.GetValueOrDefault(location.WarehouseId, []))
+                {
+                    held[id] = held.GetValueOrDefault(id) + location.Quantity;
+                }
+            }
+
+            foreach (var (id, quantity) in held)
+            {
+                if (quantity > 0 && onHand.TryGetValue(id, out var total))
+                {
+                    onHand[id] = (total.Items + 1, total.Quantity + quantity, total.Value + (quantity * material.UnitCost));
+                }
+            }
+        }
+
+        foreach (var totals in recent)
+        {
+            foreach (var id in chains.GetValueOrDefault(totals.WarehouseId, []))
+            {
+                if (moved.TryGetValue(id, out var sum))
+                {
+                    moved[id] = sum.Plus(totals);
+                }
+            }
+        }
+
+        return [.. warehouses
+            .OrderBy(w => w.Code, CodeComparer.Instance)
+            .Select(w => new WarehouseSummary(
+                w.Id, w.Code, w.Name, onHand[w.Id].Items, onHand[w.Id].Quantity, Math.Round(onHand[w.Id].Value, 2),
+                moved[w.Id].InCount, moved[w.Id].OutCount, moved[w.Id].InQuantity, moved[w.Id].OutQuantity))];
+    }
+
+    private async Task<InventoryDashboardResponse> ComputeAsync(DateOnly today, CancellationToken cancellationToken)
+    {
         var data = await InventoryData.LoadAsync(db, cancellationToken);
         var warehouses = await db.Warehouses.AsNoTracking().ToListAsync(cancellationToken);
         var recent = await InventoryData.Movements(db, scope: null, today.AddDays(-RecentDays))
-            .Select(m => new { m.WarehouseId, m.Quantity })
+            .GroupBy(m => m.WarehouseId)
+            .Select(g => new MovementTotals(
+                g.Key,
+                g.Count(m => m.Quantity > 0),
+                g.Count(m => m.Quantity < 0),
+                g.Sum(m => m.Quantity > 0 ? m.Quantity : 0),
+                g.Sum(m => m.Quantity < 0 ? -m.Quantity : 0)))
             .ToListAsync(cancellationToken);
 
-        var summaries = warehouses
-            .OrderBy(w => w.Code, CodeComparer.Instance)
-            .Select(w =>
-            {
-                var scope = data.Scope(w.Id)!;
-                var quantities = data.Materials.Select(m => (m, Quantity: InventoryData.QuantityIn(m, scope))).Where(x => x.Quantity > 0).ToList();
-                var moves = recent.Where(m => scope.Contains(m.WarehouseId)).ToList();
-                return new WarehouseSummary(
-                    w.Id,
-                    w.Code,
-                    w.Name,
-                    quantities.Count,
-                    quantities.Sum(x => x.Quantity),
-                    Math.Round(quantities.Sum(x => x.Quantity * x.m.UnitCost), 2),
-                    moves.Count(m => m.Quantity > 0),
-                    moves.Count(m => m.Quantity < 0),
-                    moves.Where(m => m.Quantity > 0).Sum(m => m.Quantity),
-                    -moves.Where(m => m.Quantity < 0).Sum(m => m.Quantity));
-            })
-            .ToList();
+        var summaries = Summarize(warehouses, data, recent);
 
         var critical = StockReports.Critical(data, scope: null);
         var expiring = await StockReports.ExpiringAsync(db, data, scope: null, ExpiryDays, today, cancellationToken);

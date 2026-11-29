@@ -48,6 +48,8 @@ public static class DependencyInjection
         services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(cache));
         services.AddSingleton<LiveConnections>();
         services.AddSingleton<IAccessChangeNotifier>(sp => sp.GetRequiredService<LiveConnections>());
+        services.AddSingleton<InFlightRequests>();
+        services.AddSingleton<IVersionedCache, VersionedCache>();
 
         // Spec 09: file bytes in MinIO (S3 API), and the live hub whose signals reach every API instance through Redis.
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.Section));
@@ -89,6 +91,7 @@ public static class DependencyInjection
         services.AddScoped<DomainEventsInterceptor>();
         services.AddScoped<AttachmentObjectsInterceptor>();
         services.AddScoped<LiveChangesInterceptor>();
+        services.AddScoped<CacheInvalidationInterceptor>();
 
         // Interceptor order matters: stamp created/updated first, then audit (so "after" includes the stamps).
         services.AddDbContext<ApplicationDbContext>((sp, options) => options
@@ -106,6 +109,7 @@ public static class DependencyInjection
                 sp.GetRequiredService<AuditLogInterceptor>(),
                 sp.GetRequiredService<DomainEventsInterceptor>(),
                 sp.GetRequiredService<AttachmentObjectsInterceptor>(),
+                sp.GetRequiredService<CacheInvalidationInterceptor>(),
                 sp.GetRequiredService<LiveChangesInterceptor>()));
 
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<ApplicationDbContext>());

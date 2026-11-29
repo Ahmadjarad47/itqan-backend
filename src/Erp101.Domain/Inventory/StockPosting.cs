@@ -41,7 +41,8 @@ public static class StockPosting
         }
 
         var ledger = StockLedger.Build([.. history, .. movements], material.CostMethod, material.UnitCost);
-        foreach (var row in ledger.Rows.Where(r => r.IssuedCost is not null && movements.Contains(r.Movement)))
+        var posted = movements.ToHashSet();
+        foreach (var row in ledger.Rows.Where(r => r.IssuedCost is not null && posted.Contains(r.Movement)))
         {
             row.Movement.ChargeCost(row.IssuedCost!.Value / -row.Movement.Quantity);
         }
