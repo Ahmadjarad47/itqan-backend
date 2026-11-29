@@ -23,7 +23,9 @@ internal sealed class GetPurchasesEndpoint : IEndpoint
                     string? state = null,
                     string? view = null,
                     int page = 1,
-                    int pageSize = 50) =>
+                    int pageSize = 50,
+                    Guid? involving = null,
+                    bool withoutProject = false) =>
             {
                 var parsedKind = KebabCaseEnum.ParseQuery<PurchaseKind>(kind, nameof(kind), out var kindProblem);
                 if (kindProblem is not null)
@@ -55,7 +57,7 @@ internal sealed class GetPurchasesEndpoint : IEndpoint
                     return viewProblem;
                 }
 
-                var query = new GetPurchasesQuery(q, parsedKind, projectId, supplierId, parsedPriority, parsedStage, parsedState, new PageRequest(page, pageSize));
+                var query = new GetPurchasesQuery(q, parsedKind, projectId, supplierId, parsedPriority, parsedStage, parsedState, new PageRequest(page, pageSize), involving, withoutProject);
                 return full
                     ? (await sender.Send(new GetPurchasesFullQuery(query), ct)).ToHttpResult()
                     : (await sender.Send(query, ct)).ToHttpResult();
@@ -65,6 +67,7 @@ internal sealed class GetPurchasesEndpoint : IEndpoint
             .WithSummary("Purchase requests")
             .WithDescription("Newest number first, paged. q matches the number or title. kind: component | standalone | supply. priority: normal | high | urgent. "
                 + "stage: the stage the request is waiting on (technical-info … warehouse-receipt). "
-                + "state: open | completed | incoming | awaiting-quotes | awaiting-receipt | delayed. "
+                + "state: open | completed | incoming | awaiting-quotes | awaiting-receipt | delayed | late. "
+                + "supplierId: the chosen supplier; involving: chosen or quoted. withoutProject=true: requests of no project. "
                 + "view=full: each item is what GET purchases/{id} returns (stages, contacts, quotes, mcdm, version) instead of the list row; same filters and paging.");
 }

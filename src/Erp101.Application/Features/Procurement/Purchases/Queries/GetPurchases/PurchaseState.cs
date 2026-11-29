@@ -20,4 +20,7 @@ public enum PurchaseState
 
     /// <summary>The ETA passed and the goods have not arrived.</summary>
     Delayed = 5,
+
+    /// <summary>Not received and past the ETA, counted to the delivery date once the goods arrived.</summary>
+    Late = 6,
 }

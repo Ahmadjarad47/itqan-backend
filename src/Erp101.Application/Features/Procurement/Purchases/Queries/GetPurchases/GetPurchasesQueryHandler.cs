@@ -29,12 +29,19 @@ internal sealed class GetPurchasesQueryHandler(IApplicationDbContext db, TimePro
         var suppliers = await db.Suppliers.AsNoTracking().Where(s => supplierIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Name, cancellationToken);
         var projects = await db.Projects.AsNoTracking().Where(p => projectIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Code, cancellationToken);
 
+        var nodeIds = page.Where(p => p.NodeId != null).Select(p => p.NodeId!.Value).Distinct().ToList();
+        var nodes = await db.BomNodes.AsNoTracking().Where(n => nodeIds.Contains(n.Id)).ToDictionaryAsync(n => n.Id, n => n.Code, cancellationToken);
+
         var items = page.Select(p => new PurchaseListItem(
             p.Id, p.Number, p.Title, p.Kind, p.ProjectId, p.ProjectId is { } pid ? projects.GetValueOrDefault(pid) : null, p.NodeId, p.MaterialId, p.WarehouseId,
             p.Quantity, p.Unit, p.Priority, p.SupplierId, p.SupplierId is { } sid ? suppliers.GetValueOrDefault(sid) : null, p.UnitPrice, p.Eta,
             p.CurrentStageIndex >= PurchaseRequest.StageCount ? null : (PurchaseStageKey)p.CurrentStageIndex,
             p.Stages.Count(s => s.Done), p.Progress, PurchaseLabels.Status(p), p.IsCompleted, p.IsDelayedOn(today), p.EtaDelayDays(today),
-            p.Contacts.Count(c => c.IsOverdueOn(today)), p.CreatedAt)).ToList();
+            p.Contacts.Count(c => c.IsOverdueOn(today)), p.CreatedAt,
+            p.NodeId is { } nid ? nodes.GetValueOrDefault(nid) : null,
+            [.. p.Stages.OrderBy(s => s.Position).Select(s => s.Done)],
+            p.ResearchDays(today),
+            p.QualityResult)).ToList();
 
         return new PagedList<PurchaseListItem>(items, Math.Max(query.Page.Page, 1), query.Page.Take, total);
     }

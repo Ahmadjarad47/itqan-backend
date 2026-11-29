@@ -1,3 +1,4 @@
+using Erp101.Application.Features.Procurement.Purchases.Common;
 using Erp101.Domain.Procurement;
 
 namespace Erp101.Application.Features.Inventory.Supply.Queries.GetSupplyRequests;
@@ -14,13 +15,7 @@ internal static class SupplySegments
             p.QualityResult == QualityResult.Passed
             && p.Stages.Any(s => s.Key == PurchaseStageKey.QualityControl && s.Done)
             && !p.Stages.Any(s => s.Key == PurchaseStageKey.WarehouseReceipt && s.Done)),
-        // The delay is measured to the delivery date once the goods arrived, and to today until then.
-        SupplySegment.Late => requests.Where(p =>
-            p.Eta != null
-            && !p.Stages.Any(s => s.Key == PurchaseStageKey.WarehouseReceipt && s.Done)
-            && (p.Stages.Any(s => s.Key == PurchaseStageKey.Delivered && s.Done && s.Date != null)
-                ? p.Stages.Any(s => s.Key == PurchaseStageKey.Delivered && s.Done && s.Date > p.Eta)
-                : p.Eta < today)),
+        SupplySegment.Late => requests.Late(today),
         SupplySegment.Rejected => requests.Where(p => p.QualityResult == QualityResult.Failed),
         SupplySegment.Received => requests.Where(p => p.Stages.Any(s => s.Key == PurchaseStageKey.WarehouseReceipt && s.Done)),
         SupplySegment.Pending => requests.Where(p => !p.Stages.Any(s => s.Key == PurchaseStageKey.WarehouseReceipt && s.Done)),

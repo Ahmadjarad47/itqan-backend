@@ -28,11 +28,24 @@ internal sealed class GetSuppliersQueryHandler(IApplicationDbContext db, IVersio
             suppliers = suppliers.Where(s => ids.Contains(s.Id));
         }
 
+        if (!string.IsNullOrWhiteSpace(query.Category))
+        {
+            var category = query.Category.Trim();
+            suppliers = suppliers.Where(s => s.Category == category);
+        }
+
         var total = await suppliers.CountAsync(cancellationToken);
         var rows = await Sorted(suppliers, query.Sort).Skip(query.Page.Skip).Take(query.Page.Take).ToListAsync(cancellationToken);
         // Counting reads every request, contact and quote; the result only changes when one of those does.
         var requests = await cache.GetOrCreateAsync(
             CacheAreas.Purchases, "supplier-request-counts", CountsLifetime, RequestCountsAsync, cancellationToken);
+
+        var shown = rows.Select(s => s.Id).ToList();
+        var awarded = await db.PurchaseRequests.AsNoTracking()
+            .Where(p => p.SupplierId != null && shown.Contains(p.SupplierId.Value))
+            .GroupBy(p => p.SupplierId!.Value)
+            .Select(g => new { SupplierId = g.Key, Requests = g.Count() })
+            .ToDictionaryAsync(x => x.SupplierId, x => x.Requests, cancellationToken);
 
         var items = rows
             .Select(s => new SupplierListItem(
@@ -45,7 +58,9 @@ internal sealed class GetSuppliersQueryHandler(IApplicationDbContext db, IVersio
                 s.Email,
                 s.City,
                 requests.GetValueOrDefault(s.Id),
-                s.CustomFields))
+                s.CustomFields,
+                s.Version,
+                awarded.GetValueOrDefault(s.Id)))
             .ToList();
         return new PagedList<SupplierListItem>(items, Math.Max(query.Page.Page, 1), query.Page.Take, total);
     }

@@ -29,4 +29,8 @@ public sealed record PurchaseListItem(
     bool Delayed,
     int EtaDelayDays,
     int OverdueContacts,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? NodeCode,
+    IReadOnlyList<bool> StagesDone,
+    int? ResearchDays,
+    QualityResult? QualityResult);

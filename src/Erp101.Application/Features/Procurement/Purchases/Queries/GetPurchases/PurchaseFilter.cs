@@ -1,3 +1,4 @@
+using Erp101.Application.Features.Procurement.Purchases.Common;
 using Erp101.Domain.Procurement;
 
 namespace Erp101.Application.Features.Procurement.Purchases.Queries.GetPurchases;
@@ -10,7 +11,8 @@ internal static class PurchaseFilter
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var term = query.Search.Trim();
-            requests = requests.Where(p => p.Number.Contains(term) || p.Title.Contains(term));
+            var number = term.ToUpperInvariant(); // numbers are written in capitals
+            requests = requests.Where(p => p.Number.Contains(number) || p.Title.Contains(term));
         }
 
         if (query.Kind is { } kind)
@@ -33,6 +35,16 @@ internal static class PurchaseFilter
             requests = requests.Where(p => p.SupplierId == supplierId);
         }
 
+        if (query.Involving is { } involving)
+        {
+            requests = requests.Where(p => p.SupplierId == involving || p.Quotes.Any(q => q.SupplierId == involving));
+        }
+
+        if (query.WithoutProject)
+        {
+            requests = requests.Where(p => p.ProjectId == null);
+        }
+
         if (query.Priority is { } priority)
         {
             requests = requests.Where(p => p.Priority == priority);
@@ -48,20 +60,25 @@ internal static class PurchaseFilter
 
         if (query.State is { } state)
         {
-            requests = state switch
-            {
-                PurchaseState.Open => requests.Where(p => !p.Stages.Any(s => s.Key == PurchaseStageKey.WarehouseReceipt && s.Done)),
-                PurchaseState.Completed => requests.Where(p => p.Stages.Any(s => s.Key == PurchaseStageKey.WarehouseReceipt && s.Done)),
-                PurchaseState.Incoming => requests.Where(p =>
-                    p.Stages.Any(s => s.Key == PurchaseStageKey.PoCreated && s.Done) && !p.Stages.Any(s => s.Key == PurchaseStageKey.Delivered && s.Done)),
-                PurchaseState.AwaitingQuotes => requests.Where(p =>
-                    p.Stages.Any(s => s.Key == PurchaseStageKey.RfqSent && s.Done) && !p.Stages.Any(s => s.Key == PurchaseStageKey.OptionsPresented && s.Done)),
-                PurchaseState.AwaitingReceipt => requests.Where(p =>
-                    p.Stages.Any(s => s.Key == PurchaseStageKey.Delivered && s.Done) && !p.Stages.Any(s => s.Key == PurchaseStageKey.WarehouseReceipt && s.Done)),
-                _ => requests.Where(p => p.Eta != null && p.Eta < today && !p.Stages.Any(s => s.Key == PurchaseStageKey.Delivered && s.Done)),
-            };
+            requests = requests.InState(state, today);
         }
 
         return requests;
     }
+
+    /// <summary>What each state holds, used both to filter the list and to count the requests in it.</summary>
+    public static IQueryable<PurchaseRequest> InState(this IQueryable<PurchaseRequest> requests, PurchaseState state, DateOnly today) =>
+        state switch
+        {
+            PurchaseState.Open => requests.Where(p => !p.Stages.Any(s => s.Key == PurchaseStageKey.WarehouseReceipt && s.Done)),
+            PurchaseState.Completed => requests.Where(p => p.Stages.Any(s => s.Key == PurchaseStageKey.WarehouseReceipt && s.Done)),
+            PurchaseState.Incoming => requests.Where(p =>
+                p.Stages.Any(s => s.Key == PurchaseStageKey.PoCreated && s.Done) && !p.Stages.Any(s => s.Key == PurchaseStageKey.Delivered && s.Done)),
+            PurchaseState.AwaitingQuotes => requests.Where(p =>
+                p.Stages.Any(s => s.Key == PurchaseStageKey.RfqSent && s.Done) && !p.Stages.Any(s => s.Key == PurchaseStageKey.OptionsPresented && s.Done)),
+            PurchaseState.AwaitingReceipt => requests.Where(p =>
+                p.Stages.Any(s => s.Key == PurchaseStageKey.Delivered && s.Done) && !p.Stages.Any(s => s.Key == PurchaseStageKey.WarehouseReceipt && s.Done)),
+            PurchaseState.Late => requests.Late(today),
+            _ => requests.Where(p => p.Eta != null && p.Eta < today && !p.Stages.Any(s => s.Key == PurchaseStageKey.Delivered && s.Done)),
+        };
 }
