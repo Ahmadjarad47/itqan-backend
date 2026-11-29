@@ -10,6 +10,7 @@ namespace Erp101.Infrastructure.Persistence.Seeding;
 /// Spec §7. Always: the six built-in roles and one administrator (from <c>Seed:AdminEmail</c> /
 /// <c>Seed:AdminPassword</c>). Development only (<c>Seed:Demo</c>): the front end's 11 departments and
 /// 13 other employees, all with <c>Seed:DemoPassword</c>. Idempotent: it only adds what is missing.
+/// A soft-deleted row is not missing: it keeps its id, and the seeder leaves it deleted (the same in every seeder).
 /// </summary>
 public static class PeopleSeeder
 {
@@ -66,7 +67,7 @@ public static class PeopleSeeder
                 [Permissions.DashboardView, Permissions.InventoryView, Permissions.InventoryManage, Permissions.WarehousesManage, Permissions.ProcurementView]),
         ];
 
-        var existing = await db.Roles.Select(r => r.Id).ToListAsync(cancellationToken);
+        var existing = await db.Roles.IgnoreQueryFilters().Select(r => r.Id).ToListAsync(cancellationToken);
         db.Roles.AddRange(roles.Where(r => !existing.Contains(r.Id)));
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -94,7 +95,7 @@ public static class PeopleSeeder
 
         // Outside demo only the management department, so the administrator has a home.
         var wanted = demo ? all : all.Where(d => d.Key == "8");
-        var existing = await db.Departments.Select(d => d.Id).ToListAsync(cancellationToken);
+        var existing = await db.Departments.IgnoreQueryFilters().Select(d => d.Id).ToListAsync(cancellationToken);
 
         db.Departments.AddRange(wanted
             .Select(d => Department.Create(d.Name, d.Icon, DepartmentId(d.Key)))

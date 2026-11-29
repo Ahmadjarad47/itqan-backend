@@ -37,7 +37,7 @@ public static class LinksSeeder
 
     private static async Task RequisitionsAsync(ApplicationDbContext db, Dictionary<string, Guid> cards, DateOnly today, CancellationToken cancellationToken)
     {
-        if (await db.Requisitions.AnyAsync(cancellationToken))
+        if (await db.Requisitions.IgnoreQueryFilters().AnyAsync(cancellationToken))
         {
             return;
         }
@@ -82,7 +82,7 @@ public static class LinksSeeder
 
     private static async Task OperationsAsync(ApplicationDbContext db, Dictionary<string, Guid> cards, CancellationToken cancellationToken)
     {
-        if (await db.Operations.AnyAsync(o => o.Consumables.Any() || o.Inputs.Any(i => i.Kind == OperationInputKind.Material), cancellationToken))
+        if (await db.Operations.IgnoreQueryFilters().AnyAsync(o => o.Consumables.Any() || o.Inputs.Any(i => i.Kind == OperationInputKind.Material), cancellationToken))
         {
             return;
         }
@@ -124,7 +124,7 @@ public static class LinksSeeder
 
     private static async Task NodeMaterialsAsync(ApplicationDbContext db, Dictionary<string, Guid> cards, CancellationToken cancellationToken)
     {
-        if (await db.BomNodes.AnyAsync(n => n.Materials.Any(), cancellationToken))
+        if (await db.BomNodes.IgnoreQueryFilters().AnyAsync(n => n.Materials.Any(), cancellationToken))
         {
             return;
         }

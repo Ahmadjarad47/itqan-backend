@@ -45,7 +45,7 @@ public static class CustomFieldsSeeder
 
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        if (await db.FieldDefinitions.AnyAsync(cancellationToken))
+        if (await db.FieldDefinitions.IgnoreQueryFilters().AnyAsync(cancellationToken))
         {
             return;
         }

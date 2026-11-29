@@ -42,7 +42,8 @@ public static class BomSeeder
         {
             var project = await db.Projects.SingleOrDefaultAsync(p => p.Id == projectId, cancellationToken);
             var existing = await db.BomNodes.Where(n => n.ProjectId == projectId).ToListAsync(cancellationToken);
-            if (project is null || existing.Count > 1)
+            var ever = await db.BomNodes.IgnoreQueryFilters().CountAsync(n => n.ProjectId == projectId, cancellationToken);
+            if (project is null || ever > 1)
             {
                 continue;
             }

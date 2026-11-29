@@ -30,7 +30,11 @@ public static class ProcurementSeeder
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var suppliers = await SuppliersAsync(db, cancellationToken);
-        await PurchasesAsync(db, nodes, suppliers, today, cancellationToken);
+        if (suppliers.Count == DemoProcurement.Suppliers.Length) // the demo requests quote all of them
+        {
+            await PurchasesAsync(db, nodes, suppliers, today, cancellationToken);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -38,7 +42,7 @@ public static class ProcurementSeeder
 
     private static async Task<Dictionary<string, Guid>> SuppliersAsync(ApplicationDbContext db, CancellationToken cancellationToken)
     {
-        if (!await db.Suppliers.AnyAsync(cancellationToken))
+        if (!await db.Suppliers.IgnoreQueryFilters().AnyAsync(cancellationToken))
         {
             var index = 0;
             foreach (var s in DemoProcurement.Suppliers)
@@ -50,13 +54,14 @@ public static class ProcurementSeeder
         }
 
         var byName = await db.Suppliers.ToDictionaryAsync(s => s.Name, s => s.Id, cancellationToken);
-        return DemoProcurement.Suppliers.ToDictionary(s => s.Key, s => byName[s.Name]);
+        // A demo supplier the user renamed or deleted is simply not there any more.
+        return DemoProcurement.Suppliers.Where(s => byName.ContainsKey(s.Name)).ToDictionary(s => s.Key, s => byName[s.Name]);
     }
 
     private static async Task PurchasesAsync(
         ApplicationDbContext db, List<BomNode> nodes, Dictionary<string, Guid> suppliers, DateOnly today, CancellationToken cancellationToken)
     {
-        if (await db.PurchaseRequests.AnyAsync(cancellationToken))
+        if (await db.PurchaseRequests.IgnoreQueryFilters().AnyAsync(cancellationToken))
         {
             return;
         }

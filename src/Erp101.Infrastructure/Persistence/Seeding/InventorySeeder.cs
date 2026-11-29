@@ -22,7 +22,7 @@ public static class InventorySeeder
 
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        if (await db.Materials.AnyAsync(cancellationToken) || await db.Warehouses.AnyAsync(cancellationToken))
+        if (await db.Materials.IgnoreQueryFilters().AnyAsync(cancellationToken) || await db.Warehouses.IgnoreQueryFilters().AnyAsync(cancellationToken))
         {
             return;
         }
