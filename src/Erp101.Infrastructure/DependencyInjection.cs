@@ -9,6 +9,7 @@ using Erp101.Infrastructure.Events;
 using Erp101.Infrastructure.Persistence;
 using Erp101.Infrastructure.Persistence.Auditing;
 using Erp101.Infrastructure.Persistence.Interceptors;
+using Erp101.Infrastructure.Persistence.Locking;
 using Erp101.Infrastructure.Persistence.Seeding;
 using Erp101.Infrastructure.Realtime;
 using Erp101.Infrastructure.Storage;
@@ -104,6 +105,7 @@ public static class DependencyInjection
 
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<ApplicationDbContext>());
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
+        services.AddScoped<IDbLocks, DbLocks>();
     }
 
     /// <summary>

@@ -7,10 +7,10 @@ using Erp101.Domain.People;
 using Erp101.Domain.Procurement;
 using Erp101.Domain.Production;
 using Erp101.Domain.Tasks;
+using Erp101.Infrastructure.Persistence.Interceptors;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 
 namespace Erp101.Infrastructure.Realtime;
@@ -20,49 +20,13 @@ namespace Erp101.Infrastructure.Realtime;
 /// a failure to publish is logged and never fails the save. A client may hear of the same change twice (it is in two groups): refetching
 /// is idempotent.
 /// </summary>
-public sealed class LiveChangesInterceptor(IHubContext<LiveHub> hub, ILogger<LiveChangesInterceptor> logger) : SaveChangesInterceptor
+public sealed class LiveChangesInterceptor(IHubContext<LiveHub> hub, ILogger<LiveChangesInterceptor> logger)
+    : AfterCommitInterceptor<LiveChange>
 {
-    private List<Change> _pending = [];
+    protected override IEnumerable<LiveChange> Collect(DbContext context) =>
+        context.ChangeTracker.Entries().Select(Describe).OfType<LiveChange>().ToList();
 
-    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
-        DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
-    {
-        Collect(eventData.Context);
-        return base.SavingChangesAsync(eventData, result, cancellationToken);
-    }
-
-    public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
-    {
-        Collect(eventData.Context);
-        return base.SavingChanges(eventData, result);
-    }
-
-    public override async ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
-    {
-        await PublishAsync(eventData.Context, cancellationToken);
-        return await base.SavedChangesAsync(eventData, result, cancellationToken);
-    }
-
-    public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
-    {
-        PublishAsync(eventData.Context, CancellationToken.None).GetAwaiter().GetResult();
-        return base.SavedChanges(eventData, result);
-    }
-
-    public override void SaveChangesFailed(DbContextErrorEventData eventData) => _pending = [];
-
-    public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default)
-    {
-        _pending = [];
-        return Task.CompletedTask;
-    }
-
-    private void Collect(DbContext? context)
-    {
-        _pending = context is null ? [] : [.. context.ChangeTracker.Entries().Select(Describe).OfType<Change>()];
-    }
-
-    private static Change? Describe(EntityEntry entry)
+    private static LiveChange? Describe(EntityEntry entry)
     {
         var action = entry.State switch
         {
@@ -78,7 +42,7 @@ public sealed class LiveChangesInterceptor(IHubContext<LiveHub> hub, ILogger<Liv
             return null;
         }
 
-        Change Of(string entity, Guid id, string topic, params string[] groups) => new(topic, entity, id, action, groups, null);
+        LiveChange Of(string entity, Guid id, string topic, params string[] groups) => new(topic, entity, id, action, groups, null);
 
         return entry.Entity switch
         {
@@ -98,7 +62,7 @@ public sealed class LiveChangesInterceptor(IHubContext<LiveHub> hub, ILogger<Liv
             WorkTask e => Of(
                 "task", e.Id, LiveGroups.Tasks,
                 [LiveGroups.Tasks, LiveGroups.User(e.AssigneeId), .. e.CreatedById is { } creator ? new[] { LiveGroups.User(creator) } : []]),
-            TaskMessage e => new Change(LiveGroups.Tasks, "task-message", e.Id, action, [LiveGroups.Tasks], e.TaskId),
+            TaskMessage e => new LiveChange(LiveGroups.Tasks, "task-message", e.Id, action, [LiveGroups.Tasks], e.TaskId),
             Attachment e => AttachmentChange(e, action),
             FieldDefinition e => Of("field-definition", e.Id, LiveGroups.CustomFields, LiveGroups.CustomFields),
             Employee e => Of("employee", e.Id, LiveGroups.Directory, LiveGroups.Directory),
@@ -109,7 +73,7 @@ public sealed class LiveChangesInterceptor(IHubContext<LiveHub> hub, ILogger<Liv
     }
 
     /// <summary>L4: an attachment goes to the area of its owner; a task's goes to its two people (looked up when publishing).</summary>
-    private static Change AttachmentChange(Attachment a, string action)
+    private static LiveChange AttachmentChange(Attachment a, string action)
     {
         var (topic, group) = a.OwnerType switch
         {
@@ -118,21 +82,14 @@ public sealed class LiveChangesInterceptor(IHubContext<LiveHub> hub, ILogger<Liv
             AttachmentOwnerType.Purchase => (LiveGroups.Procurement, LiveGroups.Procurement),
             _ => (LiveGroups.Tasks, LiveGroups.Tasks),
         };
-        return new Change(topic, "attachment", a.Id, action, [group], a.OwnerType == AttachmentOwnerType.Task ? a.OwnerId : null);
+        return new LiveChange(topic, "attachment", a.Id, action, [group], a.OwnerType == AttachmentOwnerType.Task ? a.OwnerId : null);
     }
 
-    private async Task PublishAsync(DbContext? context, CancellationToken cancellationToken)
+    protected override async Task RunAsync(DbContext context, IReadOnlyList<LiveChange> work, CancellationToken cancellationToken)
     {
-        var pending = _pending;
-        _pending = [];
-        if (context is null || pending.Count == 0)
-        {
-            return;
-        }
-
         try
         {
-            foreach (var change in pending)
+            foreach (var change in work)
             {
                 var groups = change.Groups.ToList();
                 if (change.TaskId is { } taskId)
@@ -159,6 +116,4 @@ public sealed class LiveChangesInterceptor(IHubContext<LiveHub> hub, ILogger<Liv
             logger.LogWarning(ex, "Could not publish live changes");
         }
     }
-
-    private sealed record Change(string Topic, string Entity, Guid Id, string Action, IReadOnlyList<string> Groups, Guid? TaskId);
 }

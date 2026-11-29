@@ -1,3 +1,4 @@
+using System.Data;
 using System.Linq.Expressions;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Domain.Bom;
@@ -70,6 +71,38 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<FieldDefinition> FieldDefinitions => Set<FieldDefinition>();
 
     public DbSet<Attachment> Attachments => Set<Attachment>();
+
+    public async Task<TResult> InTransactionAsync<TResult>(
+        Func<CancellationToken, Task<TResult>> work, CancellationToken cancellationToken = default)
+        where TResult : Result
+    {
+        // The retrying execution strategy only allows a transaction that it can re-run as a whole.
+        return await Database.CreateExecutionStrategy().ExecuteAsync(async token =>
+        {
+            ChangeTracker.Clear();
+            await using var transaction = await Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
+
+            var result = await work(token);
+            if (result.IsFailure)
+            {
+                await transaction.RollbackAsync(token);
+                return result;
+            }
+
+            try
+            {
+                await transaction.CommitAsync(token);
+            }
+            catch (Exception ex)
+            {
+                // The server may or may not have committed. Running the work again could book it twice,
+                // so this is wrapped in an exception the strategy does not retry.
+                throw new InvalidOperationException("The outcome of the commit is unknown.", ex);
+            }
+
+            return result;
+        }, cancellationToken);
+    }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
