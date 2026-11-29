@@ -71,7 +71,7 @@ public sealed class OptimizedReadsTests(ApiFactory factory)
     public async Task A_supplier_counts_each_request_that_uses_it_once()
     {
         using var admin = await factory.AdminClientAsync();
-        var listed = await (await admin.GetAsync(U("/api/v1/suppliers"))).JsonAsync();
+        var listed = (await (await admin.GetAsync(U("/api/v1/suppliers?pageSize=200"))).JsonAsync()).GetProperty("items");
 
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -104,7 +104,7 @@ public sealed class OptimizedReadsTests(ApiFactory factory)
     }
 
     private static async Task<int> RequestCountAsync(HttpClient client, Guid supplier) =>
-        (await (await client.GetAsync(U("/api/v1/suppliers"))).JsonAsync()).EnumerateArray()
+        (await (await client.GetAsync(U($"/api/v1/suppliers?ids={supplier}"))).JsonAsync()).GetProperty("items").EnumerateArray()
             .Single(s => s.GetProperty("id").GetGuid() == supplier).GetProperty("requestCount").GetInt32();
 
     [Fact]

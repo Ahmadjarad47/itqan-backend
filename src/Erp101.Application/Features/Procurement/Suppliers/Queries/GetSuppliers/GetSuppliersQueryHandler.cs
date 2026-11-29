@@ -1,17 +1,19 @@
 using Erp101.Application.Abstractions.Caching;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
+using Erp101.Application.Common.Pagination;
 using Erp101.Domain.Common;
+using Erp101.Domain.Procurement;
 using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Procurement.Suppliers.Queries.GetSuppliers;
 
 internal sealed class GetSuppliersQueryHandler(IApplicationDbContext db, IVersionedCache cache)
-    : IQueryHandler<GetSuppliersQuery, IReadOnlyList<SupplierListItem>>
+    : IQueryHandler<GetSuppliersQuery, PagedList<SupplierListItem>>
 {
     private static readonly TimeSpan CountsLifetime = TimeSpan.FromMinutes(5);
 
-    public async ValueTask<Result<IReadOnlyList<SupplierListItem>>> Handle(GetSuppliersQuery query, CancellationToken cancellationToken)
+    public async ValueTask<Result<PagedList<SupplierListItem>>> Handle(GetSuppliersQuery query, CancellationToken cancellationToken)
     {
         var suppliers = db.Suppliers.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -21,12 +23,18 @@ internal sealed class GetSuppliersQueryHandler(IApplicationDbContext db, IVersio
                 s.Name.Contains(term) || s.Category.Contains(term) || s.ContactPerson.Contains(term) || s.City.Contains(term));
         }
 
-        var rows = await suppliers.OrderBy(s => s.Name).ToListAsync(cancellationToken);
+        if (query.Ids is { Count: > 0 } ids)
+        {
+            suppliers = suppliers.Where(s => ids.Contains(s.Id));
+        }
+
+        var total = await suppliers.CountAsync(cancellationToken);
+        var rows = await Sorted(suppliers, query.Sort).Skip(query.Page.Skip).Take(query.Page.Take).ToListAsync(cancellationToken);
         // Counting reads every request, contact and quote; the result only changes when one of those does.
         var requests = await cache.GetOrCreateAsync(
             CacheAreas.Purchases, "supplier-request-counts", CountsLifetime, RequestCountsAsync, cancellationToken);
 
-        return rows
+        var items = rows
             .Select(s => new SupplierListItem(
                 s.Id,
                 s.Name,
@@ -39,7 +47,21 @@ internal sealed class GetSuppliersQueryHandler(IApplicationDbContext db, IVersio
                 requests.GetValueOrDefault(s.Id),
                 s.CustomFields))
             .ToList();
+        return new PagedList<SupplierListItem>(items, Math.Max(query.Page.Page, 1), query.Page.Take, total);
     }
+
+    /// <summary>The name is unique, so it settles ties and the order of a page never changes between two requests.</summary>
+    private static IQueryable<Supplier> Sorted(IQueryable<Supplier> suppliers, string? sort) => sort switch
+    {
+        "-name" => suppliers.OrderByDescending(s => s.Name),
+        "rating" => suppliers.OrderBy(s => s.Rating).ThenBy(s => s.Name),
+        "-rating" => suppliers.OrderByDescending(s => s.Rating).ThenBy(s => s.Name),
+        "city" => suppliers.OrderBy(s => s.City).ThenBy(s => s.Name),
+        "-city" => suppliers.OrderByDescending(s => s.City).ThenBy(s => s.Name),
+        "category" => suppliers.OrderBy(s => s.Category).ThenBy(s => s.Name),
+        "-category" => suppliers.OrderByDescending(s => s.Category).ThenBy(s => s.Name),
+        _ => suppliers.OrderBy(s => s.Name),
+    };
 
     /// <summary>
     /// Per supplier, the purchase requests that use it as the chosen supplier, a contact or a quote, each counted once.

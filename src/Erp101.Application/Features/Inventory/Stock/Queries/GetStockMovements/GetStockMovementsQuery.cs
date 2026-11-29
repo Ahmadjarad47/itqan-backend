@@ -11,4 +11,8 @@ public sealed record GetStockMovementsQuery(
     StockMovementType? Type,
     DateOnly? From,
     DateOnly? To,
+    MovementDirection? Direction,
+    ReceiptSource? Source,
+    Guid? SupplierId,
+    string? Search,
     PageRequest Page) : IQuery<PagedList<StockMovementListItem>>;

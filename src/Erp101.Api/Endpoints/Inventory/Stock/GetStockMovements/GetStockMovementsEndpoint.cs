@@ -18,6 +18,10 @@ internal sealed class GetStockMovementsEndpoint : IEndpoint
                     string? type = null,
                     DateOnly? from = null,
                     DateOnly? to = null,
+                    string? direction = null,
+                    string? source = null,
+                    Guid? supplierId = null,
+                    string? q = null,
                     int page = 1,
                     int pageSize = 50) =>
             {
@@ -27,7 +31,20 @@ internal sealed class GetStockMovementsEndpoint : IEndpoint
                     return problem;
                 }
 
-                var query = new GetStockMovementsQuery(materialId, warehouseId, parsed, from, to, new PageRequest(page, pageSize));
+                var parsedDirection = KebabCaseEnum.ParseQuery<MovementDirection>(direction, nameof(direction), out problem);
+                if (problem is not null)
+                {
+                    return problem;
+                }
+
+                var parsedSource = KebabCaseEnum.ParseQuery<ReceiptSource>(source, nameof(source), out problem);
+                if (problem is not null)
+                {
+                    return problem;
+                }
+
+                var query = new GetStockMovementsQuery(
+                    materialId, warehouseId, parsed, from, to, parsedDirection, parsedSource, supplierId, q, new PageRequest(page, pageSize));
                 return (await sender.Send(query, ct)).ToHttpResult();
             })
             .RequireAuthorization(Permissions.InventoryView)

@@ -24,7 +24,7 @@ public sealed class ProcurementTests(ApiFactory factory)
     {
         using var admin = await factory.AdminClientAsync();
 
-        var suppliers = await (await admin.GetAsync(U("/api/v1/suppliers"))).JsonAsync();
+        var suppliers = (await (await admin.GetAsync(U("/api/v1/suppliers?pageSize=200"))).JsonAsync()).GetProperty("items");
         var components = await (await admin.GetAsync(U("/api/v1/purchases?kind=component&pageSize=200"))).JsonAsync();
         var supply = await (await admin.GetAsync(U("/api/v1/purchases?kind=supply&pageSize=200"))).JsonAsync();
         var completed = await (await admin.GetAsync(U("/api/v1/purchases?state=completed&pageSize=200"))).JsonAsync();
@@ -488,6 +488,6 @@ public sealed class ProcurementTests(ApiFactory factory)
         Assert.Equal(5, (await updated.JsonAsync()).GetProperty("rating").GetInt32());
         Assert.Equal(HttpStatusCode.PreconditionFailed, (await SendAsync(admin, HttpMethod.Put, $"/api/v1/suppliers/{id}", etag, new { name, rating = 4 })).StatusCode);
         var found = await (await admin.GetAsync(U($"/api/v1/suppliers?q={Uri.EscapeDataString(name!)}"))).JsonAsync();
-        Assert.Single(found.EnumerateArray());
+        Assert.Single(found.GetProperty("items").EnumerateArray());
     }
 }

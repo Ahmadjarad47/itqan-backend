@@ -33,7 +33,7 @@ public sealed class CustomFieldsTests(ApiFactory factory)
 
         var supplierFields = await (await admin.GetAsync(U("/api/v1/custom-fields?entity=supplier"))).JsonAsync();
         var all = await (await admin.GetAsync(U("/api/v1/custom-fields"))).JsonAsync();
-        var suppliers = await (await admin.GetAsync(U("/api/v1/suppliers"))).JsonAsync();
+        var suppliers = (await (await admin.GetAsync(U("/api/v1/suppliers?pageSize=200"))).JsonAsync()).GetProperty("items");
         var components = await (await admin.GetAsync(U("/api/v1/projects/01970000-0000-7000-8005-000000000001/tree"))).JsonAsync();
 
         Assert.True(all.GetArrayLength() >= 10);
