@@ -20,7 +20,7 @@ internal sealed class GetRequisitionsFullQueryHandler(IApplicationDbContext db, 
         var total = await filtered.CountAsync(cancellationToken);
         var rows = await filtered
             .Include(r => r.Lines)
-            .OrderByDescending(r => r.RequestDate).ThenByDescending(r => r.Number)
+            .Sorted(query.Filter.Sort)
             .Skip(page.Skip)
             .Take(page.Take)
             .ToListAsync(cancellationToken);

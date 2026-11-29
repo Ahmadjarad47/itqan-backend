@@ -5,7 +5,7 @@ using Erp101.Domain.Inventory;
 namespace Erp101.Application.Features.Inventory.Requisitions.Queries.GetRequisitions;
 
 /// <summary>
-/// Newest request first. <paramref name="OpenOnly"/> keeps new, preparing and ready; <paramref name="OverdueOnly"/> keeps
+/// <paramref name="Search"/> matches the number, the requester or the department's name. <paramref name="OpenOnly"/> keeps new, preparing and ready; <paramref name="OverdueOnly"/> keeps
 /// the open ones past their due date (Q8). The counts follow the warehouse and project filters only.
 /// </summary>
 public sealed record GetRequisitionsQuery(
@@ -14,4 +14,6 @@ public sealed record GetRequisitionsQuery(
     bool OverdueOnly,
     Guid? WarehouseId,
     Guid? ProjectId,
+    string? Search,
+    RequisitionSort Sort,
     PageRequest Page) : IQuery<RequisitionsResponse>;

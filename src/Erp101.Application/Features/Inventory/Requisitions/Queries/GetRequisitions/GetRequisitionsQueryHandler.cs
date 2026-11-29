@@ -16,12 +16,11 @@ internal sealed class GetRequisitionsQueryHandler(IApplicationDbContext db, Time
 
         var total = await filtered.CountAsync(cancellationToken);
         var items = await (
-                from r in filtered
+                from r in filtered.Sorted(query.Sort)
                 join d in db.Departments on r.DepartmentId equals d.Id into departments
                 from d in departments.DefaultIfEmpty()
                 join p in db.Projects on r.ProjectId equals p.Id into projects
                 from p in projects.DefaultIfEmpty()
-                orderby r.RequestDate descending, r.Number descending
                 select new RequisitionListItem(
                     r.Id,
                     r.Number,
