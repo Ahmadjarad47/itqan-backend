@@ -6,7 +6,8 @@ namespace Erp101.Api.Endpoints.Inventory.Stock.Common;
 
 /// <summary>The filter's query string, shared by the movement log, its grouped views and its totals.</summary>
 internal sealed record StockMovementFilterParameters(
-    Guid? MaterialId, Guid? WarehouseId, string? Type, DateOnly? From, DateOnly? To, string? Direction, string? Source, Guid? SupplierId, string? Q)
+    Guid? MaterialId, Guid? WarehouseId, string? Type, DateOnly? From, DateOnly? To, string? Direction, string? Source, Guid? SupplierId, string? Q,
+    string? DocumentNo, Guid? MovementId)
 {
     public StockMovementFilter? ToFilter(out IResult? problem)
     {
@@ -25,6 +26,6 @@ internal sealed record StockMovementFilterParameters(
         var source = KebabCaseEnum.ParseQuery<ReceiptSource>(Source, "source", out problem);
         return problem is not null
             ? null
-            : new StockMovementFilter(MaterialId, WarehouseId, type, From, To, direction, source, SupplierId, Q);
+            : new StockMovementFilter(MaterialId, WarehouseId, type, From, To, direction, source, SupplierId, Q, DocumentNo, MovementId);
     }
 }

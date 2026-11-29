@@ -81,6 +81,22 @@ public sealed class StockMovementListTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task One_receipt_document_or_movement_can_be_read_on_its_own()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var (material, _, _) = await HistoryAsync(admin);
+
+        var invoice = await PageAsync(admin, $"/api/v1/stock/movements?materialId={material}&documentNo=INV-T");
+        var partOfNumber = await PageAsync(admin, $"/api/v1/stock/movements?materialId={material}&documentNo=INV");
+        var one = invoice.GetProperty("items")[0].GetProperty("id").GetGuid();
+        var byId = await PageAsync(admin, $"/api/v1/stock/movements?movementId={one}");
+
+        Assert.Equal(1, invoice.GetProperty("total").GetInt32());
+        Assert.Equal(0, partOfNumber.GetProperty("total").GetInt32()); // the whole number, not a part of it
+        Assert.Equal(1, byId.GetProperty("total").GetInt32());
+    }
+
+    [Fact]
     public async Task An_unknown_grouping_is_400()
     {
         using var admin = await factory.AdminClientAsync();

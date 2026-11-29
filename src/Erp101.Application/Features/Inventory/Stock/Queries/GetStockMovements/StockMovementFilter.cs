@@ -19,7 +19,9 @@ public sealed record StockMovementFilter(
     MovementDirection? Direction = null,
     ReceiptSource? Source = null,
     Guid? SupplierId = null,
-    string? Search = null)
+    string? Search = null,
+    string? DocumentNo = null,
+    Guid? MovementId = null)
 {
     private string? Term => string.IsNullOrWhiteSpace(Search) ? null : Search.Trim();
 
@@ -29,7 +31,7 @@ public sealed record StockMovementFilter(
     /// <summary>The same text for the same filter, for caching what is computed from it.</summary>
     public string CacheKey => string.Create(
         CultureInfo.InvariantCulture,
-        $"{MaterialId}:{WarehouseId}:{Type}:{From:yyyy-MM-dd}:{To:yyyy-MM-dd}:{Direction}:{Source}:{SupplierId}:{Term}");
+        $"{MaterialId}:{WarehouseId}:{Type}:{From:yyyy-MM-dd}:{To:yyyy-MM-dd}:{Direction}:{Source}:{SupplierId}:{Term}:{DocumentNo}:{MovementId}");
 
     internal async Task<IQueryable<StockMovement>> ApplyAsync(IApplicationDbContext db, CancellationToken cancellationToken)
     {
@@ -39,7 +41,9 @@ public sealed record StockMovementFilter(
                         && (From == null || m.Date >= From)
                         && (To == null || m.Date <= To)
                         && (Source == null || m.Source == Source)
-                        && (SupplierId == null || m.SupplierId == SupplierId));
+                        && (SupplierId == null || m.SupplierId == SupplierId)
+                        && (DocumentNo == null || m.DocumentNo == DocumentNo)
+                        && (MovementId == null || m.Id == MovementId));
 
         if (WarehouseId is { } warehouseId)
         {
