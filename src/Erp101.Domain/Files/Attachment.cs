@@ -36,6 +36,9 @@ public sealed class Attachment : AuditableEntity
 
     public Guid? UploadedBy { get; private set; }
 
+    /// <summary>A picture is served as what its bytes are, even when the upload claimed another picture type.</summary>
+    public void UseDetectedImageType(string detected) => ContentType = detected;
+
     /// <summary>A1 to A3 and I1, I2 (the shape; that the owner exists and the count is the handler's). <paramref name="id"/> is only given by tests.</summary>
     public static Result<Attachment> Create(
         AttachmentOwnerType ownerType,
@@ -92,7 +95,10 @@ public sealed class Attachment : AuditableEntity
         attachment.SubKey = subKey;
         attachment.Kind = kind;
         attachment.FileName = name.Value;
-        attachment.ContentType = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType.Trim()[..Math.Min(contentType.Trim().Length, ContentTypeMaxLength)];
+        // Never the client's text: a picture gets its allowed type, everything else the type of its extension.
+        attachment.ContentType = kind == AttachmentKind.Image
+            ? AttachmentRules.CanonicalImageType(contentType)!
+            : AttachmentRules.ContentTypeFor(name.Value);
         attachment.Size = size;
         attachment.UploadedBy = uploadedBy;
         attachment.StorageKey = $"{JsonNamingPolicy.KebabCaseLower.ConvertName(ownerType.ToString())}/{ownerId}/{attachment.Id}";

@@ -23,13 +23,56 @@ public static class AttachmentRules
 
     private static readonly string[] ImageContentTypes = ["image/png", "image/jpeg", "image/webp"];
 
+    /// <summary>The only types a file is ever served as. Anything else (html, svg, CAD files) is a plain byte stream.</summary>
+    private static readonly Dictionary<string, string> ContentTypes = new()
+    {
+        ["pdf"] = "application/pdf",
+        ["docx"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ["xlsx"] = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ["png"] = "image/png",
+        ["jpg"] = "image/jpeg",
+        ["jpeg"] = "image/jpeg",
+        ["webp"] = "image/webp",
+    };
+
+    public const string GenericContentType = "application/octet-stream";
+
+    /// <summary>How many first bytes <see cref="DetectImageType"/> needs.</summary>
+    public const int ImageHeadLength = 12;
+
+    /// <summary>The type of a file by its extension. The uploader's own claim is never used.</summary>
+    public static string ContentTypeFor(string fileName) => ContentTypes.GetValueOrDefault(ExtensionOf(fileName), GenericContentType);
+
+    /// <summary>For a value stored before types were canonical: the allowed picture type before any ';', or null.</summary>
+    public static string? CanonicalImageType(string contentType)
+    {
+        var bare = contentType.Split(';')[0].Trim();
+        return ImageContentTypes.FirstOrDefault(t => t.Equals(bare, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The picture type the first bytes really are (png, jpeg or webp), or null.</summary>
+    public static string? DetectImageType(ReadOnlySpan<byte> head)
+    {
+        if (head.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
+        {
+            return "image/png";
+        }
+
+        if (head.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]))
+        {
+            return "image/jpeg";
+        }
+
+        return head.Length >= ImageHeadLength && head.StartsWith("RIFF"u8) && head[8..ImageHeadLength].SequenceEqual("WEBP"u8) ? "image/webp" : null;
+    }
+
     public static IReadOnlyList<string> AllowedExtensions(AttachmentKind kind) => Extensions[kind];
 
     /// <summary>I2: the size limit of a kind; pictures are capped at <see cref="MaxImageBytes"/> and never exceed the general limit.</summary>
     public static long MaxBytesFor(AttachmentKind kind, long configuredMax) => kind == AttachmentKind.Image ? Math.Min(MaxImageBytes, configuredMax) : configuredMax;
 
-    /// <summary>I1: the picture content types we serve back (no svg, no gif).</summary>
-    public static bool IsImageContentType(string contentType) => ImageContentTypes.Contains(contentType.Split(';')[0].Trim(), StringComparer.OrdinalIgnoreCase);
+    /// <summary>I1: the picture content types we serve back (no svg, no gif). The whole value must match: no parameters.</summary>
+    public static bool IsImageContentType(string contentType) => ImageContentTypes.Contains(contentType.Trim(), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The name trimmed, or an error when it is empty, too long, or holds a path separator or a control character (A2).</summary>
     public static Result<string> CleanName(string fileName)

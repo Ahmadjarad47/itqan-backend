@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Erp101.Application.Features.Files.Attachments.Commands.UploadAttachment;
 
 internal sealed class UploadAttachmentCommandHandler(
-    IApplicationDbContext db, IUnitOfWork unitOfWork, IFileStorage storage, FileLimits limits, IUserContext user, IAccessService access)
+    IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks, IFileStorage storage, FileLimits limits, IUserContext user, IAccessService access)
     : ICommandHandler<UploadAttachmentCommand, AttachmentResponse>
 {
     public async ValueTask<Result<AttachmentResponse>> Handle(UploadAttachmentCommand command, CancellationToken cancellationToken)
@@ -38,29 +38,44 @@ internal sealed class UploadAttachmentCommandHandler(
             return created.Error; // A1, A2, A3
         }
 
+        // The bytes go up first, so no transaction stays open for the length of an upload.
         var attachment = created.Value;
-        var count = await db.Attachments.CountAsync(
-            a => a.OwnerType == command.OwnerType && a.OwnerId == command.OwnerId && a.SubKey == command.SubKey && a.Kind != AttachmentKind.Image, cancellationToken); // spec 10, I7
-        if (count >= AttachmentRules.MaxPerOwner)
-        {
-            return FileErrors.TooMany; // A2
-        }
-
         var stored = await storage.PutAsync(attachment.StorageKey, command.Content, attachment.ContentType, cancellationToken);
         if (stored.IsFailure)
         {
             return stored.Error; // A7
         }
 
+        Result saved;
         try
         {
-            db.Attachments.Add(attachment);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
+            saved = await unitOfWork.InTransactionAsync(async token =>
+            {
+                // Uploads to one record take turns, so two of them cannot both see room for one more file.
+                await locks.LockAsync("files:owner", command.OwnerId, token);
+                var count = await db.Attachments.CountAsync(
+                    a => a.OwnerType == command.OwnerType && a.OwnerId == command.OwnerId && a.SubKey == command.SubKey && a.Kind != AttachmentKind.Image,
+                    token); // spec 10, I7
+                if (count >= AttachmentRules.MaxPerOwner)
+                {
+                    return Result.Failure(FileErrors.TooMany); // A2
+                }
+
+                db.Attachments.Add(attachment);
+                await unitOfWork.SaveChangesAsync(token);
+                return Result.Success();
+            }, cancellationToken);
         }
         catch
         {
             await storage.DeleteAsync(attachment.StorageKey, CancellationToken.None); // A3: no object without its row
             throw;
+        }
+
+        if (saved.IsFailure)
+        {
+            await storage.DeleteAsync(attachment.StorageKey, CancellationToken.None);
+            return saved.Error;
         }
 
         return attachment.ToResponse(await AttachmentMapping.UploaderNamesAsync(db, [attachment], cancellationToken));

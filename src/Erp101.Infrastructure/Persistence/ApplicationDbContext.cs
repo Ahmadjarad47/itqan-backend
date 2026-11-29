@@ -72,20 +72,27 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<Attachment> Attachments => Set<Attachment>();
 
+    private readonly List<Func<Task>> _afterCommit = [];
+
+    /// <summary>Queues a side effect of the running transaction (see <c>AfterCommitInterceptor</c>).</summary>
+    internal void RunAfterCommit(Func<Task> work) => _afterCommit.Add(work);
+
     public async Task<TResult> InTransactionAsync<TResult>(
         Func<CancellationToken, Task<TResult>> work, CancellationToken cancellationToken = default)
         where TResult : Result
     {
         // The retrying execution strategy only allows a transaction that it can re-run as a whole.
-        return await Database.CreateExecutionStrategy().ExecuteAsync(async token =>
+        var outcome = await Database.CreateExecutionStrategy().ExecuteAsync(async token =>
         {
             ChangeTracker.Clear();
+            _afterCommit.Clear();
             await using var transaction = await Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
 
             var result = await work(token);
             if (result.IsFailure)
             {
                 await transaction.RollbackAsync(token);
+                _afterCommit.Clear();
                 return result;
             }
 
@@ -102,6 +109,16 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
             return result;
         }, cancellationToken);
+
+        // The transaction is closed here, so the side effects can query the database again.
+        var pending = _afterCommit.ToList();
+        _afterCommit.Clear();
+        foreach (var effect in pending)
+        {
+            await effect();
+        }
+
+        return outcome;
     }
 
     protected override void OnModelCreating(ModelBuilder builder)

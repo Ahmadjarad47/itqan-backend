@@ -17,6 +17,7 @@ internal sealed class DownloadAttachmentEndpoint : IEndpoint
 
                 // A5: always a download, never rendered by the browser.
                 response.Headers["X-Content-Type-Options"] = "nosniff";
+                response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
                 return Results.File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
             })
             .WithTags(FilesTags.Files)

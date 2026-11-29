@@ -20,6 +20,9 @@ public static class FileErrors
     /// <summary>Spec 10, I1: a picture must be png, jpeg or webp.</summary>
     public static readonly Error ContentTypeNotAllowed = Error.Validation("File.ContentTypeNotAllowed", "نوع محتوى الصورة غير مسموح. المسموح: png، jpeg، webp.");
 
+    /// <summary>The bytes are not a png, jpeg or webp picture, whatever the upload claims.</summary>
+    public static readonly Error ContentMismatch = Error.Validation("File.ContentMismatch", "محتوى الملف ليس صورة png أو jpeg أو webp.");
+
     /// <summary>Spec 10, I3: pictures are set and removed through the component, never as plain files.</summary>
     public static readonly Error UseImageEndpoint = Error.Validation("File.UseImageEndpoint", "صور المكوّنات تُرفع وتُحذف من رابط صورة المكوّن.");
 

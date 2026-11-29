@@ -1,6 +1,7 @@
 using Erp101.Application.Abstractions.Storage;
 using Erp101.Domain.Files;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.Logging;
 
 namespace Erp101.Infrastructure.Persistence.Interceptors;
@@ -13,7 +14,13 @@ public sealed class AttachmentObjectsInterceptor(IFileStorage storage, ILogger<A
     : AfterCommitInterceptor<string>
 {
     protected override IEnumerable<string> Collect(DbContext context) =>
-        context.ChangeTracker.Entries<Attachment>().Where(e => e.State == EntityState.Deleted).Select(e => e.Entity.StorageKey);
+        context.ChangeTracker.Entries<Attachment>().Where(IsBeingDeleted).Select(e => e.Entity.StorageKey);
+
+    // SoftDeleteInterceptor runs first, so a removed row arrives here as an update that sets IsDeleted. The row stays (the
+    // record of who uploaded what), the bytes go.
+    private static bool IsBeingDeleted(EntityEntry<Attachment> entry) =>
+        entry.State == EntityState.Deleted
+        || (entry.State == EntityState.Modified && entry.Entity.IsDeleted && entry.Property(a => a.IsDeleted).OriginalValue is false);
 
     protected override async Task RunAsync(DbContext context, IReadOnlyList<string> work, CancellationToken cancellationToken)
     {
