@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Erp101.Application.Abstractions.Authentication;
 using Erp101.Application.Abstractions.Caching;
 using Erp101.Application.Abstractions.Data;
@@ -14,6 +15,7 @@ using Erp101.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using StackExchange.Redis;
 
 namespace Erp101.Infrastructure;
@@ -22,8 +24,10 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        var database = configuration.GetConnectionString("Database")
-            ?? throw new InvalidOperationException("Connection string 'Database' is not configured.");
+        var database = WithPoolLimit(
+            configuration.GetConnectionString("Database")
+                ?? throw new InvalidOperationException("Connection string 'Database' is not configured."),
+            configuration.GetValue("Database:MaxPoolSize", DefaultMaxPoolSize));
         var cache = configuration.GetConnectionString("Cache")
             ?? throw new InvalidOperationException("Connection string 'Cache' is not configured.");
 
@@ -52,6 +56,24 @@ public static class DependencyInjection
             .AddRedis(cache, name: "redis");
 
         return services;
+    }
+
+    private const int DefaultMaxPoolSize = 50;
+
+    /// <summary>
+    /// Npgsql's own pool limit (100) is more than a default PostgreSQL gives the app (100 minus the reserved slots), so under load
+    /// connections get refused and retried. With a lower limit, requests wait for a free connection instead. A limit written in the
+    /// connection string wins. Keep (API instances × limit) under max_connections.
+    /// </summary>
+    private static string WithPoolLimit(string connectionString, int maxPoolSize)
+    {
+        var keys = new DbConnectionStringBuilder { ConnectionString = connectionString };
+        if (keys.ContainsKey("Maximum Pool Size") || keys.ContainsKey("Max Pool Size") || keys.ContainsKey("MaxPoolSize"))
+        {
+            return connectionString;
+        }
+
+        return new NpgsqlConnectionStringBuilder(connectionString) { MaxPoolSize = maxPoolSize }.ConnectionString;
     }
 
     private static void AddPersistence(IServiceCollection services, string connectionString)
