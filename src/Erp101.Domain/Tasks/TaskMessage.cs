@@ -6,7 +6,7 @@ namespace Erp101.Domain.Tasks;
 /// A chat message inside a task. Chat lives outside the task's aggregate (T9): posting never changes the task's version,
 /// so the manager and the assignee can talk while either is editing the task.
 /// </summary>
-public sealed class TaskMessage : Entity
+public sealed class TaskMessage : Entity, IAuditExempt
 {
     public const int TextMaxLength = 2000;
 

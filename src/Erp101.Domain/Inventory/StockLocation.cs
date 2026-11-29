@@ -6,7 +6,7 @@ namespace Erp101.Domain.Inventory;
 /// Quantity of a card on one shelf (or loose in a warehouse when <see cref="ShelfId"/> is null). Part of its
 /// <see cref="Material"/>: changed only by stock movements, never directly.
 /// </summary>
-public sealed class StockLocation : Entity
+public sealed class StockLocation : Entity, IAuditExempt
 {
     private StockLocation() { }
 
