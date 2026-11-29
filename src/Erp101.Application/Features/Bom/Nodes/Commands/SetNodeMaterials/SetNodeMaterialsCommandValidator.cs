@@ -1,3 +1,4 @@
+using Erp101.Application.Common.Validation;
 using FluentValidation;
 
 namespace Erp101.Application.Features.Bom.Nodes.Commands.SetNodeMaterials;
@@ -12,7 +13,7 @@ internal sealed class SetNodeMaterialsCommandValidator : AbstractValidator<SetNo
         RuleForEach(c => c.Materials).ChildRules(m =>
         {
             m.RuleFor(x => x.MaterialId).NotEmpty();
-            m.RuleFor(x => x.Quantity).GreaterThan(0).WithMessage("الكمية يجب أن تكون أكبر من صفر.");
+            m.RuleFor(x => x.Quantity).GreaterThan(0).WithMessage("الكمية يجب أن تكون أكبر من صفر.").WithinQuantity();
         });
     }
 }

@@ -66,7 +66,7 @@ internal static class PurchaseReceiving
         var receipt = StockMovement.Receipt(
             material.Id, warehouseId, shelfId, purchase.Quantity, purchase.UnitPrice ?? material.UnitCost, today, now, ReceiptSource.Supply,
             purchase.Number, string.Empty, null, purchase.SupplierId, purchase.Id);
-        var posted = StockPosting.Post(material, history, [receipt]);
+        var posted = StockPosting.Post(material, history, [receipt], StockDates.LatestToday(now));
         if (posted.IsFailure)
         {
             return posted.Error;

@@ -32,7 +32,7 @@ internal sealed class RecordAdjustmentCommandHandler(IApplicationDbContext db, I
 
         var adjustment = StockMovement.Adjustment(
             material.Id, command.WarehouseId, command.ShelfId, difference, material.UnitCost, command.Date, time.GetUtcNow(), command.Reference);
-        var posted = StockPosting.Post(material, history, [adjustment]); // S5
+        var posted = StockPosting.Post(material, history, [adjustment], StockDates.LatestToday(time.GetUtcNow())); // S5
         if (posted.IsFailure)
         {
             return posted.Error;

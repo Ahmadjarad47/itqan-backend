@@ -1,3 +1,5 @@
+using Erp101.Application.Common.Validation;
+using Erp101.Domain.Common;
 using Erp101.Domain.Production;
 using FluentValidation;
 
@@ -16,10 +18,10 @@ internal static class OperationRules
         rule.MaximumLength(RoutingOperation.SubcontractorMaxLength);
 
     public static IRuleBuilderOptions<T, decimal> NotNegative<T>(this IRuleBuilder<T, decimal> rule) =>
-        rule.GreaterThanOrEqualTo(0).WithMessage("القيمة لا يمكن أن تكون سالبة.");
+        rule.GreaterThanOrEqualTo(0).WithMessage("القيمة لا يمكن أن تكون سالبة.").LessThanOrEqualTo(Limits.MaxPrice);
 
     public static IRuleBuilderOptions<T, decimal?> NotNegative<T>(this IRuleBuilder<T, decimal?> rule) =>
-        rule.GreaterThanOrEqualTo(0).WithMessage("القيمة لا يمكن أن تكون سالبة.");
+        rule.GreaterThanOrEqualTo(0).WithMessage("القيمة لا يمكن أن تكون سالبة.").LessThanOrEqualTo(Limits.MaxPrice);
 
     public static IRuleBuilderOptions<T, int> Sequence<T>(this IRuleBuilder<T, int> rule) =>
         rule.GreaterThanOrEqualTo(1).WithMessage("رقم التسلسل يجب أن يكون 1 على الأقل.");
@@ -36,6 +38,6 @@ internal static class OperationRules
         {
             input.RuleFor(i => i.Kind).IsInEnum();
             input.RuleFor(i => i.RefId).NotEmpty();
-            input.RuleFor(i => i.Quantity).GreaterThan(0).WithMessage("كمية المُدخل يجب أن تكون أكبر من صفر.");
+            input.RuleFor(i => i.Quantity).GreaterThan(0).WithMessage("كمية المُدخل يجب أن تكون أكبر من صفر.").WithinQuantity();
         });
 }

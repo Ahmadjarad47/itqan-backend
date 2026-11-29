@@ -1,3 +1,4 @@
+using Erp101.Application.Common.Validation;
 using Erp101.Application.Features.Production.Operations.Common;
 using FluentValidation;
 
@@ -24,7 +25,7 @@ internal sealed class UpdateOperationCommandValidator : AbstractValidator<Update
         RuleForEach(c => c.Consumables).ChildRules(c =>
         {
             c.RuleFor(x => x.MaterialId).NotEmpty();
-            c.RuleFor(x => x.Quantity).GreaterThan(0).WithMessage("كمية المستهلك يجب أن تكون أكبر من صفر.");
+            c.RuleFor(x => x.Quantity).GreaterThan(0).WithMessage("كمية المستهلك يجب أن تكون أكبر من صفر.").WithinQuantity();
         });
     }
 }

@@ -66,7 +66,7 @@ internal sealed class IssueRequisitionCommandHandler(IApplicationDbContext db, I
             var movement = StockMovement.Outgoing(
                 card.Material.Id, StockMovementType.Issue, issue.WarehouseId, issue.ShelfId, issue.Quantity, command.Date, now,
                 requisition.Number, $"طلب احتياج {requisition.Number}", issue.SellPrice, requisition.Id); // Q7
-            var posted = StockPosting.Post(card.Material, card.History, [movement]);
+            var posted = StockPosting.Post(card.Material, card.History, [movement], StockDates.LatestToday(time.GetUtcNow()));
             if (posted.IsFailure)
             {
                 return posted.Error;

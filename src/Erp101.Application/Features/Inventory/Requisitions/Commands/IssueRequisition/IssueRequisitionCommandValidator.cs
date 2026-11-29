@@ -1,3 +1,4 @@
+using Erp101.Application.Common.Validation;
 using FluentValidation;
 
 namespace Erp101.Application.Features.Inventory.Requisitions.Commands.IssueRequisition;
@@ -14,8 +15,8 @@ internal sealed class IssueRequisitionCommandValidator : AbstractValidator<Issue
         {
             line.RuleFor(l => l.LineId).NotEmpty();
             line.RuleFor(l => l.WarehouseId).NotEmpty();
-            line.RuleFor(l => l.Quantity).GreaterThanOrEqualTo(0).WithMessage("كمية الصرف لا يمكن أن تكون سالبة.");
-            line.RuleFor(l => l.SellPrice).GreaterThanOrEqualTo(0).WithMessage("السعر لا يمكن أن يكون سالباً.");
+            line.RuleFor(l => l.Quantity).GreaterThanOrEqualTo(0).WithMessage("كمية الصرف لا يمكن أن تكون سالبة.").WithinQuantity();
+            line.RuleFor(l => l.SellPrice).GreaterThanOrEqualTo(0).WithMessage("السعر لا يمكن أن يكون سالباً.").WithinPrice();
         });
     }
 }

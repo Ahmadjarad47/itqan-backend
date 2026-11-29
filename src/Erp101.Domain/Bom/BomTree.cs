@@ -1,3 +1,5 @@
+using Erp101.Domain.Common;
+
 namespace Erp101.Domain.Bom;
 
 /// <summary>
@@ -82,7 +84,45 @@ public sealed class BomTree
     }
 
     /// <summary>Units of this node in one end product: the product of the quantities along the path, without the root.</summary>
-    public decimal QuantityPerEndProduct(Guid id) => Path(id).Skip(1).Aggregate(1m, (total, node) => total * node.Quantity);
+    /// <remarks>Never above <see cref="Limits.MaxQuantity"/>: changes that would exceed it are refused, and a tree saved
+    /// before that rule is cut to it instead of overflowing.</remarks>
+    public decimal QuantityPerEndProduct(Guid id) =>
+        Path(id).Skip(1).Aggregate(1m, (total, node) => Math.Min(total * node.Quantity, Limits.MaxQuantity));
+
+    /// <summary>
+    /// Whether a child of <paramref name="parentId"/> with this quantity, or anything below it, would need more than
+    /// <see cref="Limits.MaxQuantity"/> units per end product. <paramref name="nodeId"/> is null for a new child.
+    /// </summary>
+    public bool ExceedsQuantityLimit(Guid parentId, decimal quantity, Guid? nodeId)
+    {
+        var start = QuantityPerEndProduct(parentId) * quantity;
+        if (start > Limits.MaxQuantity)
+        {
+            return true;
+        }
+
+        var pending = new Stack<(Guid Id, decimal Units)>();
+        if (nodeId is { } id)
+        {
+            pending.Push((id, start));
+        }
+
+        while (pending.TryPop(out var current))
+        {
+            foreach (var child in Children(current.Id))
+            {
+                var units = current.Units * child.Quantity;
+                if (units > Limits.MaxQuantity)
+                {
+                    return true;
+                }
+
+                pending.Push((child.Id, units));
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>Number of levels below the root (0 when the tree is the root alone).</summary>
     public int Depth() => Root is { } root ? Descendants(root.Id).Select(n => Level(n.Id)).DefaultIfEmpty(0).Max() : 0;

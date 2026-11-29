@@ -27,7 +27,7 @@ internal sealed class RecordReceiptCommandHandler(IApplicationDbContext db, IUni
         var receipt = StockMovement.Receipt(
             material.Id, command.WarehouseId, command.ShelfId, command.Quantity, command.UnitCost, command.Date, time.GetUtcNow(),
             command.Source, command.DocumentNo, command.Reference, command.ExpiryDate);
-        var posted = StockPosting.Post(material, history, [receipt]);
+        var posted = StockPosting.Post(material, history, [receipt], StockDates.LatestToday(time.GetUtcNow()));
         if (posted.IsFailure)
         {
             return posted.Error;

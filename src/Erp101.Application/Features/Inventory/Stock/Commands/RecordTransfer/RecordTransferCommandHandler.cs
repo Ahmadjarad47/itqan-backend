@@ -39,7 +39,7 @@ internal sealed class RecordTransferCommandHandler(IApplicationDbContext db, IUn
             StockMovement.TransferLeg(material.Id, transferId, command.FromWarehouseId, command.FromShelfId, -command.Quantity, command.Date, now, command.Reference),
             StockMovement.TransferLeg(material.Id, transferId, command.ToWarehouseId, command.ToShelfId, command.Quantity, command.Date, now, command.Reference),
         ];
-        var posted = StockPosting.Post(material, history, legs); // S2 on the out leg, S6
+        var posted = StockPosting.Post(material, history, legs, StockDates.LatestToday(time.GetUtcNow())); // S2 on the out leg, S6
         if (posted.IsFailure)
         {
             return posted.Error;

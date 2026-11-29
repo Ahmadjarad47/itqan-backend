@@ -48,7 +48,7 @@ internal sealed class CreateMaterialCommandHandler(IApplicationDbContext db, IUn
             .Select(o => StockMovement.Receipt(
                 material.Id, o.WarehouseId, o.ShelfId, o.Quantity, o.UnitCost, today, now, ReceiptSource.Opening, string.Empty, OpeningReference, o.ExpiryDate))
             .ToList();
-        var posted = StockPosting.Post(material, [], opening);
+        var posted = StockPosting.Post(material, [], opening, StockDates.LatestToday(time.GetUtcNow()));
         if (posted.IsFailure)
         {
             return posted.Error;

@@ -7,6 +7,8 @@ namespace Erp101.Application.Features.Inventory.Requisitions.Common;
 
 internal static class RequisitionChecks
 {
+    private const int MaxSequenceDigits = 9;
+
     /// <summary>The department, project, warehouse and every line's card exist.</summary>
     public static async Task<Result> ReferencesExistAsync(IApplicationDbContext db, RequisitionData data, CancellationToken cancellationToken)
     {
@@ -36,7 +38,18 @@ internal static class RequisitionChecks
     {
         var prefix = $"MR-{year}-";
         var numbers = await db.Requisitions.Where(r => r.Number.StartsWith(prefix)).Select(r => r.Number).ToListAsync(cancellationToken);
-        var highest = numbers.Select(n => int.TryParse(n[prefix.Length..], out var value) ? value : 0).DefaultIfEmpty(0).Max();
-        return $"{prefix}{highest + 1:000}";
+        // A paper number may look like a system one. Absurdly long suffixes are ignored, so none can overflow the count,
+        // and numbers already taken are skipped, so none can block it.
+        var taken = numbers.ToHashSet(StringComparer.Ordinal);
+        var next = numbers
+            .Select(n => n[prefix.Length..] is { Length: <= MaxSequenceDigits } suffix && long.TryParse(suffix, out var value) && value > 0 ? value : 0)
+            .DefaultIfEmpty(0)
+            .Max() + 1;
+        while (taken.Contains($"{prefix}{next:000}"))
+        {
+            next++;
+        }
+
+        return $"{prefix}{next:000}";
     }
 }

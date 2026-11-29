@@ -93,7 +93,7 @@ public static class InventorySeeder
 
     private static void Post(Material material, List<StockMovement> history, StockMovement movement)
     {
-        var posted = StockPosting.Post(material, history, [movement]);
+        var posted = StockPosting.Post(material, history, [movement], StockDates.LatestToday(DateTimeOffset.UtcNow));
         if (posted.IsFailure)
         {
             throw new InvalidOperationException($"Demo seed movement refused: {posted.Error.Description}");

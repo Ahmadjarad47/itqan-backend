@@ -20,6 +20,11 @@ internal static class OperationCompletion
     public static async Task<Result> SetCompletedAsync(
         IApplicationDbContext db, RoutingOperation operation, decimal lotSize, bool completed, DateOnly? actualFinish, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        if (completed && actualFinish > StockDates.LatestToday(now))
+        {
+            return StockErrors.FutureDate; // it dates the consumption movements
+        }
+
         operation.SetCompleted(completed, actualFinish, DateOnly.FromDateTime(now.UtcDateTime));
         if (!operation.Completed || operation.ConsumablesPosted || operation.Consumables.Count == 0)
         {
@@ -58,7 +63,7 @@ internal static class OperationCompletion
             var movements = legs
                 .Select(leg => StockMovement.Consumption(material.Id, operation.Id, leg.WarehouseId, leg.ShelfId, leg.Quantity, date, now, reference))
                 .ToList();
-            var posted = StockPosting.Post(material, history, movements);
+            var posted = StockPosting.Post(material, history, movements, StockDates.LatestToday(now));
             if (posted.IsFailure)
             {
                 return posted.Error;

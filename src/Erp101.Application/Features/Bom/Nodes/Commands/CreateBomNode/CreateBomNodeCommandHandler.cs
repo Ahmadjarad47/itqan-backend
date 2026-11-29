@@ -26,6 +26,11 @@ internal sealed class CreateBomNodeCommandHandler(IApplicationDbContext db, IUni
             return BomNodeErrors.TooDeep;
         }
 
+        if (tree.ExceedsQuantityLimit(parent.Id, command.Quantity, nodeId: null))
+        {
+            return BomNodeErrors.QuantityTooLarge;
+        }
+
         var code = string.IsNullOrWhiteSpace(command.Code)
             ? await BomNodeChecks.SuggestChildCodeAsync(db, parent, cancellationToken)
             : command.Code.Trim();

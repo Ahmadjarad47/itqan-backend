@@ -10,6 +10,7 @@ public sealed record McdmMatrix(IReadOnlyList<McdmCriterion> Criteria, IReadOnly
 {
     public const int MaxScore = 10;
     public const int MaxCriteria = 12;
+    public const decimal MaxWeight = 1000;
 
     /// <summary>Price 35, quality 30, delivery time 20, supplier reliability 15; no scores yet.</summary>
     public static McdmMatrix Default { get; } = new(
@@ -24,7 +25,8 @@ public sealed record McdmMatrix(IReadOnlyList<McdmCriterion> Criteria, IReadOnly
     /// <summary>Score = Σ(weight × score/10) / Σweights × 100, ranked best first. A missing score counts as 0.</summary>
     public IReadOnlyList<McdmScore> Evaluate(IEnumerable<Guid> quoteIds)
     {
-        var totalWeight = Criteria.Sum(c => c.Weight);
+        // Weights saved before there was a maximum are cut to it, so an old row cannot overflow every read.
+        var totalWeight = Criteria.Sum(c => Capped(c.Weight));
         if (totalWeight <= 0)
         {
             totalWeight = 1;
@@ -34,13 +36,15 @@ public sealed record McdmMatrix(IReadOnlyList<McdmCriterion> Criteria, IReadOnly
             .Select(id =>
             {
                 var row = Scores.GetValueOrDefault(id);
-                var weighted = Criteria.Sum(c => c.Weight * ((row?.GetValueOrDefault(c.Id) ?? 0) / (decimal)MaxScore));
+                var weighted = Criteria.Sum(c => Capped(c.Weight) * ((row?.GetValueOrDefault(c.Id) ?? 0) / (decimal)MaxScore));
                 return (QuoteId: id, Score: Math.Round(weighted / totalWeight * 100, 2));
             })
             .ToList();
 
         return [.. scored.Select(s => new McdmScore(s.QuoteId, s.Score, 1 + scored.Count(o => o.Score > s.Score)))];
     }
+
+    private static decimal Capped(decimal weight) => Math.Clamp(weight, 0, MaxWeight);
 
     /// <summary>R8: at least one criterion, unique ids, weights above zero, integer scores 0 to 10 for known quotes and criteria.</summary>
     public Result Validate(IReadOnlySet<Guid> quoteIds)
@@ -61,9 +65,9 @@ public sealed record McdmMatrix(IReadOnlyList<McdmCriterion> Criteria, IReadOnly
             return PurchaseErrors.McdmInvalid("رموز المعايير يجب أن تكون فريدة.");
         }
 
-        if (Criteria.Any(c => c.Weight <= 0))
+        if (Criteria.Any(c => c.Weight is <= 0 or > MaxWeight))
         {
-            return PurchaseErrors.McdmInvalid("وزن كل معيار يجب أن يكون أكبر من صفر.");
+            return PurchaseErrors.McdmInvalid($"وزن كل معيار أكبر من صفر وحتى {MaxWeight}.");
         }
 
         var known = Criteria.Select(c => c.Id).ToHashSet();
