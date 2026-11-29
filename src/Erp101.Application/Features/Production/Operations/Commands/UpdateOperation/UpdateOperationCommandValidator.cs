@@ -1,3 +1,4 @@
+using Erp101.Domain.Production;
 using Erp101.Application.Common.Validation;
 using Erp101.Application.Features.Production.Operations.Common;
 using FluentValidation;
@@ -19,9 +20,9 @@ internal sealed class UpdateOperationCommandValidator : AbstractValidator<Update
         RuleFor(c => c.PlannedHours).NotNegative();
         RuleFor(c => c.SetupMinutes).NotNegative();
         RuleFor(c => c.RunMinutesPerUnit).NotNegative();
-        RuleFor(c => c.Inputs).NotNull();
+        RuleFor(c => c.Inputs).NotNull().Must(list => list.Count <= RoutingOperation.MaxItems).WithMessage($"لا تتجاوز المدخلات {RoutingOperation.MaxItems}.");
         RuleForEach(c => c.Inputs).OperationInputs();
-        RuleFor(c => c.Consumables).NotNull();
+        RuleFor(c => c.Consumables).NotNull().Must(list => list.Count <= RoutingOperation.MaxItems).WithMessage($"لا تتجاوز المستهلكات {RoutingOperation.MaxItems}.");
         RuleForEach(c => c.Consumables).ChildRules(c =>
         {
             c.RuleFor(x => x.MaterialId).NotEmpty();

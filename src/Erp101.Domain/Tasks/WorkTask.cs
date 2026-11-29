@@ -14,6 +14,7 @@ public sealed class WorkTask : AuditableEntity
     public const int TitleMaxLength = 200;
     public const int TextMaxLength = 2000;
     public const int NotesMaxLength = 1000;
+    public const int MaxProgressEntries = 500;
 
     private readonly List<TaskProgressEntry> _progress = [];
     private readonly List<TaskEvent> _history = [];
@@ -156,6 +157,11 @@ public sealed class WorkTask : AuditableEntity
         if (Status != WorkTaskStatus.Active)
         {
             return TaskErrors.NotActive;
+        }
+
+        if (_progress.Count >= MaxProgressEntries)
+        {
+            return TaskErrors.TooMuchProgress;
         }
 
         _progress.Add(new TaskProgressEntry(Id, at, completedQuantity, qualityOk, note));

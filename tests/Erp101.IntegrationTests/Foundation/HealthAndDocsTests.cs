@@ -26,9 +26,10 @@ public sealed class HealthAndDocsTests(ApiFactory factory)
             b.UseSetting("ConnectionStrings:Cache", "localhost:1,abortConnect=false,connectTimeout=500"));
         using var client = redisDown.CreateClient();
 
-        var response = await client.GetAsync(new Uri("/health", UriKind.Relative));
+        var response = await client.GetAsync(new Uri("/health/ready", UriKind.Relative));
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(new Uri("/health", UriKind.Relative))).StatusCode); // liveness only
     }
 
     [Fact]

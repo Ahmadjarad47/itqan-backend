@@ -22,20 +22,19 @@ internal sealed record InventoryData(IReadOnlyList<Material> Materials, IReadOnl
             return null;
         }
 
+        var children = Parents.ToLookup(p => p.Value, p => p.Key);
         var ids = new HashSet<Guid> { root };
-        bool added;
-        do
+        var pending = new Queue<Guid>([root]);
+        while (pending.TryDequeue(out var current))
         {
-            added = false;
-            foreach (var (id, parent) in Parents)
+            foreach (var child in children[current])
             {
-                if (parent is { } p && ids.Contains(p) && ids.Add(id))
+                if (ids.Add(child))
                 {
-                    added = true;
+                    pending.Enqueue(child);
                 }
             }
         }
-        while (added);
 
         return ids;
     }

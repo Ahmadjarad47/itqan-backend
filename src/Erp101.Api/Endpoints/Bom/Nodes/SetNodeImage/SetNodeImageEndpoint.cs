@@ -20,6 +20,7 @@ internal sealed class SetNodeImageEndpoint : IEndpoint
                 return (await sender.Send(command, ct)).ToETagResult(http.Response, n => n.Version);
             })
             .DisableAntiforgery()
+            .WithMetadata(new BodyLimit(app.ServiceProvider.GetRequiredService<UploadLimit>().MaxBytes))
             .RequireAuthorization(Permissions.BomEdit)
             .WithTags(BomTags.Nodes)
             .WithSummary("Set or replace the component's picture (If-Match)")

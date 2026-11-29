@@ -11,6 +11,7 @@ internal sealed class GetMaterialLedgerEndpoint : IEndpoint
         app.MapGet("materials/{id:guid}/ledger", async (Guid id, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new GetMaterialLedgerQuery(id), ct)).ToHttpResult())
             .RequireAuthorization(Permissions.InventoryView)
+            .RequireRateLimiting(RateLimits.Heavy)
             .WithTags(InventoryTags.Materials)
             .WithSummary("دفتر الصنف")
             .WithDescription("الحركات من الأقدم مع الرصيد والتكلفة والقيمة بعد كل حركة، والدفعات الباقية مع تواريخ صلاحيتها.");

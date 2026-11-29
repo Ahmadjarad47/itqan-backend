@@ -9,6 +9,7 @@ namespace Erp101.Domain.Tasks;
 public sealed class TaskMessage : Entity, IAuditExempt
 {
     public const int TextMaxLength = 2000;
+    public const int MaxPerTask = 5000;
 
     private TaskMessage() { }
 

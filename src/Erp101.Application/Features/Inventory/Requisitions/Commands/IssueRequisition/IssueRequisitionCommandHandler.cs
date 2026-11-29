@@ -30,7 +30,7 @@ internal sealed class IssueRequisitionCommandHandler(IApplicationDbContext db, I
         }
 
         var now = time.GetUtcNow();
-        var cards = new Dictionary<Guid, (Material Material, List<StockMovement> History)>();
+        var cards = new Dictionary<Guid, (Material Material, List<StockMovement> History, List<StockMovement> Issues)>();
         foreach (var issue in command.Lines.Where(l => l.Quantity > 0))
         {
             var line = requisition.Lines.FirstOrDefault(l => l.Id == issue.LineId);
@@ -53,11 +53,18 @@ internal sealed class IssueRequisitionCommandHandler(IApplicationDbContext db, I
             if (!cards.TryGetValue(line.MaterialId, out var card))
             {
                 var (material, history) = await StockLoader.LoadAsync(db, line.MaterialId, cancellationToken);
-                card = (material!, history.ToList());
+                if (material is null)
+                {
+                    return RequisitionErrors.MaterialNotFound;
+                }
+
+                card = (material, history.ToList(), []);
                 cards[line.MaterialId] = card;
             }
 
-            var available = card.Material.QuantityAt(issue.WarehouseId, issue.ShelfId);
+            // Nothing is posted yet, so what earlier lines take from the same place is subtracted here.
+            var available = card.Material.QuantityAt(issue.WarehouseId, issue.ShelfId)
+                + card.Issues.Where(m => m.WarehouseId == issue.WarehouseId && m.ShelfId == issue.ShelfId).Sum(m => m.Quantity);
             if (available < issue.Quantity)
             {
                 return StockErrors.InsufficientFor(card.Material.Name, available, issue.Quantity); // Q6, S2: nothing is saved
@@ -66,14 +73,18 @@ internal sealed class IssueRequisitionCommandHandler(IApplicationDbContext db, I
             var movement = StockMovement.Outgoing(
                 card.Material.Id, StockMovementType.Issue, issue.WarehouseId, issue.ShelfId, issue.Quantity, command.Date, now,
                 requisition.Number, $"طلب احتياج {requisition.Number}", issue.SellPrice, requisition.Id); // Q7
-            var posted = StockPosting.Post(card.Material, card.History, [movement], StockDates.LatestToday(time.GetUtcNow()));
+            card.Issues.Add(movement);
+        }
+
+        foreach (var (material, history, issues) in cards.Values)
+        {
+            var posted = StockPosting.Post(material, history, issues, StockDates.LatestToday(now));
             if (posted.IsFailure)
             {
                 return posted.Error;
             }
 
-            card.History.Add(movement);
-            db.StockMovements.Add(movement);
+            db.StockMovements.AddRange(issues);
         }
 
         requisition.MarkDelivered(command.Date);

@@ -5,6 +5,8 @@ namespace Erp101.Application.Features.Inventory.Materials.Commands.CreateMateria
 
 internal sealed class CreateMaterialCommandValidator : AbstractValidator<CreateMaterialCommand>
 {
+    private const int MaxPlaces = 50;
+
     public CreateMaterialCommandValidator()
     {
         RuleFor(c => c.Code).MaterialCode();
@@ -18,8 +20,10 @@ internal sealed class CreateMaterialCommandValidator : AbstractValidator<CreateM
         RuleFor(c => c.MarginValue).NotNegative();
         RuleFor(c => c.UnitCost).NotNegative();
         RuleFor(c => c.Notes).Notes();
-        RuleFor(c => c.Opening).NotNull();
-        RuleFor(c => c.Storage).NotNull();
+        RuleFor(c => c.Opening).NotNull()
+            .Must(list => list.Count <= MaxPlaces).WithMessage($"لا يتجاوز الرصيد الافتتاحي {MaxPlaces} مكان.");
+        RuleFor(c => c.Storage).NotNull()
+            .Must(list => list.Count <= MaxPlaces).WithMessage($"لا تتجاوز أماكن التخزين {MaxPlaces}.");
         RuleForEach(c => c.Opening).ChildRules(o =>
         {
             o.RuleFor(x => x.WarehouseId).NotEmpty();

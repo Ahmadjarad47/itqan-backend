@@ -36,6 +36,11 @@ public sealed class StockLedger
         decimal quantity = 0, value = 0, lastCost = fallbackCost;
         var rows = new List<LedgerRow>();
 
+        // Under the average method the first `revaluedLots` batches are worth `revaluedCost`; it is written into them once,
+        // at the end, instead of rewriting every batch after every outgoing movement.
+        var revaluedLots = 0;
+        decimal revaluedCost = 0;
+
         foreach (var movement in movements.OrderBy(m => m.Date).ThenBy(m => m.At))
         {
             decimal? unitPrice = null, amount = null, issuedCost = null;
@@ -59,8 +64,8 @@ public sealed class StockLedger
             {
                 var outQty = -qty;
                 var average = quantity > 0 ? value / quantity : lastCost;
-                var (fifoCost, remainingLots) = ConsumeFifo(lots, outQty);
-                lots = remainingLots;
+                var (fifoCost, emptied) = Consume(lots, outQty);
+                revaluedLots = Math.Max(0, revaluedLots - emptied);
                 var cost = method == CostMethod.Fifo ? fifoCost : outQty * average;
                 issuedCost = cost;
                 quantity = Math.Max(0, quantity - outQty);
@@ -68,8 +73,8 @@ public sealed class StockLedger
                 if (method == CostMethod.Average)
                 {
                     // Batches stay FIFO for expiry tracking but are revalued at the average cost.
-                    var revalued = quantity > 0 ? value / quantity : average;
-                    lots = [.. lots.Select(l => l with { UnitCost = revalued })];
+                    revaluedCost = quantity > 0 ? value / quantity : average;
+                    revaluedLots = lots.Count;
                 }
 
                 unitPrice = movement.SellPrice ?? cost / outQty;
@@ -79,39 +84,42 @@ public sealed class StockLedger
             rows.Add(new LedgerRow(movement, unitPrice, amount, issuedCost, quantity, quantity > 0 ? value / quantity : lastCost, Math.Round(value, 2)));
         }
 
+        for (var i = 0; i < revaluedLots; i++)
+        {
+            lots[i] = lots[i] with { UnitCost = revaluedCost };
+        }
+
         var averageCost = quantity > 0 ? value / quantity : lastCost;
         var unitCost = method == CostMethod.Fifo ? (lots.Count > 0 ? lots[0].UnitCost : lastCost) : averageCost;
         return new StockLedger(rows, quantity, value, unitCost, averageCost, lots);
     }
 
-    /// <summary>Takes <paramref name="quantity"/> from the oldest lots first; any excess is priced at the last lot's cost.</summary>
-    public static (decimal Cost, List<CostLot> Lots) ConsumeFifo(IReadOnlyList<CostLot> lots, decimal quantity)
+    /// <summary>
+    /// Takes <paramref name="quantity"/> from the oldest lots first, in place; any excess is priced at the last lot's cost.
+    /// Returns the cost and how many lots were used up. (The cost of a lot only matters to the FIFO method.)
+    /// </summary>
+    private static (decimal Cost, int Emptied) Consume(List<CostLot> lots, decimal quantity)
     {
         var remaining = quantity;
         decimal cost = 0;
-        var next = new List<CostLot>();
-        foreach (var lot in lots)
+        var lastCost = lots.Count > 0 ? lots[^1].UnitCost : 0;
+        var emptied = 0;
+        while (remaining > 0 && emptied < lots.Count)
         {
-            if (remaining <= 0)
-            {
-                next.Add(lot);
-                continue;
-            }
-
+            var lot = lots[emptied];
             var taken = Math.Min(lot.Quantity, remaining);
             cost += taken * lot.UnitCost;
             remaining -= taken;
-            if (lot.Quantity - taken > 0)
+            if (lot.Quantity > taken)
             {
-                next.Add(lot with { Quantity = lot.Quantity - taken });
+                lots[emptied] = lot with { Quantity = lot.Quantity - taken };
+                break;
             }
+
+            emptied++;
         }
 
-        if (remaining > 0)
-        {
-            cost += remaining * (lots.Count > 0 ? lots[^1].UnitCost : 0);
-        }
-
-        return (cost, next);
+        lots.RemoveRange(0, emptied);
+        return (cost + (Math.Max(0, remaining) * lastCost), emptied);
     }
 }

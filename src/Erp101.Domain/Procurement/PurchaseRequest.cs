@@ -17,6 +17,9 @@ public sealed class PurchaseRequest : AuditableEntity, ICustomizable
     public const int CorrectiveActionMaxLength = 1000;
     public const int StageCount = 10;
 
+    /// <summary>The most contacts, and the most quotes, of one request.</summary>
+    public const int MaxEntries = 50;
+
     private readonly List<PurchaseStage> _stages = [];
     private readonly List<SupplierContact> _contacts = [];
     private readonly List<SupplierQuote> _quotes = [];
@@ -174,6 +177,11 @@ public sealed class PurchaseRequest : AuditableEntity, ICustomizable
 
     public Result<SupplierContact> AddContact(Guid supplierId, DateOnly contactedAt, ContactChannel channel, DateOnly? expectedReplyDate, string note)
     {
+        if (_contacts.Count >= MaxEntries)
+        {
+            return PurchaseErrors.TooManyEntries;
+        }
+
         if (Frozen() is { } frozen)
         {
             return frozen;
@@ -230,6 +238,11 @@ public sealed class PurchaseRequest : AuditableEntity, ICustomizable
     /// <summary>R6: the supplier's contacts in this request are marked replied.</summary>
     public Result<SupplierQuote> AddQuote(Guid supplierId, QuoteData data)
     {
+        if (_quotes.Count >= MaxEntries)
+        {
+            return PurchaseErrors.TooManyEntries;
+        }
+
         if (Frozen() is { } frozen)
         {
             return frozen;

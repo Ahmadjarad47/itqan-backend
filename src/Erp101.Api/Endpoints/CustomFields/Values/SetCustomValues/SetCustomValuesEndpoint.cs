@@ -24,6 +24,8 @@ internal sealed class SetCustomValuesEndpoint : IEndpoint
                 var values = r.Values ?? new Dictionary<string, JsonElement>();
                 return (await sender.Send(new SetCustomValuesCommand(kind, id, values, version), ct)).ToETagResult(http.Response, v => v.Version);
             })
+            // The permission depends on the record, so the handler checks it; the small limit bounds what is parsed before that.
+            .WithMetadata(new BodyLimit(64 * 1024))
             .WithTags(CustomFieldsTags.Values)
             .WithSummary("Save a record's custom values (If-Match of the record)")
             .WithDescription("Body { values: { \"<definition id>\": value } }. Needs that record's edit permission (component bom.edit, supplier suppliers.manage, purchase procurement.manage, "

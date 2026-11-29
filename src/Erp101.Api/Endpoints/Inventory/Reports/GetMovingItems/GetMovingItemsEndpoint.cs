@@ -11,6 +11,7 @@ internal sealed class GetMovingItemsEndpoint : IEndpoint
         app.MapGet("inventory/reports/moving", async (ISender sender, CancellationToken ct, Guid? warehouseId = null, int days = 30, int limit = 10) =>
                 (await sender.Send(new GetMovingItemsQuery(warehouseId, days, limit), ct)).ToHttpResult())
             .RequireAuthorization(Permissions.InventoryView)
+            .RequireRateLimiting(RateLimits.Heavy)
             .WithTags(InventoryTags.Reports)
             .WithSummary("العناصر الأكثر حركة")
             .WithDescription("بأكتر عدد حركات بآخر days يوم، مع كمية الوارد والصادر. أول limit (1–100).");

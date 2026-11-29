@@ -31,6 +31,14 @@ public static class WarehouseErrors
     public static readonly Error ShelfHasStock = Error.Conflict(
         "Shelf.HasStock", "لا يمكن حذف رف عليه رصيد أو له سجل حركات. انقل الرصيد أولاً، والرف الذي له حركات يبقى للسجل.");
 
+    public static readonly Error TooManyShelves = Error.Failure(
+        "Shelf.TooMany", $"لا يتجاوز المستودع {Warehouse.MaxShelves} رف.");
+
+    public static readonly Error ShelfPrefixTooLong = Error.Validation("Shelf.PrefixTooLong", "البادئة أطول من المسموح لرموز الرفوف.");
+
+    public static readonly Error TooDeep = Error.Failure(
+        "Warehouse.TooDeep", $"لا تتجاوز تفرعات المستودعات {Warehouse.MaxDepth} مستويات.");
+
     /// <summary>W5.</summary>
     public static readonly Error InvalidShelfCount = Error.Validation(
         "Shelf.InvalidCount", $"عدد الرفوف يجب أن يكون من 1 إلى {Warehouse.MaxShelvesPerBatch}.");

@@ -8,6 +8,7 @@ internal sealed class SetNodeMaterialsCommandValidator : AbstractValidator<SetNo
     public SetNodeMaterialsCommandValidator()
     {
         RuleFor(c => c.Materials).NotNull()
+            .Must(list => list.Count <= 100).WithMessage("لا تتجاوز مواد المكوّن 100.")
             .Must(list => list.Select(m => m.MaterialId).Distinct().Count() == list.Count)
             .WithMessage("كل مادة تُذكر مرة واحدة فقط."); // P6
         RuleForEach(c => c.Materials).ChildRules(m =>

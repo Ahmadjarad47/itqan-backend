@@ -13,6 +13,10 @@ public sealed class Warehouse : AuditableEntity
     public const int AddressMaxLength = 300;
     public const int PhonesMaxLength = 100;
     public const int MaxShelvesPerBatch = 50;
+    public const int MaxShelves = 999;
+
+    /// <summary>Levels in the hierarchy, the main warehouse included.</summary>
+    public const int MaxDepth = 5;
 
     private readonly List<Shelf> _shelves = [];
 
@@ -68,6 +72,11 @@ public sealed class Warehouse : AuditableEntity
     /// <summary>W1: shelf codes are unique within the warehouse.</summary>
     public Result<Shelf> AddShelf(string code, string name, Guid? id = null)
     {
+        if (_shelves.Count >= MaxShelves)
+        {
+            return WarehouseErrors.TooManyShelves;
+        }
+
         if (HasShelfCode(code, exceptId: null))
         {
             return WarehouseErrors.ShelfCodeTaken;
@@ -87,17 +96,29 @@ public sealed class Warehouse : AuditableEntity
             return WarehouseErrors.InvalidShelfCount;
         }
 
-        var added = new List<Shelf>();
-        for (var n = 1; added.Count < count; n++)
+        if (_shelves.Count + count > MaxShelves)
+        {
+            return WarehouseErrors.TooManyShelves;
+        }
+
+        var taken = _shelves.Select(s => s.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var codes = new List<string>(count);
+        for (var n = 1; codes.Count < count; n++)
         {
             var code = $"{prefix.Trim().ToUpperInvariant()}-{n:00}";
-            if (!HasShelfCode(code, exceptId: null))
+            if (code.Length > Shelf.CodeMaxLength)
             {
-                var shelf = new Shelf(Id, code, string.Empty);
-                _shelves.Add(shelf);
-                added.Add(shelf);
+                return WarehouseErrors.ShelfPrefixTooLong;
+            }
+
+            if (taken.Add(code))
+            {
+                codes.Add(code);
             }
         }
+
+        var added = codes.ConvertAll(code => new Shelf(Id, code, string.Empty));
+        _shelves.AddRange(added);
 
         ShelvesRevision++;
         return added;

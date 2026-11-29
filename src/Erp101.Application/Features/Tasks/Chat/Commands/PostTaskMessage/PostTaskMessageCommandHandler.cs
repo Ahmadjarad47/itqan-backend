@@ -19,6 +19,12 @@ internal sealed class PostTaskMessageCommandHandler(IApplicationDbContext db, IU
             return caller.Error;
         }
 
+        // A soft cap: two messages sent at once may both get the last place, which does no harm.
+        if (await db.TaskMessages.CountAsync(m => m.TaskId == command.TaskId, cancellationToken) >= TaskMessage.MaxPerTask)
+        {
+            return TaskErrors.ChatFull;
+        }
+
         var now = time.GetUtcNow();
         var posted = TaskMessage.Post(command.TaskId, caller.Value.Id, now, command.Text);
         if (posted.IsFailure)

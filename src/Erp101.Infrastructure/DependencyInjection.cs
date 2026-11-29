@@ -93,6 +93,8 @@ public static class DependencyInjection
             {
                 npgsql.MigrationsHistoryTable("__ef_migrations_history", "public");
                 npgsql.EnableRetryOnFailure(maxRetryCount: 3);
+                // Sibling collections joined into one SQL query multiply their rows (a purchase: stages × contacts × quotes).
+                npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
             })
             .UseSnakeCaseNamingConvention()
             .AddInterceptors(
