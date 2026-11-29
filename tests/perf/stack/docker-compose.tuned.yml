@@ -1,0 +1,72 @@
+# The tuning for a 4 GB budget per service, on top of docker-compose.perf.yml (the baseline). Same values as
+# docker-compose.prod.yml; keep the two in step.
+#   docker compose -f docker-compose.perf.yml -f docker-compose.tuned.yml --env-file <env> up -d --build
+services:
+  api:
+    environment:
+      # Of the 4 GB limit: a managed heap of at most 2.8 GB (70%), the rest for native memory, threads and buffers.
+      DOTNET_GCHeapHardLimitPercent: "0x46"
+      # Compact when fragmentation builds up, so freed memory goes back instead of staying committed.
+      DOTNET_GCConserveMemory: "5"
+
+  postgres:
+    shm_size: 1gb # parallel query workers share memory here; Docker's default is 64 MB
+    command: !override
+      - postgres
+      # memory: 1 GB of shared buffers; work_mem is per sort or hash, so 50 pooled connections stay inside the 4 GB
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - effective_cache_size=3GB
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - max_connections=100
+      # SSD storage
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
+      # fewer, smoother checkpoints
+      - -c
+      - wal_buffers=16MB
+      - -c
+      - min_wal_size=512MB
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - wal_compression=on
+      # parallelism sized to the cores the container may use; one request must not take them all
+      - -c
+      - max_worker_processes=8
+      - -c
+      - max_parallel_workers=4
+      - -c
+      - max_parallel_workers_per_gather=2
+      # short queries: compiling them costs more than it saves
+      - -c
+      - jit=off
+      # visibility: slow statements, lock waits, per-statement totals
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - log_min_duration_statement=1000
+      - -c
+      - log_lock_waits=on
+
+  redis:
+    # A cache and a pub/sub backplane only: nothing here has to survive a restart, so no disk writes. When full, evict.
+    command: !override
+      - redis-server
+      - --maxmemory
+      - 2gb
+      - --maxmemory-policy
+      - allkeys-lru
+      - --save
+      - ""
+      - --appendonly
+      - "no"

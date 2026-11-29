@@ -1,3 +1,5 @@
+using System.Globalization;
+using Erp101.Application.Abstractions.Caching;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Common.Pagination;
@@ -6,8 +8,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Inventory.Stock.Queries.GetStockMovements;
 
-internal sealed class GetStockMovementsQueryHandler(IApplicationDbContext db) : IQueryHandler<GetStockMovementsQuery, PagedList<StockMovementListItem>>
+internal sealed class GetStockMovementsQueryHandler(IApplicationDbContext db, IVersionedCache cache)
+    : IQueryHandler<GetStockMovementsQuery, PagedList<StockMovementListItem>>
 {
+    private static readonly TimeSpan TotalLifetime = TimeSpan.FromMinutes(1);
+
     public async ValueTask<Result<PagedList<StockMovementListItem>>> Handle(GetStockMovementsQuery query, CancellationToken cancellationToken)
     {
         var movements = db.StockMovements.AsNoTracking()
@@ -17,7 +22,12 @@ internal sealed class GetStockMovementsQueryHandler(IApplicationDbContext db) : 
                         && (query.From == null || m.Date >= query.From)
                         && (query.To == null || m.Date <= query.To));
 
-        var total = await movements.CountAsync(cancellationToken);
+        // Counting a ledger of millions of rows costs far more than reading one page of it, and the count only changes with
+        // the inventory, so it is shared until then.
+        var filter = string.Create(
+            CultureInfo.InvariantCulture,
+            $"movements-total:{query.MaterialId}:{query.WarehouseId}:{query.Type}:{query.From:yyyy-MM-dd}:{query.To:yyyy-MM-dd}");
+        var total = await cache.GetOrCreateAsync(CacheAreas.Inventory, filter, TotalLifetime, movements.CountAsync, cancellationToken);
         var items = await (
                 from m in movements
                 join material in db.Materials on m.MaterialId equals material.Id

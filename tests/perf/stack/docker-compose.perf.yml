@@ -1,0 +1,78 @@
+# Throw-away, isolated stack for load tests with a large dataset. Split like docker-compose.prod.yml, every service capped at
+# 4 GB. The app runs on APP_CPUSET; run the k6 container on other cores so the two do not fight. Publishes no port.
+#   docker compose -f tests/perf/stack/docker-compose.perf.yml --env-file <env> up -d --build
+# This file is the BASELINE (current code, current settings). docker-compose.tuned.yml adds the tuning on top.
+name: erp101-perf
+
+x-limits: &limits
+  mem_limit: 4g
+  memswap_limit: 4g
+  cpuset: ${APP_CPUSET:-0-5}
+
+services:
+  caddy:
+    <<: *limits
+    image: caddy:2.8
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro"]
+    depends_on: [api]
+
+  api:
+    <<: *limits
+    build: ../../..
+    image: erp101-api:perf
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Database: Host=postgres;Port=5432;Database=erp101;Username=erp101;Password=${POSTGRES_PASSWORD};Gss Encryption Mode=Disable
+      ConnectionStrings__Cache: redis:6379
+      Serilog__WriteTo__1__Args__serverUrl: http://127.0.0.1:1
+      Storage__Endpoint: http://storage:8333
+      Storage__AccessKey: perf
+      Storage__SecretKey: ${STORAGE_SECRET_KEY:?}
+      Database__MigrateOnStartup: "true"
+      ForwardedHeaders__Enabled: "true"
+      RateLimiting__AuthPerMinute: "1000000"
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?}
+      Seed__AdminEmail: admin@factory.example
+      Seed__AdminPassword: ${ADMIN_PASSWORD:?}
+      Seed__Demo: "true"
+      Seed__DemoPassword: ${DEMO_PASSWORD:?}
+    volumes: [diag:/tmp] # the .NET diagnostic socket, for dotnet-counters
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      storage: { condition: service_started }
+
+  postgres:
+    <<: *limits
+    image: postgres:17
+    command: ["postgres", "-c", "jit=off", "-c", "shared_preload_libraries=pg_stat_statements"]
+    environment:
+      POSTGRES_DB: erp101
+      POSTGRES_USER: erp101
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U erp101 -d erp101"]
+      interval: 3s
+      retries: 40
+
+  redis:
+    <<: *limits
+    image: redis:7
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  storage:
+    <<: *limits
+    image: chrislusf/seaweedfs:latest
+    command: ["server", "-s3", "-dir=/data", "-volume.max=5"]
+    environment:
+      AWS_ACCESS_KEY_ID: perf
+      AWS_SECRET_ACCESS_KEY: ${STORAGE_SECRET_KEY:?}
+
+volumes:
+  pgdata:
+  diag:

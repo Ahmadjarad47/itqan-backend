@@ -24,7 +24,8 @@ internal sealed class MaterialConfiguration : IEntityTypeConfiguration<Material>
 
         builder.HasKey(m => m.Id);
         builder.HasCustomFields();
-        builder.Property(m => m.Code).HasMaxLength(Material.CodeMaxLength);
+        // Natural order in the database ("M-9" before "M-10"), so the card list is sorted and paged there (see NaturalCollation).
+        builder.Property(m => m.Code).HasMaxLength(Material.CodeMaxLength).UseCollation(NaturalCollation.Name);
         builder.Property(m => m.Name).HasMaxLength(Material.NameMaxLength);
         builder.Property(m => m.Notes).HasMaxLength(Material.NotesMaxLength);
         builder.Property(m => m.Kind).HasConversion<KebabCaseEnumConverter<MaterialKind>>().HasMaxLength(20);

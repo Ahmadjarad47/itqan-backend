@@ -10,11 +10,9 @@ internal sealed class GetMaterialsQueryHandler(IApplicationDbContext db) : IQuer
 {
     public async ValueTask<Result<PagedList<MaterialListItem>>> Handle(GetMaterialsQuery query, CancellationToken cancellationToken)
     {
-        var (rows, scope) = await MaterialFilter.LoadAsync(db, query, cancellationToken);
+        var (rows, total, scope) = await MaterialFilter.LoadPageAsync(db, query, cancellationToken);
 
         var items = rows
-            .Skip(query.Page.Skip)
-            .Take(query.Page.Take)
             .Select(m => new MaterialListItem(
                 m.Id,
                 m.Code,
@@ -34,6 +32,6 @@ internal sealed class GetMaterialsQueryHandler(IApplicationDbContext db) : IQuer
                 m.CustomFields))
             .ToList();
 
-        return new PagedList<MaterialListItem>(items, Math.Max(query.Page.Page, 1), query.Page.Take, rows.Count);
+        return new PagedList<MaterialListItem>(items, Math.Max(query.Page.Page, 1), query.Page.Take, total);
     }
 }

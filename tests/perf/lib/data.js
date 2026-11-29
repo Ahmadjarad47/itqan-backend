@@ -30,7 +30,7 @@ export function prepare() {
     fail(`${BASE_URL}/health returned ${health.status}. Start the stack first (see README).`);
   }
   const token = mustLogin(USERS.admin);
-  const res = http.get(`${API}/projects?pageSize=50`, {
+  const res = http.get(`${API}/projects?pageSize=200`, {
     headers: { Authorization: `Bearer ${token}` },
     tags: { name: 'setup projects', kind: 'setup' },
   });

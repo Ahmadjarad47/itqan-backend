@@ -31,6 +31,8 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
         builder.Ignore(m => m.IsOutgoing);
 
         builder.HasIndex(m => new { m.MaterialId, m.Date, m.At }); // the card's ledger, in order
+        // The whole ledger, newest first: a page is read from the index instead of sorting every movement.
+        builder.HasIndex(m => new { m.Date, m.At }).IsDescending().HasFilter("is_deleted = false");
         builder.HasIndex(m => m.WarehouseId);
         builder.HasIndex(m => m.TransferId);
         builder.HasIndex(m => m.RequisitionId);

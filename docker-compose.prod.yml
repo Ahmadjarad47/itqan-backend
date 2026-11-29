@@ -22,8 +22,15 @@ services:
     build: .
     image: erp101-api:prod
     restart: unless-stopped
+    # 4 GB budget; no swap on top of it
+    mem_limit: 4g
+    memswap_limit: 4g
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      # Of the 4 GB limit: a managed heap of at most 2.8 GB (70%), the rest for native memory, threads and buffers.
+      DOTNET_GCHeapHardLimitPercent: "0x46"
+      # Compact when fragmentation builds up, so freed memory goes back instead of staying committed.
+      DOTNET_GCConserveMemory: "5"
       ConnectionStrings__Database: Host=postgres;Port=5432;Database=erp101;Username=erp101;Password=${POSTGRES_PASSWORD};Gss Encryption Mode=Disable
       ConnectionStrings__Cache: redis:6379,password=${REDIS_PASSWORD}
       Serilog__WriteTo__1__Args__serverUrl: http://seq
@@ -57,8 +64,56 @@ services:
   postgres:
     image: postgres:17
     restart: unless-stopped
-    # jit=off: the API runs short queries; JIT compiling one of them cost ~100 ms when the planner over-estimated it.
-    command: ["postgres", "-c", "jit=off"]
+    # 4 GB budget; no swap on top of it
+    mem_limit: 4g
+    memswap_limit: 4g
+    shm_size: 1gb # parallel query workers share memory here; Docker's default is 64 MB
+    command:
+      - postgres
+      # memory: 1 GB of shared buffers; work_mem is per sort or hash, so 50 pooled connections stay inside the 4 GB
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - effective_cache_size=3GB
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - max_connections=100
+      # SSD storage
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
+      # fewer, smoother checkpoints
+      - -c
+      - wal_buffers=16MB
+      - -c
+      - min_wal_size=512MB
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - wal_compression=on
+      # parallelism sized to the cores the container may use; one request must not take them all
+      - -c
+      - max_worker_processes=8
+      - -c
+      - max_parallel_workers=4
+      - -c
+      - max_parallel_workers_per_gather=2
+      # short queries: compiling them costs more than it saves
+      - -c
+      - jit=off
+      # visibility: slow statements, lock waits, per-statement totals
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - log_min_duration_statement=1000
+      - -c
+      - log_lock_waits=on
     environment:
       POSTGRES_DB: erp101
       POSTGRES_USER: erp101
@@ -72,7 +127,22 @@ services:
   redis:
     image: redis:7
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}"]
+    # 4 GB budget; no swap on top of it
+    mem_limit: 4g
+    memswap_limit: 4g
+    # A cache and a pub/sub backplane only: nothing here has to survive a restart, so no disk writes. When full, evict.
+    command:
+      - redis-server
+      - --maxmemory
+      - 2gb
+      - --maxmemory-policy
+      - allkeys-lru
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --requirepass
+      - ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
     volumes: [redisdata:/data]
     healthcheck:
       test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]

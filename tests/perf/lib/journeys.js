@@ -9,26 +9,34 @@ const THINK = Number(__ENV.THINK_S || 1);
 const think = () => sleep(THINK * (0.5 + Math.random()));
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
+// Large dataset (seed/large-dataset.sql): USER_POOL=2000 gives every VU its own account, and PAGES>1 makes users page through
+// the lists and search, so the database cannot answer everything from one cached page. Both are off for the demo data.
+const POOL = Number(__ENV.USER_POOL || 0);
+const PAGES = Number(__ENV.PAGES || 1);
+const page = (max = PAGES) => 1 + Math.floor(Math.random() ** 2 * Math.min(max, PAGES)); // early pages are the popular ones
+const search = (prefix, digits) =>
+  PAGES > 1 && Math.random() < 0.15 ? `&q=${prefix}${String(Math.floor(Math.random() * 10 ** digits)).padStart(digits, '0')}` : '';
+
 function planningRead(token, data) {
-  read(token, 'projects?page=1&pageSize=50', 'GET /projects');
+  read(token, `projects?page=${page(8)}&pageSize=50`, 'GET /projects');
   think();
   read(token, `projects/${pick(data.projectIds)}/tree`, 'GET /projects/{id}/tree');
   think();
-  read(token, 'materials?page=1&pageSize=50', 'GET /materials');
+  read(token, `materials?page=${page()}&pageSize=50${search('LM-0', 4)}`, 'GET /materials');
   think();
-  read(token, 'purchases?page=1&pageSize=50', 'GET /purchases');
+  read(token, `purchases?page=${page()}&pageSize=50`, 'GET /purchases');
   think();
-  read(token, 'employees?page=1&pageSize=50', 'GET /employees');
+  read(token, `employees?page=${page(10)}&pageSize=50`, 'GET /employees');
 }
 
 function stockRead(token) {
   read(token, 'inventory/dashboard', 'GET /inventory/dashboard');
   think();
-  read(token, 'materials?page=1&pageSize=50', 'GET /materials');
+  read(token, `materials?page=${page()}&pageSize=50`, 'GET /materials');
   think();
-  read(token, 'requisitions?page=1&pageSize=50', 'GET /requisitions');
+  read(token, `requisitions?page=${page()}&pageSize=50`, 'GET /requisitions');
   think();
-  read(token, 'stock/movements?page=1&pageSize=50', 'GET /stock/movements');
+  read(token, `stock/movements?page=${page()}&pageSize=50`, 'GET /stock/movements');
 }
 
 function operatorRead(token) {
@@ -89,7 +97,9 @@ const MIX = [
 
 export function userJourney(data) {
   const slot = MIX[(exec.vu.idInTest - 1) % MIX.length];
-  const token = tokenFor(slot.user);
+  // Employee n has the role of slot (n-1) % 20 (the seed uses the same mix), so each VU gets its own matching account.
+  const user = POOL ? { email: `load${1 + ((exec.vu.idInTest - 1) % POOL)}@factory.example`, password: USERS.pm.password } : slot.user;
+  const token = tokenFor(user);
   if (!token) {
     sleep(5);
     return;

@@ -12,9 +12,9 @@ internal sealed class GetMaterialsFullQueryHandler(IApplicationDbContext db) : I
     public async ValueTask<Result<PagedList<MaterialResponse>>> Handle(GetMaterialsFullQuery query, CancellationToken cancellationToken)
     {
         var page = query.Filter.Page;
-        var (rows, _) = await MaterialFilter.LoadAsync(db, query.Filter, cancellationToken); // the cards come with their locations
+        var (rows, total, _) = await MaterialFilter.LoadPageAsync(db, query.Filter, cancellationToken); // with their locations
         var places = await PlaceNames.LoadAsync(db, cancellationToken); // one read of the warehouses and shelves for every row
-        var items = rows.Skip(page.Skip).Take(page.Take).Select(m => m.ToResponse(places)).ToList();
-        return new PagedList<MaterialResponse>(items, Math.Max(page.Page, 1), page.Take, rows.Count);
+        var items = rows.Select(m => m.ToResponse(places)).ToList();
+        return new PagedList<MaterialResponse>(items, Math.Max(page.Page, 1), page.Take, total);
     }
 }
