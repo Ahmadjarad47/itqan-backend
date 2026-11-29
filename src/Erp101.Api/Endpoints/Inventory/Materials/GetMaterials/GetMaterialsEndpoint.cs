@@ -20,6 +20,8 @@ internal sealed class GetMaterialsEndpoint : IEndpoint
                     Guid? warehouseId = null,
                     string? level = null,
                     string? view = null,
+                    Guid? natureId = null,
+                    string? sort = null,
                     int page = 1,
                     int pageSize = 50) =>
             {
@@ -41,7 +43,7 @@ internal sealed class GetMaterialsEndpoint : IEndpoint
                     return problem;
                 }
 
-                var query = new GetMaterialsQuery(q, parsedKind, categoryId, warehouseId, parsedLevel, new PageRequest(page, pageSize));
+                var query = new GetMaterialsQuery(q, parsedKind, categoryId, warehouseId, parsedLevel, new PageRequest(page, pageSize), natureId, sort);
                 return full
                     ? (await sender.Send(new GetMaterialsFullQuery(query), ct)).ToHttpResult()
                     : (await sender.Send(query, ct)).ToHttpResult();
@@ -49,7 +51,8 @@ internal sealed class GetMaterialsEndpoint : IEndpoint
             .RequireAuthorization(Permissions.InventoryView)
             .WithTags(InventoryTags.Materials)
             .WithSummary("بطاقات المنتجات مع البحث والترقيم")
-            .WithDescription("q بالرمز أو الاسم. kind: raw | consumable | purchased. level: empty | low | ok | over. "
+            .WithDescription("q بالرمز أو الاسم أو الملاحظات. kind: raw | consumable | purchased. level: empty | low | ok | over. natureId: التصنيف. "
+                + "sort: code | name | stock | value، و'-' بالأول بيعكس. "
                 + "warehouseId بيشمل فروعه، وwarehouseStock هو الرصيد فيه. "
                 + "view=full: كل عنصر هو نفس رد GET materials/{id} (المواقع locations والنسخة version) بدل صف القائمة، والترقيم نفسه.");
 }

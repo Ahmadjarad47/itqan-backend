@@ -21,7 +21,7 @@ internal static class MaterialFilter
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var term = query.Search.Trim();
-            materials = materials.Where(m => m.Code.Contains(term) || m.Name.Contains(term));
+            materials = materials.Where(m => m.Code.Contains(term) || m.Name.Contains(term) || m.Notes.Contains(term));
         }
 
         if (query.Kind is { } kind)
@@ -32,6 +32,11 @@ internal static class MaterialFilter
         if (query.CategoryId is { } category)
         {
             materials = materials.Where(m => m.CategoryId == category);
+        }
+
+        if (query.NatureId is { } nature)
+        {
+            materials = materials.Where(m => m.NatureId == nature);
         }
 
         HashSet<Guid>? scope = null;
@@ -48,14 +53,25 @@ internal static class MaterialFilter
         }
 
         var total = await materials.CountAsync(cancellationToken);
-        var rows = await materials
+        var rows = await Sorted(materials, query.Sort)
             .Include(m => m.Locations)
-            .OrderBy(m => m.Code)
             .Skip(query.Page.Skip)
             .Take(query.Page.Take)
             .ToListAsync(cancellationToken);
         return (rows, total, scope);
     }
+
+    private static IQueryable<Material> Sorted(IQueryable<Material> materials, string? sort) => sort switch
+    {
+        "-code" => materials.OrderByDescending(m => m.Code),
+        "name" => materials.OrderBy(m => m.Name).ThenBy(m => m.Code),
+        "-name" => materials.OrderByDescending(m => m.Name).ThenBy(m => m.Code),
+        "stock" => materials.OrderBy(m => m.Locations.Sum(l => l.Quantity)).ThenBy(m => m.Code),
+        "-stock" => materials.OrderByDescending(m => m.Locations.Sum(l => l.Quantity)).ThenBy(m => m.Code),
+        "value" => materials.OrderBy(m => m.Locations.Sum(l => l.Quantity) * m.UnitCost).ThenBy(m => m.Code),
+        "-value" => materials.OrderByDescending(m => m.Locations.Sum(l => l.Quantity) * m.UnitCost).ThenBy(m => m.Code),
+        _ => materials.OrderBy(m => m.Code),
+    };
 
     /// <summary>
     /// <see cref="StockLevels.Of"/> as a database filter (a card's stock is the sum of its locations). The two must agree;
