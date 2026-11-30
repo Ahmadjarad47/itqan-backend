@@ -6,5 +6,5 @@ using Erp101.Domain.Procurement;
 namespace Erp101.Application.Features.Files.Attachments.Queries.GetAttachments;
 
 /// <summary>The files of one owner, oldest first. <paramref name="SubKey"/> narrows a purchase request to one stage; <paramref name="Kind"/> to one kind.</summary>
-public sealed record GetAttachmentsQuery(AttachmentOwnerType OwnerType, Guid OwnerId, PurchaseStageKey? SubKey, AttachmentKind? Kind)
+public sealed record GetAttachmentsQuery(AttachmentOwnerType OwnerType, Guid OwnerId, PurchaseStageKey? SubKey, AttachmentKind? Kind, Guid? SubId = null)
     : IQuery<IReadOnlyList<AttachmentResponse>>;

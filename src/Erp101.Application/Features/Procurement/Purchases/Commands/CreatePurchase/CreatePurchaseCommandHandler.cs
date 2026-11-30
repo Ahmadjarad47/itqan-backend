@@ -28,10 +28,26 @@ internal sealed class CreatePurchaseCommandHandler(IApplicationDbContext db, IUn
         }
 
         var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        var data = new PurchaseData(command.Title, command.Quantity, command.Unit, command.Priority, command.WarehouseId, null, null);
+        Guid? projectId = null;
+        if (command.NodeId is { } nodeId)
+        {
+            var component = await ComponentPurchases.DataForAsync(db, locks, nodeId, data, cancellationToken);
+            if (component.IsFailure)
+            {
+                return component.Error;
+            }
+
+            (projectId, data) = component.Value;
+        }
+
         var number = await PurchaseChecks.NextNumberAsync(db, today.Year, cancellationToken);
-        var purchase = PurchaseRequest.Open(
-            number, null, null, command.MaterialId,
-            new PurchaseData(command.Title, command.Quantity, command.Unit, command.Priority, command.WarehouseId, null, null));
+        var purchase = PurchaseRequest.Open(number, projectId, command.NodeId, command.MaterialId, data);
+        if (!string.IsNullOrWhiteSpace(command.Note))
+        {
+            purchase.SetStage(PurchaseStageKey.TechnicalInfo, false, null, null, command.Note, today); // T4
+        }
+
         db.PurchaseRequests.Add(purchase);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return await PurchaseView.BuildAsync(db, purchase, today, cancellationToken);

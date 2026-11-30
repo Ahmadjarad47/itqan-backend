@@ -9,7 +9,7 @@ namespace Erp101.Api.Endpoints.Files.Attachments.GetAttachments;
 internal sealed class GetAttachmentsEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app) =>
-        app.MapGet("files", async (ISender sender, CancellationToken ct, string? ownerType = null, Guid? ownerId = null, string? subKey = null, string? kind = null) =>
+        app.MapGet("files", async (ISender sender, CancellationToken ct, string? ownerType = null, Guid? ownerId = null, string? subKey = null, string? kind = null, Guid? subId = null) =>
             {
                 if (KebabCaseEnum.ParseQuery<AttachmentOwnerType>(ownerType, nameof(ownerType), out var ownerProblem) is not { } owner || ownerId is not { } id)
                 {
@@ -23,7 +23,7 @@ internal sealed class GetAttachmentsEndpoint : IEndpoint
                 }
 
                 var parsedKind = KebabCaseEnum.ParseQuery<AttachmentKind>(kind, nameof(kind), out var kindProblem);
-                return kindProblem ?? (await sender.Send(new GetAttachmentsQuery(owner, id, stage, parsedKind), ct)).ToHttpResult();
+                return kindProblem ?? (await sender.Send(new GetAttachmentsQuery(owner, id, stage, parsedKind, subId), ct)).ToHttpResult();
             })
             .WithTags(FilesTags.Files)
             .WithSummary("The files of one owner")

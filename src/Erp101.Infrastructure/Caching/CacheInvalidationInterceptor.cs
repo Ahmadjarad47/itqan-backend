@@ -41,7 +41,8 @@ internal sealed class CacheInvalidationInterceptor(IVersionedCache cache, ILogge
     }
 
     private static string? AreaOf(Type entity) =>
-        entity == typeof(PurchaseRequest) || entity == typeof(SupplierContact) || entity == typeof(SupplierQuote) ? CacheAreas.Purchases
+        entity == typeof(PurchaseRequest) || entity == typeof(SupplierContact) || entity == typeof(SupplierQuote)
+            || entity == typeof(PurchaseAward) ? CacheAreas.Purchases
         : entity.Namespace == InventoryNamespace ? CacheAreas.Inventory
         : null;
 }

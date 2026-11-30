@@ -60,6 +60,9 @@ internal sealed class PurchaseRequestConfiguration : IEntityTypeConfiguration<Pu
         builder.Ignore(p => p.IsAwaitingReceipt);
         builder.Ignore(p => p.CurrentStageIndex);
         builder.Ignore(p => p.Progress);
+        builder.Ignore(p => p.UncoveredQuantity);
+        builder.Ignore(p => p.HasReceipts);
+        builder.Ignore(p => p.ReceivedUnitPrice);
 
         builder.HasIndex(p => p.Number).IsUnique(); // R1
         builder.HasIndex(p => p.NodeId).IsUnique(); // one request per component (NULLs are distinct)
@@ -78,6 +81,10 @@ internal sealed class PurchaseRequestConfiguration : IEntityTypeConfiguration<Pu
         builder.Navigation(p => p.Stages).HasField("_stages").UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.HasMany(p => p.Contacts).WithOne().HasForeignKey(c => c.RequestId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(p => p.Contacts).HasField("_contacts").UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(p => p.Awards).WithOne().HasForeignKey(a => a.RequestId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(p => p.Awards).HasField("_awards").UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(p => p.EtaRevisions).WithOne().HasForeignKey(r => r.RequestId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(p => p.EtaRevisions).HasField("_etaRevisions").UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.HasMany(p => p.Quotes).WithOne().HasForeignKey(q => q.RequestId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(p => p.Quotes).HasField("_quotes").UsePropertyAccessMode(PropertyAccessMode.Field);
     }

@@ -1,5 +1,6 @@
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
+using Erp101.Application.Features.Bom.Nodes.Common;
 using Erp101.Domain.Bom;
 using Erp101.Domain.Common;
 using Erp101.Domain.Organization;
@@ -22,6 +23,7 @@ internal sealed class GetProjectTreeQueryHandler(IApplicationDbContext db) : IQu
             return BomNodeErrors.NotFound; // every project has a root (B1); kept as a guard
         }
 
+        var owners = await BomNodeOwners.NamesAsync(db, tree.Nodes, cancellationToken);
         var nodes = tree.Flatten()
             .Select(item => new ProjectTreeNode(
                 item.Node.Id,
@@ -38,7 +40,8 @@ internal sealed class GetProjectTreeQueryHandler(IApplicationDbContext db) : IQu
                 item.Level,
                 tree.Children(item.Node.Id).Count,
                 tree.QuantityPerEndProduct(item.Node.Id),
-                item.Node.Version))
+                item.Node.Version,
+                item.Node.OwnerId is { } owner ? owners.GetValueOrDefault(owner) : null))
             .ToList();
 
         return new ProjectTreeResponse(query.ProjectId, root.Id, tree.Depth() + 1, nodes.Count, nodes);

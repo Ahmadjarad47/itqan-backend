@@ -10,10 +10,11 @@ public sealed class SupplierQuote : Entity
 
     private SupplierQuote() { }
 
-    internal SupplierQuote(Guid requestId, Guid supplierId, QuoteData data)
+    internal SupplierQuote(Guid requestId, Guid supplierId, QuoteData data, decimal requestQuantity)
     {
         RequestId = requestId;
         SupplierId = supplierId;
+        OfferedQuantity = requestQuantity;
         Apply(data);
     }
 
@@ -22,6 +23,9 @@ public sealed class SupplierQuote : Entity
     public Guid SupplierId { get; private set; }
 
     public decimal UnitPrice { get; private set; }
+
+    /// <summary>T10: how much this supplier can deliver.</summary>
+    public decimal OfferedQuantity { get; private set; }
 
     public int LeadTimeDays { get; private set; }
 
@@ -40,17 +44,18 @@ public sealed class SupplierQuote : Entity
 
     public string Note { get; private set; } = string.Empty;
 
-    /// <summary>Landed cost for the requested quantity.</summary>
-    public decimal TotalFor(decimal quantity) => (UnitPrice * quantity) + ShippingCost;
+    /// <summary>T10: landed cost of the offered quantity.</summary>
+    public decimal Total => (UnitPrice * OfferedQuantity) + ShippingCost;
 
     internal void Apply(QuoteData data)
     {
-        if (data.UnitPrice < 0 || data.ShippingCost < 0 || data.LeadTimeDays < 0)
+        if (data.UnitPrice < 0 || data.ShippingCost < 0 || data.LeadTimeDays < 0 || data.OfferedQuantity <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(data), "Prices and lead time cannot be negative.");
         }
 
         UnitPrice = data.UnitPrice;
+        OfferedQuantity = data.OfferedQuantity ?? OfferedQuantity;
         LeadTimeDays = data.LeadTimeDays;
         ShippingCost = data.ShippingCost;
         PaymentTerms = data.PaymentTerms.Trim();

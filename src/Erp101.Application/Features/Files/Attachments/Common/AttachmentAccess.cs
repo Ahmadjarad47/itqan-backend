@@ -1,3 +1,4 @@
+using Erp101.Domain.Procurement;
 using Erp101.Application.Abstractions.Authentication;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Features.Tasks.Tasks.Common;
@@ -57,7 +58,34 @@ internal static class AttachmentAccess
         }
 
         var permission = edit ? EditPermission(type)! : ViewPermission(type)!;
-        return current?.Has(permission) == true ? id : FileErrors.Forbidden;
+        if (current?.Has(permission) == true)
+        {
+            return id;
+        }
+
+        // Spec 11, T3: whoever may see purchases may read the specification files of a component being bought.
+        return !edit && type == AttachmentOwnerType.BomNode && current?.Has(Permissions.ProcurementView) == true
+            && await db.PurchaseRequests.AnyAsync(p => p.NodeId == ownerId, cancellationToken)
+            ? id
+            : FileErrors.Forbidden;
+    }
+
+    /// <summary>
+    /// Spec 11, T24: the id must be a contact of the request under rfq-sent, a quote under options-presented, or an award under
+    /// po-created, delivered and quality-control.
+    /// </summary>
+    public static Task<bool> SubOwnerExistsAsync(
+        IApplicationDbContext db, Guid purchaseId, PurchaseStageKey? subKey, Guid subId, CancellationToken cancellationToken)
+    {
+        var request = db.PurchaseRequests.Where(p => p.Id == purchaseId);
+        return subKey switch
+        {
+            PurchaseStageKey.RfqSent => request.AnyAsync(p => p.Contacts.Any(c => c.Id == subId), cancellationToken),
+            PurchaseStageKey.OptionsPresented => request.AnyAsync(p => p.Quotes.Any(q => q.Id == subId), cancellationToken),
+            PurchaseStageKey.PoCreated or PurchaseStageKey.Delivered or PurchaseStageKey.QualityControl =>
+                request.AnyAsync(p => p.Awards.Any(a => a.Id == subId), cancellationToken),
+            _ => Task.FromResult(false),
+        };
     }
 
     public static async Task<bool> OwnerExistsAsync(IApplicationDbContext db, AttachmentOwnerType type, Guid ownerId, CancellationToken cancellationToken) => type switch

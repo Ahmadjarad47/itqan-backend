@@ -9,4 +9,5 @@ public sealed record PurchaseStageResponse(
     bool Done,
     DateOnly? Date,
     DateOnly? StartDate,
-    string Note);
+    string Note,
+    bool Skipped);

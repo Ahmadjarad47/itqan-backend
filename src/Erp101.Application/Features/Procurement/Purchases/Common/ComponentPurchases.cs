@@ -1,3 +1,4 @@
+using Erp101.Domain.Common;
 using Erp101.Application.Features.Files.Attachments.Common;
 using Erp101.Domain.Files;
 using Erp101.Application.Abstractions.Data;
@@ -19,7 +20,7 @@ internal static class ComponentPurchases
     public static async Task<Guid?> SyncAsync(
         IApplicationDbContext db, BomNode node, BomTree tree, SourcingDecision? decision, TimeProvider time, CancellationToken cancellationToken)
     {
-        var existing = await db.PurchaseRequests.Include(p => p.Stages).SingleOrDefaultAsync(p => p.NodeId == node.Id, cancellationToken);
+        var existing = await db.PurchaseRequests.Include(p => p.Stages).Include(p => p.Awards).SingleOrDefaultAsync(p => p.NodeId == node.Id, cancellationToken);
         if (decision == SourcingDecision.Buy)
         {
             if (existing is not null)
@@ -27,8 +28,7 @@ internal static class ComponentPurchases
                 return existing.Id;
             }
 
-            var productionQuantity = await db.Projects.Where(p => p.Id == node.ProjectId).Select(p => p.ProductionQuantity).SingleAsync(cancellationToken);
-            var lotSize = productionQuantity * tree.QuantityPerEndProduct(node.Id);
+            var lotSize = await LotSizeAsync(db, node, tree, cancellationToken);
             var year = time.GetUtcNow().UtcDateTime.Year;
             var number = await PurchaseChecks.NextNumberAsync(db, year, cancellationToken);
             var opened = PurchaseRequest.Open(
@@ -54,6 +54,39 @@ internal static class ComponentPurchases
     }
 
     /// <summary>
+    /// T1–T3: the data of a request opened by hand for a component decided buy: its name, lot size and unit, with the client's
+    /// priority and warehouse. The component row is locked, so two requests cannot be opened for it at once.
+    /// </summary>
+    public static async Task<Result<(Guid ProjectId, PurchaseData Data)>> DataForAsync(
+        IApplicationDbContext db, IDbLocks locks, Guid nodeId, PurchaseData data, CancellationToken cancellationToken)
+    {
+        if (!await locks.LockRowAsync<BomNode>(nodeId, RowLock.Update, cancellationToken))
+        {
+            return BomNodeErrors.NotFound;
+        }
+
+        var node = await db.BomNodes.AsNoTracking().SingleAsync(n => n.Id == nodeId, cancellationToken);
+        if (node.Decision != SourcingDecision.Buy)
+        {
+            return PurchaseErrors.ComponentNotBuy;
+        }
+
+        var existing = await db.PurchaseRequests.Where(p => p.NodeId == nodeId).Select(p => new { p.Id, p.Number }).FirstOrDefaultAsync(cancellationToken);
+        if (existing is not null)
+        {
+            return PurchaseErrors.ComponentHasRequest(existing.Number, existing.Id);
+        }
+
+        var tree = new BomTree(await db.BomNodes.AsNoTracking().Where(n => n.ProjectId == node.ProjectId).ToListAsync(cancellationToken));
+        var lotSize = await LotSizeAsync(db, node, tree, cancellationToken);
+        return (node.ProjectId, data with { Title = node.Name, Quantity = lotSize, Unit = node.Unit });
+    }
+
+    private static async Task<decimal> LotSizeAsync(IApplicationDbContext db, BomNode node, BomTree tree, CancellationToken cancellationToken) =>
+        await db.Projects.Where(p => p.Id == node.ProjectId).Select(p => p.ProductionQuantity).SingleAsync(cancellationToken)
+        * tree.QuantityPerEndProduct(node.Id);
+
+    /// <summary>
     /// R12: components or a project are being deleted. Their requests that have not started go; started ones stay, unlinked from them.
     /// </summary>
     public static async Task RemoveForAsync(
@@ -61,6 +94,7 @@ internal static class ComponentPurchases
     {
         var requests = await db.PurchaseRequests
             .Include(p => p.Stages)
+            .Include(p => p.Awards)
             .Where(p => (p.NodeId != null && nodeIds.Contains(p.NodeId.Value)) || (projectId != null && p.ProjectId == projectId))
             .ToListAsync(cancellationToken);
         foreach (var request in requests)

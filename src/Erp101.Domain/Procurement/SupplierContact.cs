@@ -9,9 +9,10 @@ public sealed class SupplierContact : Entity
 
     private SupplierContact() { }
 
-    internal SupplierContact(Guid requestId, Guid supplierId, DateOnly contactedAt, ContactChannel channel, DateOnly? expectedReplyDate, string note)
+    internal SupplierContact(Guid requestId, string rfqNumber, Guid supplierId, DateOnly contactedAt, ContactChannel channel, DateOnly? expectedReplyDate, string note)
     {
         RequestId = requestId;
+        RfqNumber = rfqNumber;
         SupplierId = supplierId;
         Apply(contactedAt, channel, expectedReplyDate, note);
     }
@@ -19,6 +20,9 @@ public sealed class SupplierContact : Entity
     public Guid RequestId { get; private set; }
 
     public Guid SupplierId { get; private set; }
+
+    /// <summary>T5: RFQ-YYYY-NNN, given by the server and never changed.</summary>
+    public string RfqNumber { get; private set; } = string.Empty;
 
     public DateOnly ContactedAt { get; private set; }
 

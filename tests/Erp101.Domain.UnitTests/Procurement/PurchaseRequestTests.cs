@@ -24,16 +24,29 @@ public sealed class PurchaseRequestTests
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code + ": " + result.Error.Description : "");
     }
 
+    private static void Award(PurchaseRequest r, SupplierQuote quote) =>
+        Assert.True(r.SetAwards([new AwardLine(quote.Id, r.Quantity)]).IsSuccess);
+
     /// <summary>Walks a request up to (not including) <paramref name="until"/> with everything the stages need.</summary>
     private static PurchaseRequest Ready(PurchaseStageKey until)
     {
         var r = PurchaseRequest.Open("PR-2026-001", null, null, null, Data(Today.AddDays(5), Guid.CreateVersion7()));
-        r.AddContact(SupplierA, Today, ContactChannel.Email, Today.AddDays(2), "");
+        r.AddContact("RFQ-2026-001", SupplierA, Today, ContactChannel.Email, Today.AddDays(2), "");
         var quote = r.AddQuote(SupplierA, Quote()).Value;
-        r.ChooseQuote(quote.Id);
-        r.SetQuality(QualityResult.Passed, "");
+        Award(r, quote);
+        var award = r.Awards.Single();
         foreach (var key in Enum.GetValues<PurchaseStageKey>().TakeWhile(k => k < until))
         {
+            if (key == PurchaseStageKey.Delivered)
+            {
+                r.SetArrival(award.Id, Today, "");
+            }
+
+            if (key == PurchaseStageKey.QualityControl)
+            {
+                r.SetAwardQuality(award.Id, QualityResult.Passed, Today, "", "", Today);
+            }
+
             Done(r, key, Today, key == PurchaseStageKey.MarketResearch ? Today.AddDays(-3) : null);
         }
 
@@ -88,7 +101,7 @@ public sealed class PurchaseRequestTests
         Done(r, PurchaseStageKey.MarketResearch, start: Today);
 
         Assert.Equal("Purchase.StageBlocked", r.SetStage(PurchaseStageKey.RfqSent, true, null, null, null, Today).Error.Code);
-        r.AddContact(SupplierA, Today, ContactChannel.Phone, null, "");
+        r.AddContact("RFQ-2026-001", SupplierA, Today, ContactChannel.Phone, null, "");
         Done(r, PurchaseStageKey.RfqSent);
 
         Assert.Equal("Purchase.StageBlocked", r.SetStage(PurchaseStageKey.OptionsPresented, true, null, null, null, Today).Error.Code);
@@ -96,14 +109,15 @@ public sealed class PurchaseRequestTests
         Done(r, PurchaseStageKey.OptionsPresented);
 
         Assert.Equal("Purchase.StageBlocked", r.SetStage(PurchaseStageKey.McdmDecision, true, null, null, null, Today).Error.Code);
-        r.ChooseQuote(quote.Id);
+        Award(r, quote);
         Done(r, PurchaseStageKey.McdmDecision);
         Done(r, PurchaseStageKey.PoCreated);
 
         Assert.Equal("Purchase.StageBlocked", r.SetStage(PurchaseStageKey.LeadTime, true, null, null, null, Today).Error.Code);
-        r.Update(Data(Today.AddDays(7)));
+        r.SetAwardEta(r.Awards.Single().Id, Today.AddDays(7), null, null);
         Done(r, PurchaseStageKey.LeadTime);
-        Done(r, PurchaseStageKey.Delivered);
+        r.SetArrival(r.Awards.Single().Id, Today, ""); // completes the delivery stage by itself
+        Assert.True(r.Stage(PurchaseStageKey.Delivered).Done);
 
         Assert.Equal("Purchase.StageBlocked", r.SetStage(PurchaseStageKey.QualityControl, true, null, null, null, Today).Error.Code);
     }
@@ -127,8 +141,8 @@ public sealed class PurchaseRequestTests
     public void A_quote_marks_its_suppliers_contacts_replied_R6()
     {
         var r = New();
-        var a = r.AddContact(SupplierA, Today, ContactChannel.Email, Today.AddDays(-1), "").Value;
-        var b = r.AddContact(SupplierB, Today, ContactChannel.Email, Today.AddDays(-1), "").Value;
+        var a = r.AddContact("RFQ-2026-001", SupplierA, Today, ContactChannel.Email, Today.AddDays(-1), "").Value;
+        var b = r.AddContact("RFQ-2026-001", SupplierB, Today, ContactChannel.Email, Today.AddDays(-1), "").Value;
         Assert.True(a.IsOverdueOn(Today));
 
         r.AddQuote(SupplierA, Quote());
@@ -140,44 +154,20 @@ public sealed class PurchaseRequestTests
     }
 
     [Fact]
-    public void Choosing_a_quote_sets_supplier_and_price_and_follows_edits_and_removal_R7()
-    {
-        var r = New();
-        var cheap = r.AddQuote(SupplierA, Quote(40)).Value;
-        var other = r.AddQuote(SupplierB, Quote(55)).Value;
-
-        r.ChooseQuote(cheap.Id);
-        Assert.Equal(SupplierA, r.SupplierId);
-        Assert.Equal(40, r.UnitPrice);
-
-        r.UpdateQuote(other.Id, Quote(10));
-        Assert.Equal(40, r.UnitPrice);
-        r.UpdateQuote(cheap.Id, Quote(45));
-        Assert.Equal(45, r.UnitPrice);
-
-        Assert.True(r.RemoveQuote(cheap.Id).IsSuccess);
-        Assert.Null(r.SupplierId);
-        Assert.Null(r.UnitPrice);
-        Assert.Null(r.ChosenQuoteId);
-        Assert.Equal("Purchase.QuoteNotFound", r.ChooseQuote(cheap.Id).Error.Code);
-    }
-
-    [Fact]
-    public void The_decided_supplier_cannot_be_removed_while_the_decision_stage_is_done()
+    public void An_awarded_quote_cannot_be_removed()
     {
         var r = Ready(PurchaseStageKey.PoCreated);
-        var chosen = r.ChosenQuoteId!.Value;
 
-        Assert.Equal("Purchase.StageBlocked", r.RemoveQuote(chosen).Error.Code);
+        Assert.Equal("Purchase.StageBlocked", r.RemoveQuote(r.Awards.Single().QuoteId).Error.Code);
     }
 
     [Fact]
-    public void Quote_totals_add_shipping_to_price_times_quantity()
+    public void Quote_totals_add_shipping_to_price_times_the_offered_quantity()
     {
         var r = New();
         var quote = r.AddQuote(SupplierA, Quote(50, 20)).Value;
 
-        Assert.Equal(520, quote.TotalFor(r.Quantity));
+        Assert.Equal(520, quote.Total);
     }
 
     [Fact]
@@ -283,16 +273,17 @@ public sealed class PurchaseRequestTests
     [Fact]
     public void Receipt_needs_a_passed_result_and_a_destination_warehouse_R4()
     {
-        var failed = Ready(PurchaseStageKey.WarehouseReceipt);
-        failed.SetQuality(QualityResult.Failed, "scratches");
-        Assert.Equal("Purchase.StageBlocked", failed.SetStage(PurchaseStageKey.WarehouseReceipt, true, null, null, null, Today).Error.Code);
+        var failed = Ready(PurchaseStageKey.QualityControl);
+        var award = failed.Awards.Single();
+        failed.SetAwardQuality(award.Id, QualityResult.Failed, null, "", "scratches", Today);
+        Assert.Equal("Purchase.StageBlocked", failed.Receive(award.Id, Today).Error.Code);
 
         var noWarehouse = Ready(PurchaseStageKey.WarehouseReceipt);
-        noWarehouse.Update(Data(Today.AddDays(5), warehouseId: null));
-        Assert.Equal("Purchase.StageBlocked", noWarehouse.SetStage(PurchaseStageKey.WarehouseReceipt, true, null, null, null, Today).Error.Code);
+        noWarehouse.Update(Data(null, warehouseId: null));
+        Assert.Equal("Purchase.StageBlocked", noWarehouse.Receive(noWarehouse.Awards.Single().Id, Today).Error.Code);
 
         var ok = Ready(PurchaseStageKey.WarehouseReceipt);
-        Assert.True(ok.SetStage(PurchaseStageKey.WarehouseReceipt, true, null, null, null, Today).IsSuccess);
+        Assert.True(ok.Receive(ok.Awards.Single().Id, Today).IsSuccess);
         Assert.True(ok.IsCompleted);
         Assert.Equal(100, ok.Progress);
         Assert.Equal(10, ok.CurrentStageIndex);
@@ -302,7 +293,7 @@ public sealed class PurchaseRequestTests
     public void A_received_request_is_frozen_and_the_receipt_cannot_be_reopened_R10()
     {
         var r = Ready(PurchaseStageKey.WarehouseReceipt);
-        Done(r, PurchaseStageKey.WarehouseReceipt);
+        r.Receive(r.Awards.Single().Id, Today);
 
         Assert.Equal("Purchase.Received", r.SetStage(PurchaseStageKey.WarehouseReceipt, false, null, null, null, Today).Error.Code);
         Assert.Equal("Purchase.Received", r.Update(Data(Today)).Error.Code);
@@ -346,7 +337,7 @@ public sealed class PurchaseRequestTests
         Assert.Equal(2, r.EtaDelayDays(Today));
         Assert.Equal(20, r.Progress);
 
-        r.AddContact(SupplierA, Today, ContactChannel.Email, null, "");
+        r.AddContact("RFQ-2026-001", SupplierA, Today, ContactChannel.Email, null, "");
         Done(r, PurchaseStageKey.RfqSent);
         Assert.True(r.IsAwaitingQuotes);
     }
@@ -357,7 +348,7 @@ public sealed class PurchaseRequestTests
         var r = New();
         var before = r.Revision;
 
-        r.AddContact(SupplierA, Today, ContactChannel.Email, null, "");
+        r.AddContact("RFQ-2026-001", SupplierA, Today, ContactChannel.Email, null, "");
         r.AddQuote(SupplierA, Quote());
 
         Assert.Equal(before + 2, r.Revision);

@@ -154,14 +154,15 @@ public sealed class ProcurementTests(ApiFactory factory)
 
         Assert.Equal("Purchase.StageBlocked", await (await flow.StageAsync("mcdm-decision")).ProblemCodeAsync()); // no chosen quote
         var quote = (await flow.GetAsync()).GetProperty("quotes")[0].GetProperty("id").GetGuid();
-        await flow.OkAsync(HttpMethod.Post, $"/quotes/{quote}/choose");
+        var award = await AwardAsync(flow, quote);
         Assert.Equal(HttpStatusCode.OK, (await flow.StageAsync("mcdm-decision")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await flow.StageAsync("po-created")).StatusCode);
 
         Assert.Equal("Purchase.StageBlocked", await (await flow.StageAsync("lead-time")).ProblemCodeAsync()); // no ETA
-        await flow.OkAsync(HttpMethod.Put, string.Empty, new { title = "طلب", quantity = 10, unit = "pcs", priority = "normal", eta = Day(4) });
+        await flow.OkAsync(HttpMethod.Put, $"/awards/{award}/eta", new { eta = Day(4) });
         Assert.Equal(HttpStatusCode.OK, (await flow.StageAsync("lead-time")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await flow.StageAsync("delivered")).StatusCode);
+        Assert.Equal("Purchase.StageBlocked", await (await flow.StageAsync("delivered")).ProblemCodeAsync()); // nothing arrived
+        await flow.OkAsync(HttpMethod.Put, $"/awards/{award}/arrival", new { date = Day(0) });
 
         Assert.Equal("Purchase.StageBlocked", await (await flow.StageAsync("quality-control")).ProblemCodeAsync()); // no result
     }
@@ -188,22 +189,27 @@ public sealed class ProcurementTests(ApiFactory factory)
         var quoteAId = quoteA.GetProperty("id").GetGuid();
         var quoteBId = afterB.GetProperty("quotes")[1].GetProperty("id").GetGuid();
 
-        var chosen = await flow.OkAsync(HttpMethod.Post, $"/quotes/{quoteAId}/choose");
+        var awardId = await AwardAsync(flow, quoteAId);
+        var chosen = await flow.GetAsync();
         Assert.Equal(supplierA, chosen.GetProperty("supplierId").GetGuid());
         Assert.Equal(40m, chosen.GetProperty("unitPrice").GetDecimal());
-        Assert.Equal(quoteAId, chosen.GetProperty("chosenQuoteId").GetGuid());
-        Assert.True(chosen.GetProperty("quotes")[0].GetProperty("chosen").GetBoolean());
+        Assert.Equal(awardId, chosen.GetProperty("awards")[0].GetProperty("id").GetGuid());
+        Assert.Equal(10m, chosen.GetProperty("quotes")[0].GetProperty("awardedQuantity").GetDecimal());
 
         var editedChosen = await flow.OkAsync(HttpMethod.Put, $"/quotes/{quoteAId}", QuoteBody(supplierA, 45, 20));
         Assert.Equal(45m, editedChosen.GetProperty("unitPrice").GetDecimal());
         var editedOther = await flow.OkAsync(HttpMethod.Put, $"/quotes/{quoteBId}", QuoteBody(supplierB, 10, 0));
         Assert.Equal(45m, editedOther.GetProperty("unitPrice").GetDecimal());
 
+        Assert.Equal("Purchase.StageBlocked", await (await flow.SendAsync(HttpMethod.Delete, $"/quotes/{quoteAId}")).ProblemCodeAsync()); // awarded
+        var unawarded = await flow.OkAsync(HttpMethod.Put, "/awards", new { awards = Array.Empty<object>() });
+        Assert.Equal(JsonValueKind.Null, unawarded.GetProperty("supplierId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, unawarded.GetProperty("unitPrice").ValueKind);
         var removed = await flow.OkAsync(HttpMethod.Delete, $"/quotes/{quoteAId}");
-        Assert.Equal(JsonValueKind.Null, removed.GetProperty("supplierId").ValueKind);
-        Assert.Equal(JsonValueKind.Null, removed.GetProperty("unitPrice").ValueKind);
         Assert.Single(removed.GetProperty("quotes").EnumerateArray());
-        Assert.Equal("Purchase.QuoteNotFound", await (await flow.SendAsync(HttpMethod.Post, $"/quotes/{quoteAId}/choose")).ProblemCodeAsync());
+        Assert.Equal(
+            "Purchase.QuoteNotFound",
+            await (await flow.SendAsync(HttpMethod.Put, "/awards", new { awards = new[] { new { quoteId = quoteAId, quantity = 1 } } })).ProblemCodeAsync());
     }
 
     [Fact]
@@ -293,9 +299,10 @@ public sealed class ProcurementTests(ApiFactory factory)
         var decided = await DecideAsync(admin, node, etag, "buy");
         var flow = await FlowOfAsync(admin, (await decided.JsonAsync()).GetProperty("purchaseId").GetGuid());
 
-        // No destination warehouse yet: everything else passes, the receipt does not.
-        await WalkAsync(flow, supplier, warehouse: null, "quality-control", price: 12.5m);
-        var blocked = await flow.StageAsync("warehouse-receipt");
+        // No destination warehouse yet: everything else passes, the transfer does not.
+        var checkedBody = await WalkAsync(flow, supplier, warehouse: null, "quality-control", price: 12.5m);
+        var receive = $"/awards/{checkedBody.GetProperty("awards")[0].GetProperty("id").GetGuid()}/receive";
+        var blocked = await flow.SendAsync(HttpMethod.Post, receive, new { });
         Assert.Equal("Purchase.StageBlocked", await blocked.ProblemCodeAsync());
 
         var current = await flow.GetAsync();
@@ -306,9 +313,8 @@ public sealed class ProcurementTests(ApiFactory factory)
             unit = "pcs",
             priority = "normal",
             warehouseId = warehouse,
-            eta = current.GetProperty("eta").GetString(),
         });
-        var received = await flow.OkAsync(HttpMethod.Put, "/stages/warehouse-receipt", new { done = true });
+        var received = await flow.OkAsync(HttpMethod.Post, receive, new { });
 
         Assert.True(received.GetProperty("completed").GetBoolean());
         var quantity = received.GetProperty("quantity").GetDecimal(); // 2 (production) × 2 (per end product)
@@ -330,21 +336,23 @@ public sealed class ProcurementTests(ApiFactory factory)
         var (warehouse, _, _) = await WarehouseAsync(admin, shelves: 0);
         var (supplier, _, _) = await SupplierAsync(admin);
         var flow = await PurchaseAsync(admin);
-        await WalkAsync(flow, supplier, warehouse, "delivered");
+        var delivered = await WalkAsync(flow, supplier, warehouse, "delivered");
+        var award = $"/awards/{delivered.GetProperty("awards")[0].GetProperty("id").GetGuid()}";
 
-        var noAction = await flow.SendAsync(HttpMethod.Put, "/quality", new { result = "failed" });
+        var noAction = await flow.SendAsync(HttpMethod.Put, $"{award}/quality", new { result = "failed" });
         Assert.Equal(HttpStatusCode.BadRequest, noAction.StatusCode);
         Assert.Equal("Purchase.CorrectiveActionRequired", await noAction.ProblemCodeAsync());
-        var failed = await flow.OkAsync(HttpMethod.Put, "/quality", new { result = "failed", correctiveAction = "إرجاع للمورد" });
+        var failed = await flow.OkAsync(HttpMethod.Put, $"{award}/quality", new { result = "failed", correctiveAction = "إرجاع للمورد" });
         Assert.Equal("إرجاع للمورد", failed.GetProperty("correctiveAction").GetString());
+        Assert.Equal("Purchase.UseAward", await (await flow.SendAsync(HttpMethod.Put, "/quality", new { result = "passed" })).ProblemCodeAsync());
         await flow.OkAsync(HttpMethod.Put, "/stages/quality-control", new { done = true });
 
-        Assert.Equal("Purchase.StageBlocked", await (await flow.StageAsync("warehouse-receipt")).ProblemCodeAsync());
+        Assert.Equal("Purchase.StageBlocked", await (await flow.SendAsync(HttpMethod.Post, $"{award}/receive", new { })).ProblemCodeAsync());
         Assert.Equal("مرفوض بالجودة", (await flow.GetAsync()).GetProperty("status").GetString());
 
-        var passed = await flow.OkAsync(HttpMethod.Put, "/quality", new { result = "passed", correctiveAction = "يُتجاهل" });
+        var passed = await flow.OkAsync(HttpMethod.Put, $"{award}/quality", new { result = "passed", correctiveAction = "يُتجاهل" });
         Assert.Equal(string.Empty, passed.GetProperty("correctiveAction").GetString());
-        Assert.Equal(HttpStatusCode.OK, (await flow.StageAsync("warehouse-receipt")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await flow.SendAsync(HttpMethod.Post, $"{award}/receive", new { })).StatusCode);
     }
 
     [Fact]

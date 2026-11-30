@@ -1,0 +1,163 @@
+### Part 11: purchase tracking (RFQ numbers, skipping stages, split awards, per-supplier orders, dates and receipts)
+### Run the requests in order. Every change to a request sends If-Match with the ETag of the last response.
+### Read: procurement.view. Changes: procurement.manage. All prices are in USD.
+
+@host = http://localhost:8080
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@factory.example", "password": "Admin12345" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### Two suppliers and a warehouse of the demo data
+# @name suppliers
+GET {{api}}/suppliers
+Authorization: Bearer {{token}}
+
+###
+# @name warehouses
+GET {{api}}/warehouses
+Authorization: Bearer {{token}}
+
+### The bought components of a demo project: code, product name, lot size, specification files, existing requestId
+GET {{api}}/purchases/purchasable-components?projectId=01970000-0000-7000-8005-000000000003
+Authorization: Bearer {{token}}
+
+### A standalone request. For a component send "nodeId" instead of the title, quantity and unit
+# @name purchase
+POST {{api}}/purchases
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "حساسات ضغط", "quantity": 10, "unit": "pcs", "priority": "high", "warehouseId": "{{warehouses.response.body[0].id}}", "note": "حسب المواصفة المرفقة" }
+
+###
+@purchaseId = {{purchase.response.body.id}}
+
+### RFQ: each contact gets its own RFQ-<year>-NNN
+# @name contact
+POST {{api}}/purchases/{{purchaseId}}/contacts
+Authorization: Bearer {{token}}
+If-Match: {{purchase.response.headers.ETag}}
+Content-Type: application/json
+
+{ "supplierId": "{{suppliers.response.body.items[0].id}}", "contactedAt": "2026-11-20", "channel": "email", "expectedReplyDate": "2026-11-27" }
+
+### A file of that contact only (subId). Quotes use subKey options-presented; awards po-created, delivered or quality-control
+POST {{api}}/files
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=part
+
+--part
+Content-Disposition: form-data; name="ownerType"
+
+purchase
+--part
+Content-Disposition: form-data; name="ownerId"
+
+{{purchaseId}}
+--part
+Content-Disposition: form-data; name="subKey"
+
+rfq-sent
+--part
+Content-Disposition: form-data; name="subId"
+
+{{contact.response.body.contacts[0].id}}
+--part
+Content-Disposition: form-data; name="file"; filename="rfq.pdf"
+Content-Type: application/pdf
+
+rfq
+--part--
+
+### Replies, with the quantity each supplier can deliver (left out: the whole requested quantity)
+# @name quoteA
+POST {{api}}/purchases/{{purchaseId}}/quotes
+Authorization: Bearer {{token}}
+If-Match: {{contact.response.headers.ETag}}
+Content-Type: application/json
+
+{ "supplierId": "{{suppliers.response.body.items[0].id}}", "unitPrice": 40, "offeredQuantity": 6, "leadTimeDays": 14, "shippingCost": 25, "channel": "email" }
+
+###
+# @name quoteB
+POST {{api}}/purchases/{{purchaseId}}/quotes
+Authorization: Bearer {{token}}
+If-Match: {{quoteA.response.headers.ETag}}
+Content-Type: application/json
+
+{ "supplierId": "{{suppliers.response.body.items[1].id}}", "unitPrice": 44, "offeredQuantity": 4, "leadTimeDays": 7, "shippingCost": 0, "channel": "email" }
+
+### Award both, each with its quantity (the whole list every time)
+# @name awards
+PUT {{api}}/purchases/{{purchaseId}}/awards
+Authorization: Bearer {{token}}
+If-Match: {{quoteB.response.headers.ETag}}
+Content-Type: application/json
+
+{ "awards": [
+  { "quoteId": "{{quoteA.response.body.quotes[0].id}}", "quantity": 6 },
+  { "quoteId": "{{quoteB.response.body.quotes[1].id}}", "quantity": 4 }
+] }
+
+###
+@awardId = {{awards.response.body.awards[0].id}}
+
+### The purchase order of one supplier: the first save gives its PO-<year>-NNN
+# @name order
+PUT {{api}}/purchases/{{purchaseId}}/awards/{{awardId}}/order
+Authorization: Bearer {{token}}
+If-Match: {{awards.response.headers.ETag}}
+Content-Type: application/json
+
+{ "date": "2026-11-28", "note": "" }
+
+### That supplier's delivery date. A change of revisedEta needs "reason" and is listed in etaRevisions
+# @name eta
+PUT {{api}}/purchases/{{purchaseId}}/awards/{{awardId}}/eta
+Authorization: Bearer {{token}}
+If-Match: {{order.response.headers.ETag}}
+Content-Type: application/json
+
+{ "eta": "2026-12-12", "revisedEta": "2026-12-16", "reason": "تأخر الشحن" }
+
+### Any stage can be skipped, one at a time and in order
+# @name skip
+PUT {{api}}/purchases/{{purchaseId}}/stages/technical-info
+Authorization: Bearer {{token}}
+If-Match: {{eta.response.headers.ETag}}
+Content-Type: application/json
+
+{ "done": true, "skip": true }
+
+### Arrival, quality check and transfer of that supplier's goods (the stages complete when every award is through)
+# @name arrival
+PUT {{api}}/purchases/{{purchaseId}}/awards/{{awardId}}/arrival
+Authorization: Bearer {{token}}
+If-Match: {{skip.response.headers.ETag}}
+Content-Type: application/json
+
+{ "date": "2026-11-29", "note": "وصلت كاملة" }
+
+###
+# @name quality
+PUT {{api}}/purchases/{{purchaseId}}/awards/{{awardId}}/quality
+Authorization: Bearer {{token}}
+If-Match: {{arrival.response.headers.ETag}}
+Content-Type: application/json
+
+{ "result": "passed", "date": "2026-11-29" }
+
+### Brings 6 into stock at 40 each
+POST {{api}}/purchases/{{purchaseId}}/awards/{{awardId}}/receive
+Authorization: Bearer {{token}}
+If-Match: {{quality.response.headers.ETag}}
+Content-Type: application/json
+
+{}

@@ -32,10 +32,15 @@ internal sealed class UploadAttachmentCommandHandler(
         }
 
         var created = Attachment.Create(
-            command.OwnerType, command.OwnerId, command.SubKey, command.Kind, command.FileName, command.ContentType, command.Size, limits.MaxBytes, caller.Value);
+            command.OwnerType, command.OwnerId, command.SubKey, command.Kind, command.FileName, command.ContentType, command.Size, limits.MaxBytes, caller.Value, subId: command.SubId);
         if (created.IsFailure)
         {
             return created.Error; // A1, A2, A3
+        }
+
+        if (command.SubId is { } subId && !await AttachmentAccess.SubOwnerExistsAsync(db, command.OwnerId, command.SubKey, subId, cancellationToken))
+        {
+            return FileErrors.OwnerNotFound; // spec 11, T24
         }
 
         // The bytes go up first, so no transaction stays open for the length of an upload.
@@ -54,7 +59,7 @@ internal sealed class UploadAttachmentCommandHandler(
                 // Uploads to one record take turns, so two of them cannot both see room for one more file.
                 await locks.LockAsync("files:owner", command.OwnerId, token);
                 var count = await db.Attachments.CountAsync(
-                    a => a.OwnerType == command.OwnerType && a.OwnerId == command.OwnerId && a.SubKey == command.SubKey && a.Kind != AttachmentKind.Image,
+                    a => a.OwnerType == command.OwnerType && a.OwnerId == command.OwnerId && a.SubKey == command.SubKey && a.SubId == command.SubId && a.Kind != AttachmentKind.Image,
                     token); // spec 10, I7
                 if (count >= AttachmentRules.MaxPerOwner)
                 {

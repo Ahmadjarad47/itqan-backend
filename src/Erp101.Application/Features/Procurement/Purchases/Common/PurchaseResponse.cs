@@ -7,7 +7,8 @@ namespace Erp101.Application.Features.Procurement.Purchases.Common;
 /// <summary>
 /// A purchase request with everything under it and its computed values (spec 06 §4). <see cref="CurrentStage"/> is null when all
 /// 10 stages are done; <see cref="Status"/> is the Arabic label of what the request is waiting for. <see cref="Version"/> is the ETag
-/// and covers the stages, contacts, quotes and the MCDM matrix.
+/// and covers the stages, contacts, quotes, awards and the MCDM matrix. SupplierId, UnitPrice,
+/// Eta, RevisedEta and QualityResult summarise the awards.
 /// </summary>
 public sealed record PurchaseResponse(
     Guid Id,
@@ -25,7 +26,6 @@ public sealed record PurchaseResponse(
     PurchasePriority Priority,
     Guid? SupplierId,
     string? SupplierName,
-    Guid? ChosenQuoteId,
     decimal? UnitPrice,
     DateOnly? Eta,
     DateOnly? RevisedEta,
@@ -46,4 +46,9 @@ public sealed record PurchaseResponse(
     PurchaseMcdmResponse Mcdm,
     DateTimeOffset CreatedAt,
     uint Version,
-    IReadOnlyDictionary<string, JsonElement> CustomFields);
+    IReadOnlyDictionary<string, JsonElement> CustomFields,
+    IReadOnlyList<PurchaseAwardResponse> Awards,
+    decimal UncoveredQuantity,
+    IReadOnlyList<EtaRevisionResponse> EtaRevisions,
+    PurchaseComponentResponse? Component,
+    string CompanyName);

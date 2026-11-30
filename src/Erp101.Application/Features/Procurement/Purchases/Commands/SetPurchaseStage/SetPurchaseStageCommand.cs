@@ -6,7 +6,8 @@ namespace Erp101.Application.Features.Procurement.Purchases.Commands.SetPurchase
 
 /// <summary>
 /// Completes or reopens a stage (R3 order, R4 preconditions, R5 dates). A null date, start date or note keeps the stored one.
-/// Completing the warehouse receipt brings the quantity into stock (R9) in the same save.
+/// Skip completes a stage without its preconditions (T7).
+/// Completing the purchase order stage numbers the awards that have no order yet (T15).
 /// </summary>
 public sealed record SetPurchaseStageCommand(
     Guid Id,
@@ -15,4 +16,5 @@ public sealed record SetPurchaseStageCommand(
     DateOnly? Date,
     DateOnly? StartDate,
     string? Note,
-    uint ExpectedVersion) : ICommand<PurchaseResponse>;
+    uint ExpectedVersion,
+    bool Skip = false) : ICommand<PurchaseResponse>;

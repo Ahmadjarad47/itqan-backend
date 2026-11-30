@@ -16,6 +16,6 @@ internal sealed class UpdatePurchaseCommandHandler(IApplicationDbContext db, IUn
             return warehouse.IsFailure
                 ? warehouse
                 : purchase.Update(new PurchaseData(
-                    command.Title, command.Quantity, command.Unit, command.Priority, command.WarehouseId, command.Eta, command.RevisedEta));
+                    command.Title, command.Quantity, command.Unit, command.Priority, command.WarehouseId, command.Eta, command.RevisedEta), command.EtaRevisionReason);
         }, cancellationToken);
 }

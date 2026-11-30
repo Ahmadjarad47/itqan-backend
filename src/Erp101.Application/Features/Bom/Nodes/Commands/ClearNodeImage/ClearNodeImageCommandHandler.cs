@@ -35,6 +35,6 @@ internal sealed class ClearNodeImageCommandHandler(IApplicationDbContext db, IUn
         node.ClearImage();
         db.Attachments.RemoveRange(pictures);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return node.ToResponse(tree, await NodeMaterials.LoadAsync(db, node, cancellationToken));
+        return node.ToResponse(tree, await NodeMaterials.LoadAsync(db, node, cancellationToken), await BomNodeOwners.NameAsync(db, node, cancellationToken));
     }
 }

@@ -12,6 +12,8 @@ internal sealed class SupplierContactConfiguration : IEntityTypeConfiguration<Su
         var channels = string.Join(", ", KebabCaseEnumConverter<ContactChannel>.AllTexts.Select(s => $"'{s}'"));
         builder.ToTable("supplier_contacts", Schemas.Procurement, t => t.HasCheckConstraint("ck_supplier_contacts_channel", $"channel IN ({channels})"));
         builder.HasKey(c => c.Id);
+        builder.Property(c => c.RfqNumber).HasMaxLength(PurchaseRequest.NumberMaxLength);
+        builder.HasIndex(c => c.RfqNumber).IsUnique(); // T5
         builder.Property(c => c.Channel).HasConversion<KebabCaseEnumConverter<ContactChannel>>().HasMaxLength(10);
         builder.Property(c => c.Note).HasMaxLength(SupplierContact.NoteMaxLength);
         builder.HasIndex(c => c.RequestId);

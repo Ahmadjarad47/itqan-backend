@@ -10,4 +10,5 @@ public sealed record UpdatePurchaseRequest(
     PurchasePriority Priority,
     Guid? WarehouseId,
     DateOnly? Eta,
-    DateOnly? RevisedEta);
+    DateOnly? RevisedEta,
+    string? EtaRevisionReason = null);

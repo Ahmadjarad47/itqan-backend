@@ -77,9 +77,13 @@ public sealed class WorkTask : AuditableEntity
     public decimal CompletedQuantity => _progress.Sum(p => p.CompletedQuantity);
 
     /// <summary>100 when completed; else completed quantity over the target, up to 100.</summary>
-    public decimal ProgressPercent => Status == WorkTaskStatus.Completed
-        ? 100
-        : TargetQuantity <= 0 ? 0 : Math.Min(100, CompletedQuantity / TargetQuantity * 100);
+    public decimal ProgressPercent => ProgressOf(Status, CompletedQuantity, TargetQuantity);
+
+    /// <summary>The percentage above, from the three values it depends on.</summary>
+    public static decimal ProgressOf(WorkTaskStatus status, decimal completedQuantity, decimal targetQuantity) =>
+        status == WorkTaskStatus.Completed
+            ? 100
+            : targetQuantity <= 0 ? 0 : Math.Min(100, completedQuantity / targetQuantity * 100);
 
     public bool IsOverdueOn(DateOnly today) => Status != WorkTaskStatus.Completed && EndDate < today;
 

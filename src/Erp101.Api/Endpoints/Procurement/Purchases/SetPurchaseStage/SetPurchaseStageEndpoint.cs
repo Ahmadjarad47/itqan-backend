@@ -21,7 +21,7 @@ internal sealed class SetPurchaseStageEndpoint : IEndpoint
                     return keyProblem ?? Results.BadRequest();
                 }
 
-                var command = new SetPurchaseStageCommand(id, stageKey, r.Done, r.Date, r.StartDate, r.Note, version);
+                var command = new SetPurchaseStageCommand(id, stageKey, r.Done, r.Date, r.StartDate, r.Note, version, r.Skip);
                 return (await sender.Send(command, ct)).ToETagResult(http.Response, p => p.Version);
             })
             .RequireAuthorization(Permissions.ProcurementManage)
@@ -30,6 +30,7 @@ internal sealed class SetPurchaseStageEndpoint : IEndpoint
             .WithDescription("key: technical-info | market-research | rfq-sent | options-presented | mcdm-decision | po-created | lead-time | delivered | "
                 + "quality-control | warehouse-receipt. Stages advance in order and reopen only from the end (422 Purchase.StageOrder). "
                 + "Each stage has a precondition (422 Purchase.StageBlocked says what is missing). Completing without a date uses today; "
-                + "a null date, startDate or note keeps the stored value. Completing warehouse-receipt puts the quantity into stock at the chosen price "
-                + "(supply request: its card; any other: the purchased card carrying the component code), and cannot be reopened (422 Purchase.Received).");
+                + "a null date, startDate or note keeps the stored value. skip=true completes any stage without its precondition. Completing po-created numbers the missing orders. "
+                + "delivered, quality-control and warehouse-receipt also complete by themselves when every award finished that step. Skipping warehouse-receipt closes "
+                + "the request without moving stock; a done warehouse-receipt cannot be reopened (422 Purchase.Received).");
 }

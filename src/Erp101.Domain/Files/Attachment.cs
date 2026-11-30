@@ -23,6 +23,9 @@ public sealed class Attachment : AuditableEntity
     /// <summary>The purchase stage of a <see cref="AttachmentOwnerType.Purchase"/> attachment; null for every other owner.</summary>
     public PurchaseStageKey? SubKey { get; private set; }
 
+    /// <summary>The contact, quote or award inside the purchase request the file belongs to (spec 11, T24); null for the stage itself.</summary>
+    public Guid? SubId { get; private set; }
+
     public AttachmentKind Kind { get; private set; }
 
     public string FileName { get; private set; } = string.Empty;
@@ -50,7 +53,8 @@ public sealed class Attachment : AuditableEntity
         long size,
         long maxBytes,
         Guid? uploadedBy,
-        Guid? id = null)
+        Guid? id = null,
+        Guid? subId = null)
     {
         var name = AttachmentRules.CleanName(fileName);
         if (name.IsFailure)
@@ -59,6 +63,11 @@ public sealed class Attachment : AuditableEntity
         }
 
         if ((ownerType == AttachmentOwnerType.Purchase) != (subKey is not null))
+        {
+            return FileErrors.InvalidStage;
+        }
+
+        if (subId is not null && subKey is null)
         {
             return FileErrors.InvalidStage;
         }
@@ -93,6 +102,7 @@ public sealed class Attachment : AuditableEntity
         attachment.OwnerType = ownerType;
         attachment.OwnerId = ownerId;
         attachment.SubKey = subKey;
+        attachment.SubId = subId;
         attachment.Kind = kind;
         attachment.FileName = name.Value;
         // Never the client's text: a picture gets its allowed type, everything else the type of its extension.

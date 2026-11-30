@@ -14,6 +14,8 @@ internal static class PurchaseLoader
             .Include(p => p.Stages)
             .Include(p => p.Contacts)
             .Include(p => p.Quotes)
+            .Include(p => p.Awards)
+            .Include(p => p.EtaRevisions)
             .SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
     }
 }

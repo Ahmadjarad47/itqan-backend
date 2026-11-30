@@ -22,6 +22,8 @@ internal sealed class GetPurchasesFullQueryHandler(IApplicationDbContext db, Tim
             .Include(p => p.Stages)
             .Include(p => p.Contacts)
             .Include(p => p.Quotes)
+            .Include(p => p.Awards)
+            .Include(p => p.EtaRevisions)
             .OrderByDescending(p => p.Number)
             .Skip(page.Skip)
             .Take(page.Take)

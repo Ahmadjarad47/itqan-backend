@@ -25,7 +25,8 @@ internal sealed class GetPurchasesEndpoint : IEndpoint
                     int page = 1,
                     int pageSize = 50,
                     Guid? involving = null,
-                    bool withoutProject = false) =>
+                    bool withoutProject = false,
+                    Guid? nodeId = null) =>
             {
                 var parsedKind = KebabCaseEnum.ParseQuery<PurchaseKind>(kind, nameof(kind), out var kindProblem);
                 if (kindProblem is not null)
@@ -57,7 +58,7 @@ internal sealed class GetPurchasesEndpoint : IEndpoint
                     return viewProblem;
                 }
 
-                var query = new GetPurchasesQuery(q, parsedKind, projectId, supplierId, parsedPriority, parsedStage, parsedState, new PageRequest(page, pageSize), involving, withoutProject);
+                var query = new GetPurchasesQuery(q, parsedKind, projectId, supplierId, parsedPriority, parsedStage, parsedState, new PageRequest(page, pageSize), involving, withoutProject, nodeId);
                 return full
                     ? (await sender.Send(new GetPurchasesFullQuery(query), ct)).ToHttpResult()
                     : (await sender.Send(query, ct)).ToHttpResult();
@@ -68,6 +69,6 @@ internal sealed class GetPurchasesEndpoint : IEndpoint
             .WithDescription("Newest number first, paged. q matches the number or title. kind: component | standalone | supply. priority: normal | high | urgent. "
                 + "stage: the stage the request is waiting on (technical-info … warehouse-receipt). "
                 + "state: open | completed | incoming | awaiting-quotes | awaiting-receipt | delayed | late. "
-                + "supplierId: the chosen supplier; involving: chosen or quoted. withoutProject=true: requests of no project. "
+                + "supplierId: the chosen supplier; involving: chosen or quoted. withoutProject=true: requests of no project. nodeId: the component's request. "
                 + "view=full: each item is what GET purchases/{id} returns (stages, contacts, quotes, mcdm, version) instead of the list row; same filters and paging.");
 }

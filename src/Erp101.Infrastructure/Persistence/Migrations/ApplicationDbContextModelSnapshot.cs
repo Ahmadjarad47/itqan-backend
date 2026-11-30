@@ -34,7 +34,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
-                        .HasColumnName("code");
+                        .HasColumnName("code")
+                        .UseCollation("natural_text");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -407,6 +408,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("storage_key");
 
+                    b.Property<Guid?>("SubId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sub_id");
+
                     b.Property<string>("SubKey")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
@@ -438,8 +443,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_attachments_storage_key")
                         .HasFilter("is_deleted = false");
 
-                    b.HasIndex("OwnerType", "OwnerId")
-                        .HasDatabaseName("ix_attachments_owner_type_owner_id");
+                    b.HasIndex("OwnerType", "OwnerId", "SubKey", "SubId")
+                        .HasDatabaseName("ix_attachments_owner_type_owner_id_sub_key_sub_id");
 
                     b.ToTable("attachments", "files", t =>
                         {
@@ -452,6 +457,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_attachments_size", "size > 0");
 
                             t.HasCheckConstraint("ck_attachments_stage_only_for_purchase", "(owner_type = 'purchase') = (sub_key IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_attachments_sub_id_needs_stage", "sub_id IS NULL OR sub_key IS NOT NULL");
 
                             t.HasCheckConstraint("ck_attachments_sub_key", "sub_key IS NULL OR sub_key IN ('technical-info', 'market-research', 'rfq-sent', 'options-presented', 'mcdm-decision', 'po-created', 'lead-time', 'delivered', 'quality-control', 'warehouse-receipt')");
                         });
@@ -1109,6 +1116,9 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_stock_movements");
+
+                    b.HasIndex("DocumentNo")
+                        .HasDatabaseName("ix_stock_movements_document_no");
 
                     b.HasIndex("OperationId")
                         .HasDatabaseName("ix_stock_movements_operation_id");
@@ -1917,15 +1927,208 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Erp101.Domain.Procurement.PurchaseRequest", b =>
+            modelBuilder.Entity("Erp101.Domain.Procurement.EtaRevision", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid?>("ChosenQuoteId")
+                    b.Property<Guid?>("AwardId")
                         .HasColumnType("uuid")
-                        .HasColumnName("chosen_quote_id");
+                        .HasColumnName("award_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateOnly?>("NewDate")
+                        .HasColumnType("date")
+                        .HasColumnName("new_date");
+
+                    b.Property<DateOnly?>("PreviousDate")
+                        .HasColumnType("date")
+                        .HasColumnName("previous_date");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_eta_revisions");
+
+                    b.HasIndex("RequestId")
+                        .HasDatabaseName("ix_eta_revisions_request_id");
+
+                    b.ToTable("eta_revisions", "procurement");
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Procurement.PurchaseAward", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ArrivalNote")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("arrival_note");
+
+                    b.Property<DateOnly?>("ArrivedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("arrived_on");
+
+                    b.Property<string>("CorrectiveAction")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("corrective_action");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<DateOnly?>("Eta")
+                        .HasColumnType("date")
+                        .HasColumnName("eta");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateOnly?>("PoDate")
+                        .HasColumnType("date")
+                        .HasColumnName("po_date");
+
+                    b.Property<string>("PoNote")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("po_note");
+
+                    b.Property<string>("PoNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("po_number");
+
+                    b.Property<DateOnly?>("QualityDate")
+                        .HasColumnType("date")
+                        .HasColumnName("quality_date");
+
+                    b.Property<string>("QualityNote")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("quality_note");
+
+                    b.Property<string>("QualityResult")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("quality_result");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("QuoteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("quote_id");
+
+                    b.Property<DateOnly?>("ReceivedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("received_on");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<DateOnly?>("RevisedEta")
+                        .HasColumnType("date")
+                        .HasColumnName("revised_eta");
+
+                    b.Property<Guid>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_purchase_awards");
+
+                    b.HasIndex("PoNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_purchase_awards_po_number")
+                        .HasFilter("is_deleted = false");
+
+                    b.HasIndex("QuoteId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_purchase_awards_quote_id")
+                        .HasFilter("is_deleted = false");
+
+                    b.HasIndex("RequestId")
+                        .HasDatabaseName("ix_purchase_awards_request_id");
+
+                    b.HasIndex("SupplierId")
+                        .HasDatabaseName("ix_purchase_awards_supplier_id");
+
+                    b.ToTable("purchase_awards", "procurement", t =>
+                        {
+                            t.HasCheckConstraint("ck_purchase_awards_quality_result", "quality_result IS NULL OR quality_result IN ('passed', 'failed')");
+
+                            t.HasCheckConstraint("ck_purchase_awards_quantity", "quantity > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Procurement.PurchaseRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
 
                     b.Property<string>("CorrectiveAction")
                         .IsRequired()
@@ -2135,6 +2338,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("request_id");
 
+                    b.Property<bool>("Skipped")
+                        .HasColumnType("boolean")
+                        .HasColumnName("skipped");
+
                     b.Property<DateOnly?>("StartDate")
                         .HasColumnType("date")
                         .HasColumnName("start_date");
@@ -2308,6 +2515,12 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("request_id");
 
+                    b.Property<string>("RfqNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("rfq_number");
+
                     b.Property<Guid>("SupplierId")
                         .HasColumnType("uuid")
                         .HasColumnName("supplier_id");
@@ -2323,6 +2536,11 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("RequestId")
                         .HasDatabaseName("ix_supplier_contacts_request_id");
+
+                    b.HasIndex("RfqNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_supplier_contacts_rfq_number")
+                        .HasFilter("is_deleted = false");
 
                     b.HasIndex("SupplierId")
                         .HasDatabaseName("ix_supplier_contacts_supplier_id");
@@ -2366,6 +2584,11 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("note");
+
+                    b.Property<decimal>("OfferedQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("offered_quantity");
 
                     b.Property<string>("PaymentTerms")
                         .IsRequired()
@@ -2425,6 +2648,8 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_supplier_quotes_amounts", "unit_price >= 0 AND shipping_cost >= 0 AND lead_time_days >= 0");
 
                             t.HasCheckConstraint("ck_supplier_quotes_channel", "channel IN ('email', 'phone', 'whatsapp', 'visit', 'portal', 'other')");
+
+                            t.HasCheckConstraint("ck_supplier_quotes_offered_quantity", "offered_quantity > 0");
                         });
                 });
 
@@ -3350,6 +3575,23 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.ToTable("audit_log", "public");
                 });
 
+            modelBuilder.Entity("Erp101.Infrastructure.Persistence.Locking.NumberCounter", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("key");
+
+                    b.Property<int>("Value")
+                        .HasColumnType("integer")
+                        .HasColumnName("value");
+
+                    b.HasKey("Key")
+                        .HasName("pk_number_counters");
+
+                    b.ToTable("number_counters", "procurement");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
                 {
                     b.Property<int>("Id")
@@ -3670,6 +3912,40 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_employees_roles_role_id");
                 });
 
+            modelBuilder.Entity("Erp101.Domain.Procurement.EtaRevision", b =>
+                {
+                    b.HasOne("Erp101.Domain.Procurement.PurchaseRequest", null)
+                        .WithMany("EtaRevisions")
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_eta_revisions_purchase_requests_request_id");
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Procurement.PurchaseAward", b =>
+                {
+                    b.HasOne("Erp101.Domain.Procurement.SupplierQuote", null)
+                        .WithMany()
+                        .HasForeignKey("QuoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_awards_supplier_quote_quote_id");
+
+                    b.HasOne("Erp101.Domain.Procurement.PurchaseRequest", null)
+                        .WithMany("Awards")
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_awards_purchase_requests_request_id");
+
+                    b.HasOne("Erp101.Domain.Procurement.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_purchase_awards_suppliers_supplier_id");
+                });
+
             modelBuilder.Entity("Erp101.Domain.Procurement.PurchaseRequest", b =>
                 {
                     b.HasOne("Erp101.Domain.Inventory.Material", null)
@@ -3980,7 +4256,11 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Erp101.Domain.Procurement.PurchaseRequest", b =>
                 {
+                    b.Navigation("Awards");
+
                     b.Navigation("Contacts");
+
+                    b.Navigation("EtaRevisions");
 
                     b.Navigation("Quotes");
 

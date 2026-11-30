@@ -15,4 +15,5 @@ public sealed record UpdatePurchaseCommand(
     Guid? WarehouseId,
     DateOnly? Eta,
     DateOnly? RevisedEta,
-    uint ExpectedVersion) : ICommand<PurchaseResponse>;
+    uint ExpectedVersion,
+    string? EtaRevisionReason = null) : ICommand<PurchaseResponse>;

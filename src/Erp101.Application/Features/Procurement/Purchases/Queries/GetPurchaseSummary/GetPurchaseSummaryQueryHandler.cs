@@ -33,6 +33,11 @@ internal sealed class GetPurchaseSummaryQueryHandler(IApplicationDbContext db, T
             await In(PurchaseState.Late),
             await In(PurchaseState.Completed),
             await requests.CountAsync(p => p.ProjectId == null, cancellationToken),
-            Math.Round(await requests.Where(p => p.UnitPrice != null).SumAsync(p => p.UnitPrice!.Value * p.Quantity, cancellationToken), 2));
+            Math.Round(
+                await requests
+                    .SelectMany(p => p.Awards, (p, a) => new { p, a })
+                    .SelectMany(x => x.p.Quotes.Where(q => q.Id == x.a.QuoteId), (x, q) => x.a.Quantity * q.UnitPrice)
+                    .SumAsync(cancellationToken),
+                2));
     }
 }

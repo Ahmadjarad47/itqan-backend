@@ -32,4 +32,5 @@ public sealed record BomNodeResponse(
     DateTimeOffset CreatedAt,
     uint Version,
     Guid? PurchaseId = null,
-    IReadOnlyDictionary<string, JsonElement>? CustomFields = null);
+    IReadOnlyDictionary<string, JsonElement>? CustomFields = null,
+    string? OwnerName = null);

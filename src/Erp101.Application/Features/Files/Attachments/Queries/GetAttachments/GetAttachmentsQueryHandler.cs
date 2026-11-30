@@ -22,6 +22,7 @@ internal sealed class GetAttachmentsQueryHandler(IApplicationDbContext db, IUser
         var attachments = await db.Attachments.AsNoTracking()
             .Where(a => a.OwnerType == query.OwnerType && a.OwnerId == query.OwnerId
                 && (query.SubKey == null || a.SubKey == query.SubKey)
+                && (query.SubId == null || a.SubId == query.SubId)
                 && (query.Kind == null ? a.Kind != AttachmentKind.Image : a.Kind == query.Kind)) // spec 10, I7: pictures only when asked for
             .OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
             .ToListAsync(cancellationToken);

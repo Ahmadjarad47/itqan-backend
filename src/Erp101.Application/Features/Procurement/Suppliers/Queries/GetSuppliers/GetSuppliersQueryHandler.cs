@@ -42,8 +42,10 @@ internal sealed class GetSuppliersQueryHandler(IApplicationDbContext db, IVersio
 
         var shown = rows.Select(s => s.Id).ToList();
         var awarded = await db.PurchaseRequests.AsNoTracking()
-            .Where(p => p.SupplierId != null && shown.Contains(p.SupplierId.Value))
-            .GroupBy(p => p.SupplierId!.Value)
+            .SelectMany(p => p.Awards, (p, a) => new { a.SupplierId, RequestId = p.Id })
+            .Where(a => shown.Contains(a.SupplierId))
+            .Distinct() // two quotes of one supplier on a request count once
+            .GroupBy(a => a.SupplierId)
             .Select(g => new { SupplierId = g.Key, Requests = g.Count() })
             .ToDictionaryAsync(x => x.SupplierId, x => x.Requests, cancellationToken);
 
@@ -79,17 +81,15 @@ internal sealed class GetSuppliersQueryHandler(IApplicationDbContext db, IVersio
     };
 
     /// <summary>
-    /// Per supplier, the purchase requests that use it as the chosen supplier, a contact or a quote, each counted once.
-    /// One grouped pass over the three sources: counting per supplier instead scans the requests once for every supplier.
+    /// Per supplier, the purchase requests that use it as a contact or a quote (awards are quotes), each counted once.
+    /// One grouped pass over the two sources: counting per supplier instead scans the requests once for every supplier.
     /// </summary>
     private async Task<Dictionary<Guid, int>> RequestCountsAsync(CancellationToken cancellationToken)
     {
-        var chosen = db.PurchaseRequests.Where(p => p.SupplierId != null)
-            .Select(p => new { SupplierId = p.SupplierId!.Value, RequestId = p.Id });
         var contacted = db.PurchaseRequests.SelectMany(p => p.Contacts, (p, c) => new { c.SupplierId, RequestId = p.Id });
         var quoted = db.PurchaseRequests.SelectMany(p => p.Quotes, (p, q) => new { q.SupplierId, RequestId = p.Id });
 
-        return await chosen.Union(contacted).Union(quoted) // Union removes a request that uses a supplier in two ways
+        return await contacted.Union(quoted) // Union removes a request that uses a supplier in two ways
             .GroupBy(link => link.SupplierId)
             .Select(group => new { SupplierId = group.Key, Requests = group.Count() })
             .ToDictionaryAsync(x => x.SupplierId, x => x.Requests, cancellationToken);

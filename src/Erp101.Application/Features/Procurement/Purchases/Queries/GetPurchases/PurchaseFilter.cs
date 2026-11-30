@@ -32,12 +32,17 @@ internal static class PurchaseFilter
 
         if (query.SupplierId is { } supplierId)
         {
-            requests = requests.Where(p => p.SupplierId == supplierId);
+            requests = requests.Where(p => p.Awards.Any(a => a.SupplierId == supplierId));
         }
 
         if (query.Involving is { } involving)
         {
             requests = requests.Where(p => p.SupplierId == involving || p.Quotes.Any(q => q.SupplierId == involving));
+        }
+
+        if (query.NodeId is { } nodeId)
+        {
+            requests = requests.Where(p => p.NodeId == nodeId);
         }
 
         if (query.WithoutProject)
@@ -79,6 +84,6 @@ internal static class PurchaseFilter
             PurchaseState.AwaitingReceipt => requests.Where(p =>
                 p.Stages.Any(s => s.Key == PurchaseStageKey.Delivered && s.Done) && !p.Stages.Any(s => s.Key == PurchaseStageKey.WarehouseReceipt && s.Done)),
             PurchaseState.Late => requests.Late(today),
-            _ => requests.Where(p => p.Eta != null && p.Eta < today && !p.Stages.Any(s => s.Key == PurchaseStageKey.Delivered && s.Done)),
+            _ => requests.Where(p => (p.RevisedEta ?? p.Eta) < today && !p.Stages.Any(s => s.Key == PurchaseStageKey.Delivered && s.Done)),
         };
 }

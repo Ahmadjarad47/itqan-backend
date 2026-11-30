@@ -24,7 +24,8 @@ internal sealed class BomNodeConfiguration : IEntityTypeConfiguration<BomNode>
 
         builder.HasKey(n => n.Id);
         builder.HasCustomFields();
-        builder.Property(n => n.Code).HasMaxLength(BomNode.CodeMaxLength);
+        // Natural order in the database ("2.9" before "2.10"): the make pool is sorted and paged there (see NaturalCollation).
+        builder.Property(n => n.Code).HasMaxLength(BomNode.CodeMaxLength).UseCollation(NaturalCollation.Name);
         builder.Property(n => n.Name).HasMaxLength(BomNode.NameMaxLength);
         builder.Property(n => n.Description).HasMaxLength(BomNode.DescriptionMaxLength);
         builder.Property(n => n.Quantity).HasPrecision(18, 4);

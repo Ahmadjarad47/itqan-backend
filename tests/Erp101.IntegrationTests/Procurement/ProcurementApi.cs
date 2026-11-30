@@ -64,12 +64,13 @@ internal static class ProcurementApi
 
     /// <summary>
     /// Completes the stages in order up to and including <paramref name="until"/>, adding what each one needs (a contact, a quote
-    /// chosen as the winner at <paramref name="price"/>, the ETA and warehouse, a passed quality check). Returns the last response.
+    /// awarded at <paramref name="price"/>, the warehouse and ETA, the arrival, a passed quality check, the transfer into stock). Returns the last response.
     /// </summary>
     public static async Task<JsonElement> WalkAsync(PurchaseFlow flow, Guid supplier, Guid? warehouse, string until, decimal price = 8)
     {
         JsonElement last = default;
         var quoteId = Guid.Empty;
+        var award = string.Empty;
         foreach (var key in StageKeys)
         {
             switch (key)
@@ -82,7 +83,7 @@ internal static class ProcurementApi
                     quoteId = withQuote.GetProperty("quotes").EnumerateArray().Last().GetProperty("id").GetGuid();
                     break;
                 case "mcdm-decision":
-                    await flow.OkAsync(HttpMethod.Post, $"/quotes/{quoteId}/choose");
+                    award = $"/awards/{await AwardAsync(flow, quoteId)}";
                     break;
                 case "lead-time":
                     var current = await flow.GetAsync();
@@ -93,12 +94,17 @@ internal static class ProcurementApi
                         unit = current.GetProperty("unit").GetString(),
                         priority = "normal",
                         warehouseId = warehouse,
-                        eta = Day(5),
                     });
+                    await flow.OkAsync(HttpMethod.Put, $"{award}/eta", new { eta = Day(5) });
+                    break;
+                case "delivered":
+                    await flow.OkAsync(HttpMethod.Put, $"{award}/arrival", new { date = Day(0) });
                     break;
                 case "quality-control":
-                    await flow.OkAsync(HttpMethod.Put, "/quality", new { result = "passed" });
+                    await flow.OkAsync(HttpMethod.Put, $"{award}/quality", new { result = "passed" });
                     break;
+                case "warehouse-receipt":
+                    return await flow.OkAsync(HttpMethod.Post, $"{award}/receive", new { }); // completes the last stage itself
             }
 
             last = await flow.OkAsync(
@@ -110,6 +116,14 @@ internal static class ProcurementApi
         }
 
         return last;
+    }
+
+    /// <summary>Gives the whole requested quantity to one quote; returns the award's id.</summary>
+    public static async Task<Guid> AwardAsync(PurchaseFlow flow, Guid quoteId)
+    {
+        var quantity = (await flow.GetAsync()).GetProperty("quantity").GetDecimal();
+        var awarded = await flow.OkAsync(HttpMethod.Put, "/awards", new { awards = new[] { new { quoteId, quantity } } });
+        return awarded.GetProperty("awards")[0].GetProperty("id").GetGuid();
     }
 
     public static object QuoteBody(Guid supplier, decimal price = 8, decimal shipping = 20) => new

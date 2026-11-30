@@ -1,5 +1,6 @@
 using Erp101.Domain.Bom;
 using Erp101.Domain.Procurement;
+using Erp101.Infrastructure.Persistence.Locking;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -75,6 +76,7 @@ public static class ProcurementSeeder
         var year = today.Year;
         var index = 0;
 
+        var numbers = new NumberSequence(db);
         string NextNumber() => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"PR-{year}-{++index:D3}");
         Guid NextId() => new($"01970000-0000-7000-800d-{index + 1:x12}");
 
@@ -86,12 +88,14 @@ public static class ProcurementSeeder
             }
 
             var quantity = trees[node.ProjectId].QuantityPerEndProduct(node.Id) * quantities.GetValueOrDefault(node.ProjectId, 1);
-            db.PurchaseRequests.Add(Build(
-                NextId(), NextNumber(), node.ProjectId, node.Id, null, purchased == Guid.Empty ? null : purchased, node.Name, quantity, node.Unit, spec, suppliers, today));
+            db.PurchaseRequests.Add(await BuildAsync(
+                numbers, NextId(), NextNumber(), node.ProjectId, node.Id, null, purchased == Guid.Empty ? null : purchased, node.Name, quantity, node.Unit, spec, suppliers, today,
+                cancellationToken));
         }
 
-        db.PurchaseRequests.Add(Build(
-            NextId(), NextNumber(), null, null, null, null, DemoProcurement.StandaloneTitle, 20, UnitOfMeasure.Set, DemoProcurement.Standalone, suppliers, today));
+        db.PurchaseRequests.Add(await BuildAsync(
+            numbers, NextId(), NextNumber(), null, null, null, null, DemoProcurement.StandaloneTitle, 20, UnitOfMeasure.Set, DemoProcurement.Standalone, suppliers, today,
+            cancellationToken));
 
         foreach (var s in DemoProcurement.Supply)
         {
@@ -100,15 +104,17 @@ public static class ProcurementSeeder
                 continue;
             }
 
-            db.PurchaseRequests.Add(Build(
-                NextId(), NextNumber(), null, null, card, warehouses.GetValueOrDefault(s.Warehouse), s.Title, s.Quantity, s.Unit, s.Spec, suppliers, today));
+            db.PurchaseRequests.Add(await BuildAsync(
+                numbers, NextId(), NextNumber(), null, null, card, warehouses.GetValueOrDefault(s.Warehouse), s.Title, s.Quantity, s.Unit, s.Spec, suppliers, today,
+                cancellationToken));
         }
     }
 
     /// <summary>Replays the request through its own rules, as a user would have, so the seed can't produce a state the API refuses.</summary>
-    private static PurchaseRequest Build(
-        Guid id, string number, Guid? projectId, Guid? nodeId, Guid? materialId, Guid? warehouseId, string title, decimal quantity,
-        UnitOfMeasure unit, DemoProcurement.Spec spec, Dictionary<string, Guid> suppliers, DateOnly today)
+    private static async Task<PurchaseRequest> BuildAsync(
+        NumberSequence numbers, Guid id, string number, Guid? projectId, Guid? nodeId, Guid? materialId, Guid? warehouseId, string title, decimal quantity,
+        UnitOfMeasure unit, DemoProcurement.Spec spec, Dictionary<string, Guid> suppliers, DateOnly today,
+        CancellationToken cancellationToken)
     {
         var start = today.AddDays(-((spec.Done * 3) + 2));
         var eta = spec.Done >= 6 ? today.AddDays(spec.EtaOffset ?? 10) : (DateOnly?)null;
@@ -121,7 +127,9 @@ public static class ProcurementSeeder
         {
             for (var i = 0; i < quotes.Length; i++)
             {
+                var rfq = await numbers.NextAsync($"RFQ-{contactedAt.Year}", cancellationToken);
                 request.AddContact(
+                    string.Create(System.Globalization.CultureInfo.InvariantCulture, $"RFQ-{contactedAt.Year}-{rfq:D3}"),
                     suppliers[quotes[i].Supplier], contactedAt, DemoProcurement.Channels[i % 3], contactedAt.AddDays(3 + i),
                     i == 0 ? "أُرسلت المخططات الفنية مع طلب التسعير" : string.Empty);
             }
@@ -159,14 +167,7 @@ public static class ProcurementSeeder
 
         if (spec.Done >= 5)
         {
-            request.ChooseQuote(quoteIds[0]);
-        }
-
-        if (spec.Done >= 9)
-        {
-            request.SetQuality(
-                spec.QualityFailed ? QualityResult.Failed : QualityResult.Passed,
-                spec.QualityFailed ? "إعادة الخزانة للمورد لوجود خدوش في الطلاء وطلب بديل" : string.Empty);
+            request.SetAwards([new AwardLine(quoteIds[0], quantity)]);
         }
 
         var researchDays = 2 + (Math.Max(quotes.Length, 1) * 2);
@@ -175,6 +176,30 @@ public static class ProcurementSeeder
             var index = (int)key;
             var date = start.AddDays(index * 3);
             DateOnly? startDate = key == PurchaseStageKey.MarketResearch && index <= spec.Done ? date.AddDays(-researchDays) : null;
+            if (index < spec.Done && request.Awards.SingleOrDefault() is { } award)
+            {
+                // What each stage needs on the award, recorded just before it is completed.
+                if (key == PurchaseStageKey.PoCreated)
+                {
+                    var po = await numbers.NextAsync($"PO-{date.Year}", cancellationToken);
+                    request.SetOrder(award.Id, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"PO-{date.Year}-{po:D3}"), date, string.Empty);
+                }
+                else if (key == PurchaseStageKey.Delivered)
+                {
+                    request.SetArrival(award.Id, date, string.Empty);
+                }
+                else if (key == PurchaseStageKey.QualityControl)
+                {
+                    request.SetAwardQuality(
+                        award.Id, spec.QualityFailed ? QualityResult.Failed : QualityResult.Passed, date, string.Empty,
+                        spec.QualityFailed ? "إعادة الخزانة للمورد لوجود خدوش في الطلاء وطلب بديل" : string.Empty, today);
+                }
+                else if (key == PurchaseStageKey.WarehouseReceipt)
+                {
+                    request.Receive(award.Id, date); // the demo books no stock movement, so balances stay the front end's
+                }
+            }
+
             if (index < spec.Done)
             {
                 request.SetStage(key, true, date, startDate, null, today);

@@ -33,7 +33,7 @@ internal static class MaterialChecks
     public static async Task<string> SuggestCodeAsync(IApplicationDbContext db, Guid? categoryId, Guid? natureId, CancellationToken cancellationToken)
     {
         var ids = new[] { categoryId, natureId }.OfType<Guid>().ToList();
-        var codes = await db.CatalogOptions.Where(o => ids.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.Code, cancellationToken);
+        var codes = await db.CatalogOptions.AsNoTracking().Where(o => ids.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.Code, cancellationToken);
         string? Code(Guid? id) => id is { } key && codes.TryGetValue(key, out var code) ? code : null;
 
         var taken = await db.Materials.Select(m => m.Code).ToListAsync(cancellationToken);

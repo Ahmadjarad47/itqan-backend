@@ -21,5 +21,5 @@ internal sealed class SetPurchaseQualityEndpoint : IEndpoint
             .WithTags(ProcurementTags.Purchases)
             .WithSummary("Record the quality check result (If-Match)")
             .WithDescription("result: passed | failed | null (clears it). A failed result needs a correctiveAction (400 Purchase.CorrectiveActionRequired); "
-                + "any other result clears it. Only a passed result lets the warehouse receipt through.");
+                + "any other result clears it. Only for a request without awards (422 Purchase.UseAward); with awards use awards/{awardId}/quality.");
 }

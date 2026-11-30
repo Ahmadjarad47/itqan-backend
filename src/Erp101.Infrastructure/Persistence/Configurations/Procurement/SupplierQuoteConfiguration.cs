@@ -13,11 +13,14 @@ internal sealed class SupplierQuoteConfiguration : IEntityTypeConfiguration<Supp
         builder.ToTable("supplier_quotes", Schemas.Procurement, t =>
         {
             t.HasCheckConstraint("ck_supplier_quotes_amounts", "unit_price >= 0 AND shipping_cost >= 0 AND lead_time_days >= 0");
+            t.HasCheckConstraint("ck_supplier_quotes_offered_quantity", "offered_quantity > 0");
             t.HasCheckConstraint("ck_supplier_quotes_channel", $"channel IN ({channels})");
         });
 
         builder.HasKey(q => q.Id);
         builder.Property(q => q.UnitPrice).HasPrecision(18, 4);
+        builder.Property(q => q.OfferedQuantity).HasPrecision(18, 4);
+        builder.Ignore(q => q.Total);
         builder.Property(q => q.ShippingCost).HasPrecision(18, 4);
         builder.Property(q => q.PaymentTerms).HasMaxLength(SupplierQuote.TermsMaxLength);
         builder.Property(q => q.Warranty).HasMaxLength(SupplierQuote.TermsMaxLength);

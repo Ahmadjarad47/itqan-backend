@@ -19,6 +19,7 @@ internal sealed class GetPurchasesQueryHandler(IApplicationDbContext db, TimePro
         var page = await requests
             .Include(p => p.Stages)
             .Include(p => p.Contacts)
+            .Include(p => p.Awards)
             .OrderByDescending(p => p.Number)
             .Skip(query.Page.Skip)
             .Take(query.Page.Take)
@@ -41,7 +42,8 @@ internal sealed class GetPurchasesQueryHandler(IApplicationDbContext db, TimePro
             p.NodeId is { } nid ? nodes.GetValueOrDefault(nid) : null,
             [.. p.Stages.OrderBy(s => s.Position).Select(s => s.Done)],
             p.ResearchDays(today),
-            p.QualityResult)).ToList();
+            p.QualityResult,
+            p.Awards.Count)).ToList();
 
         return new PagedList<PurchaseListItem>(items, Math.Max(query.Page.Page, 1), query.Page.Take, total);
     }

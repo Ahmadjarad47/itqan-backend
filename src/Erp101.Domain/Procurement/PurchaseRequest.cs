@@ -10,7 +10,7 @@ namespace Erp101.Domain.Procurement;
 /// matrix): every change goes through here and bumps <see cref="Revision"/>, so the request's version (ETag) covers them.
 /// Once the warehouse receipt is done the request is frozen (R10). Rule numbers refer to docs/modules/06-procurement.md §4.
 /// </summary>
-public sealed class PurchaseRequest : AuditableEntity, ICustomizable
+public sealed partial class PurchaseRequest : AuditableEntity, ICustomizable
 {
     public const int NumberMaxLength = 30;
     public const int TitleMaxLength = 200;
@@ -55,10 +55,8 @@ public sealed class PurchaseRequest : AuditableEntity, ICustomizable
 
     public PurchasePriority Priority { get; private set; }
 
-    /// <summary>Set by choosing a quote (R7).</summary>
+    /// <summary>With <see cref="UnitPrice"/>, a summary of the awards.</summary>
     public Guid? SupplierId { get; private set; }
-
-    public Guid? ChosenQuoteId { get; private set; }
 
     public decimal? UnitPrice { get; private set; }
 
@@ -120,19 +118,44 @@ public sealed class PurchaseRequest : AuditableEntity, ICustomizable
         return request;
     }
 
-    public Result Update(PurchaseData data)
+    public Result Update(PurchaseData data, string? etaRevisionReason = null)
     {
         if (Frozen() is { } frozen)
         {
             return frozen;
         }
 
-        if (data.Eta is null && Stage(PurchaseStageKey.LeadTime).Done)
+        if (_awards.Count > 0)
         {
-            return PurchaseErrors.StageBlocked("مرحلة وقت التسليم منجزة، لا يمكن حذف الموعد المقدر.");
+            // T25: the dates belong to the awards; sending the summary back unchanged (or nothing) is fine.
+            if ((data.Eta is not null && data.Eta != Eta) || (data.RevisedEta is not null && data.RevisedEta != RevisedEta))
+            {
+                return PurchaseErrors.UseAward;
+            }
+
+            if (data.Quantity < _awards.Sum(a => a.Quantity))
+            {
+                return PurchaseErrors.AwardQuantity("كمية الطلب لا تقل عن مجموع كميات الترسية.");
+            }
+
+            Apply(data with { Eta = Eta, RevisedEta = RevisedEta });
+        }
+        else
+        {
+            if (data.Eta is null && Eta is not null && IsCompletedNotSkipped(PurchaseStageKey.LeadTime))
+            {
+                return PurchaseErrors.StageBlocked("مرحلة وقت التسليم منجزة، لا يمكن حذف الموعد المقدر.");
+            }
+
+            var checkedEta = CheckEta(null, Eta, RevisedEta, data.Eta, data.RevisedEta, etaRevisionReason);
+            if (checkedEta.IsFailure)
+            {
+                return checkedEta;
+            }
+
+            Apply(data);
         }
 
-        Apply(data);
         Revision++;
         return Result.Success();
     }
@@ -141,7 +164,7 @@ public sealed class PurchaseRequest : AuditableEntity, ICustomizable
     /// R3 to R5 and R10. A null <paramref name="date"/>, <paramref name="startDate"/> or <paramref name="note"/> keeps the stored value;
     /// completing without a date uses <paramref name="today"/>; reopening keeps the date.
     /// </summary>
-    public Result SetStage(PurchaseStageKey key, bool done, DateOnly? date, DateOnly? startDate, string? note, DateOnly today)
+    public Result SetStage(PurchaseStageKey key, bool done, DateOnly? date, DateOnly? startDate, string? note, DateOnly today, bool skip = false)
     {
         if (Frozen() is { } frozen)
         {
@@ -159,7 +182,7 @@ public sealed class PurchaseRequest : AuditableEntity, ICustomizable
                     return PurchaseErrors.StageOrder;
                 }
 
-                if (Blocker(key, effectiveStart) is { } reason)
+                if (!skip && Blocker(key, effectiveStart) is { } reason)
                 {
                     return PurchaseErrors.StageBlocked(reason);
                 }
@@ -170,12 +193,18 @@ public sealed class PurchaseRequest : AuditableEntity, ICustomizable
             }
         }
 
-        stage.Apply(done, done ? date ?? stage.Date ?? today : date ?? stage.Date, effectiveStart, note ?? stage.Note);
+        var skipped = done != stage.Done ? skip : stage.Skipped;
+        stage.Apply(done, done ? date ?? stage.Date ?? today : date ?? stage.Date, effectiveStart, note ?? stage.Note, skipped);
+        if (done)
+        {
+            CompleteDeliveryStages();
+        }
+
         Revision++;
         return Result.Success();
     }
 
-    public Result<SupplierContact> AddContact(Guid supplierId, DateOnly contactedAt, ContactChannel channel, DateOnly? expectedReplyDate, string note)
+    public Result<SupplierContact> AddContact(string rfqNumber, Guid supplierId, DateOnly contactedAt, ContactChannel channel, DateOnly? expectedReplyDate, string note)
     {
         if (_contacts.Count >= MaxEntries)
         {
@@ -187,7 +216,7 @@ public sealed class PurchaseRequest : AuditableEntity, ICustomizable
             return frozen;
         }
 
-        var contact = new SupplierContact(Id, supplierId, contactedAt, channel, expectedReplyDate, note);
+        var contact = new SupplierContact(Id, rfqNumber, supplierId, contactedAt, channel, expectedReplyDate, note);
         _contacts.Add(contact);
         Revision++;
         return contact;
@@ -248,7 +277,7 @@ public sealed class PurchaseRequest : AuditableEntity, ICustomizable
             return frozen;
         }
 
-        var quote = new SupplierQuote(Id, supplierId, data);
+        var quote = new SupplierQuote(Id, supplierId, data, Quantity);
         _quotes.Add(quote);
         foreach (var contact in _contacts.Where(c => c.SupplierId == supplierId))
         {
@@ -259,7 +288,7 @@ public sealed class PurchaseRequest : AuditableEntity, ICustomizable
         return quote;
     }
 
-    /// <summary>R7: editing the chosen quote's price updates the request's price.</summary>
+    /// <summary>T16: an awarded quote keeps its price and offer while its order stands.</summary>
     public Result<SupplierQuote> UpdateQuote(Guid quoteId, QuoteData data)
     {
         if (Frozen() is { } frozen)
@@ -273,17 +302,36 @@ public sealed class PurchaseRequest : AuditableEntity, ICustomizable
             return PurchaseErrors.QuoteNotFound;
         }
 
-        quote.Apply(data);
-        if (ChosenQuoteId == quoteId)
+        if (_awards.SingleOrDefault(a => a.QuoteId == quoteId) is { } award)
         {
-            UnitPrice = quote.UnitPrice;
+            var newOffer = data.OfferedQuantity ?? quote.OfferedQuantity;
+            if (data.UnitPrice != quote.UnitPrice || newOffer != quote.OfferedQuantity)
+            {
+                if (award.ReceivedOn is not null)
+                {
+                    return PurchaseErrors.Received;
+                }
+
+                if (OrdersLocked)
+                {
+                    return PurchaseErrors.OrderIssued;
+                }
+            }
+
+            if (newOffer < award.Quantity)
+            {
+                return PurchaseErrors.AwardQuantity("الكمية المعروضة لا تقل عن الكمية المرسّاة على هذا العرض.");
+            }
         }
+
+        quote.Apply(data);
+        Summarize();
 
         Revision++;
         return quote;
     }
 
-    /// <summary>R7: removing the chosen quote clears the supplier and the price; its MCDM scores go with it.</summary>
+    /// <summary>An awarded quote leaves through <see cref="SetAwards"/> first; a quote's MCDM scores go with it.</summary>
     public Result RemoveQuote(Guid quoteId)
     {
         if (Frozen() is { } frozen)
@@ -302,41 +350,13 @@ public sealed class PurchaseRequest : AuditableEntity, ICustomizable
             return PurchaseErrors.StageBlocked("مرحلة تقديم الخيارات منجزة، لا يمكن حذف آخر عرض سعر.");
         }
 
-        if (ChosenQuoteId == quoteId)
+        if (_awards.Any(a => a.QuoteId == quoteId))
         {
-            if (Stage(PurchaseStageKey.McdmDecision).Done)
-            {
-                return PurchaseErrors.StageBlocked("المورد معتمد في مرحلة القرار، ألغِ المرحلة أولاً.");
-            }
-
-            ChosenQuoteId = null;
-            SupplierId = null;
-            UnitPrice = null;
+            return PurchaseErrors.StageBlocked("على هذا العرض ترسية، ألغِها أولاً.");
         }
 
         _quotes.Remove(quote);
         Mcdm = Mcdm with { Scores = Mcdm.Scores.Where(s => s.Key != quoteId).ToDictionary(s => s.Key, s => s.Value) };
-        Revision++;
-        return Result.Success();
-    }
-
-    /// <summary>R7.</summary>
-    public Result ChooseQuote(Guid quoteId)
-    {
-        if (Frozen() is { } frozen)
-        {
-            return frozen;
-        }
-
-        var quote = _quotes.SingleOrDefault(q => q.Id == quoteId);
-        if (quote is null)
-        {
-            return PurchaseErrors.QuoteNotFound;
-        }
-
-        ChosenQuoteId = quote.Id;
-        SupplierId = quote.SupplierId;
-        UnitPrice = quote.UnitPrice;
         Revision++;
         return Result.Success();
     }
@@ -360,12 +380,17 @@ public sealed class PurchaseRequest : AuditableEntity, ICustomizable
         return Result.Success();
     }
 
-    /// <summary>R14: a failed result needs a corrective action; any other result clears it. A null result clears the check.</summary>
+    /// <summary>T25, R14: for a request without awards. A failed result needs a corrective action; any other result clears it. A null result clears the check.</summary>
     public Result SetQuality(QualityResult? result, string correctiveAction)
     {
         if (Frozen() is { } frozen)
         {
             return frozen;
+        }
+
+        if (_awards.Count > 0)
+        {
+            return PurchaseErrors.UseAward;
         }
 
         if (result is Procurement.QualityResult.Failed && string.IsNullOrWhiteSpace(correctiveAction))
@@ -385,7 +410,7 @@ public sealed class PurchaseRequest : AuditableEntity, ICustomizable
     }
 
     /// <summary>R11.</summary>
-    public Result EnsureDeletable() => IsStarted ? PurchaseErrors.Started : Result.Success();
+    public Result EnsureDeletable() => IsStarted || HasReceipts ? PurchaseErrors.Started : Result.Success();
 
     /// <summary>R12: a started request outlives its component or project, unlinked from them.</summary>
     public void Unlink()
@@ -411,7 +436,7 @@ public sealed class PurchaseRequest : AuditableEntity, ICustomizable
     /// <summary>Delay against the planned ETA: until delivery, or until today while still open.</summary>
     public int EtaDelayDays(DateOnly today)
     {
-        if (Eta is not { } eta)
+        if ((RevisedEta ?? Eta) is not { } eta)
         {
             return 0;
         }
@@ -432,7 +457,7 @@ public sealed class PurchaseRequest : AuditableEntity, ICustomizable
     public bool IsAwaitingReceipt => Stage(PurchaseStageKey.Delivered).Done && !IsReceived;
 
     /// <summary>The ETA passed and the goods have not arrived.</summary>
-    public bool IsDelayedOn(DateOnly today) => Eta is { } eta && eta < today && !Stage(PurchaseStageKey.Delivered).Done;
+    public bool IsDelayedOn(DateOnly today) => (RevisedEta ?? Eta) is { } eta && eta < today && !Stage(PurchaseStageKey.Delivered).Done;
 
     private Error? Frozen() => IsReceived ? PurchaseErrors.Received : null;
 
@@ -442,11 +467,14 @@ public sealed class PurchaseRequest : AuditableEntity, ICustomizable
         PurchaseStageKey.MarketResearch when startDate is null => "حدد تاريخ بداية البحث أولاً.",
         PurchaseStageKey.RfqSent when _contacts.Count == 0 => "سجّل مورداً واحداً على الأقل تم التواصل معه.",
         PurchaseStageKey.OptionsPresented when _quotes.Count == 0 => "أدخل عرض سعر واحداً على الأقل.",
-        PurchaseStageKey.McdmDecision when ChosenQuoteId is null => "اعتمد مورداً من مصفوفة القرار أولاً.",
-        PurchaseStageKey.LeadTime when Eta is null => "حدد تاريخ التسليم المقدر.",
-        PurchaseStageKey.QualityControl when QualityResult is null => "سجّل نتيجة فحص الجودة.",
-        PurchaseStageKey.WarehouseReceipt when QualityResult != Procurement.QualityResult.Passed => "لا يُستلم إلا المنتج ذو نتيجة الجودة الإيجابية.",
-        PurchaseStageKey.WarehouseReceipt when WarehouseId is null => "حدد المستودع المستلِم للطلب أولاً.",
+        PurchaseStageKey.McdmDecision when _awards.Count == 0 => "رسِّ الطلب على مورد واحد على الأقل.",
+        PurchaseStageKey.LeadTime when _awards.Count == 0 && Eta is null => "حدد تاريخ التسليم المقدر.",
+        PurchaseStageKey.LeadTime when _awards.Any(a => a.Eta is null && a.ArrivedOn is null && a.ReceivedOn is null) => "حدد تاريخ التسليم المقدر لكل مورد.",
+        PurchaseStageKey.Delivered when _awards.Any(a => a.ArrivedOn is null && a.ReceivedOn is null) => "سجّل تاريخ وصول كل ترسية.",
+        PurchaseStageKey.QualityControl when _awards.Count == 0 && QualityResult is null => "سجّل نتيجة فحص الجودة.",
+        PurchaseStageKey.QualityControl when _awards.Any(a => a.QualityResult is null && a.ReceivedOn is null) => "سجّل نتيجة فحص الجودة لكل ترسية.",
+        PurchaseStageKey.WarehouseReceipt when _awards.Count == 0 => "لا ترسية على الطلب ولا يُستلم منه شيء. تخطَّ المرحلة لإغلاقه.",
+        PurchaseStageKey.WarehouseReceipt when _awards.Any(a => a.ReceivedOn is null) => "حوّل كل ترسية إلى المستودع، أو تخطَّ المرحلة.",
         _ => null,
     };
 

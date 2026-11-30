@@ -22,5 +22,5 @@ internal sealed class UpdatePurchaseQuoteEndpoint : IEndpoint
             .RequireAuthorization(Permissions.ProcurementManage)
             .WithTags(ProcurementTags.Purchases)
             .WithSummary("Update a quotation (If-Match)")
-            .WithDescription("Editing the chosen quote's price updates the request's unit price. The quote's supplier never changes.");
+            .WithDescription("Editing an awarded quote's price updates the request's unit price; price and offered quantity are locked while its purchase order stands. The quote's supplier never changes.");
 }

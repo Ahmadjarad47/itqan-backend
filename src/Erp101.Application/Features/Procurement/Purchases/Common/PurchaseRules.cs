@@ -23,6 +23,7 @@ internal static class PurchaseRules
             quote.RuleFor(q => q.ShippingCost).GreaterThanOrEqualTo(0).WithMessage("تكلفة الشحن لا يمكن أن تكون سالبة.").LessThanOrEqualTo(999_999_999m);
             quote.RuleFor(q => q.LeadTimeDays).InclusiveBetween(0, 3650).WithMessage("مدة التوريد بالأيام (0 إلى 3650).");
             quote.RuleFor(q => q.Channel).IsInEnum();
+            quote.RuleFor(q => q.OfferedQuantity!.Value).PurchaseQuantity().When(q => q.OfferedQuantity is not null);
             quote.RuleFor(q => q.PaymentTerms).MaximumLength(SupplierQuote.TermsMaxLength);
             quote.RuleFor(q => q.Warranty).MaximumLength(SupplierQuote.TermsMaxLength);
             quote.RuleFor(q => q.Note).MaximumLength(SupplierQuote.NoteMaxLength);

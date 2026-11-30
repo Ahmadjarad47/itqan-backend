@@ -11,6 +11,33 @@ public static class PurchaseErrors
 
     public static readonly Error QuoteNotFound = Error.NotFound("Purchase.QuoteNotFound", "عرض السعر غير موجود في هذا الطلب.");
 
+    public static readonly Error AwardNotFound = Error.NotFound("Purchase.AwardNotFound", "الترسية غير موجودة في هذا الطلب.");
+
+    /// <summary>T12.</summary>
+    public static Error AwardQuantity(string reason) => Error.Failure("Purchase.AwardQuantity", reason);
+
+    /// <summary>T16.</summary>
+    public static readonly Error OrderIssued = Error.Failure(
+        "Purchase.OrderIssued", "صدر أمر الشراء. أعد فتح مرحلة أمر الشراء قبل تعديل الترسية أو سعرها.");
+
+    /// <summary>T17.</summary>
+    public static readonly Error EtaLocked = Error.Failure(
+        "Purchase.EtaLocked", "مرحلة وقت التسليم منجزة، لا يتغيّر الموعد الأصلي. سجّل موعداً معدّلاً مع سببه.");
+
+    /// <summary>T17.</summary>
+    public static readonly Error EtaReasonRequired = Error.Validation("Purchase.EtaReasonRequired", "اكتب سبب تعديل موعد التسليم.");
+
+    /// <summary>T25.</summary>
+    public static readonly Error UseAward = Error.Failure(
+        "Purchase.UseAward", "للطلب ترسية على الموردين، سجّل الموعد والجودة على الترسية.");
+
+    /// <summary>T1.</summary>
+    public static readonly Error ComponentNotBuy = Error.Failure("Purchase.ComponentNotBuy", "قرار هذا المكوّن ليس «شراء».");
+
+    /// <summary>T2.</summary>
+    public static Error ComponentHasRequest(string number, Guid id) => Error.Conflict(
+        "Purchase.ComponentHasRequest", $"للمكوّن طلب شراء قائم {number} ({id}).");
+
     public static readonly Error TooManyEntries = Error.Failure(
         "Purchase.TooManyEntries", $"لا تتجاوز سجلات التواصل أو العروض {PurchaseRequest.MaxEntries} في الطلب الواحد.");
 

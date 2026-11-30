@@ -1,6 +1,5 @@
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Features.Inventory.Materials.Common;
-using Erp101.Domain.Bom;
 using Erp101.Domain.Common;
 using Erp101.Domain.Inventory;
 using Erp101.Domain.Procurement;
@@ -8,24 +7,25 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Procurement.Purchases.Common;
 
-/// <summary>R9: completing the warehouse receipt brings the quantity into stock at the chosen price.</summary>
+/// <summary>R9, T20: transferring an award to the warehouse brings its quantity into stock at its quote's price.</summary>
 internal static class PurchaseReceiving
 {
     private const string PurchasedCategoryCode = "PRC";
 
     /// <summary>
     /// A supply request refills its card; any other request goes to the purchased card carrying the component's code (created when
-    /// missing). The movement is saved with the request, and a component's purchase price takes the chosen price.
+    /// missing). The movement is saved with the request, and a component's purchase price takes the received average (T23).
     /// </summary>
     public static async Task<Result> ReceiveAsync(
-        IApplicationDbContext db, IDbLocks locks, PurchaseRequest purchase, DateOnly today, DateTimeOffset now, CancellationToken cancellationToken)
+        IApplicationDbContext db, IDbLocks locks, PurchaseRequest purchase, PurchaseAward award, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var warehouseId = purchase.WarehouseId!.Value; // R4 guarantees it
+        var warehouseId = purchase.WarehouseId!.Value; // the domain guarantees it
         if (!await locks.LockRowAsync<Warehouse>(warehouseId, RowLock.Share, cancellationToken))
         {
             return PurchaseErrors.WarehouseNotFound; // deleted since it was chosen
         }
 
+        var price = purchase.PriceOf(award);
         var node = purchase.NodeId is { } nodeId ? await db.BomNodes.SingleOrDefaultAsync(n => n.Id == nodeId, cancellationToken) : null;
         Material? material;
         IReadOnlyList<StockMovement> history;
@@ -59,7 +59,7 @@ internal static class PurchaseReceiving
                 material = Material.Create(
                     new MaterialCard(
                         code, purchase.Title, MaterialKind.Purchased, purchase.Unit, 0, 0, category, null, CostMethod.Average, MarginType.Percent, 0, string.Empty),
-                    purchase.UnitPrice ?? 0);
+                    price);
                 material.DesignateLocation(warehouseId, null);
                 db.Materials.Add(material);
                 history = [];
@@ -68,8 +68,8 @@ internal static class PurchaseReceiving
 
         var shelfId = material!.Locations.FirstOrDefault(l => l.WarehouseId == warehouseId)?.ShelfId;
         var receipt = StockMovement.Receipt(
-            material.Id, warehouseId, shelfId, purchase.Quantity, purchase.UnitPrice ?? material.UnitCost, today, now, ReceiptSource.Supply,
-            purchase.Number, string.Empty, null, purchase.SupplierId, purchase.Id);
+            material.Id, warehouseId, shelfId, award.Quantity, price, award.ReceivedOn!.Value, now, ReceiptSource.Supply,
+            purchase.Number, string.Empty, null, award.SupplierId, purchase.Id);
         var posted = StockPosting.Post(material, history, [receipt], StockDates.LatestToday(now));
         if (posted.IsFailure)
         {
@@ -77,9 +77,9 @@ internal static class PurchaseReceiving
         }
 
         db.StockMovements.Add(receipt);
-        if (node is not null && purchase.UnitPrice is { } price)
+        if (node is not null && purchase.ReceivedUnitPrice is { } average)
         {
-            node.Decide(node.Decision, price);
+            node.Decide(node.Decision, average);
         }
 
         return Result.Success();

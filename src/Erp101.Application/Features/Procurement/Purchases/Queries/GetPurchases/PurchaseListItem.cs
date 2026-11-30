@@ -33,4 +33,5 @@ public sealed record PurchaseListItem(
     string? NodeCode,
     IReadOnlyList<bool> StagesDone,
     int? ResearchDays,
-    QualityResult? QualityResult);
+    QualityResult? QualityResult,
+    int Awards);

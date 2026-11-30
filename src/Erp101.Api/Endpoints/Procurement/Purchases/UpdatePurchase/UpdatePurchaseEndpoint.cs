@@ -15,12 +15,13 @@ internal sealed class UpdatePurchaseEndpoint : IEndpoint
                     return problem!;
                 }
 
-                var command = new UpdatePurchaseCommand(id, r.Title ?? string.Empty, r.Quantity, r.Unit, r.Priority, r.WarehouseId, r.Eta, r.RevisedEta, version);
+                var command = new UpdatePurchaseCommand(id, r.Title ?? string.Empty, r.Quantity, r.Unit, r.Priority, r.WarehouseId, r.Eta, r.RevisedEta, version, r.EtaRevisionReason);
                 return (await sender.Send(command, ct)).ToETagResult(http.Response, p => p.Version);
             })
             .RequireAuthorization(Permissions.ProcurementManage)
             .WithTags(ProcurementTags.Purchases)
             .WithSummary("Update a purchase request (If-Match)")
             .WithDescription("Title, quantity, unit, priority, destination warehouse and the ETAs. The warehouse is needed before the warehouse receipt (R4). "
+                + "Once the request has awards the dates belong to them (422 Purchase.UseAward); changing revisedEta needs etaRevisionReason. "
                 + "A received request is frozen (422 Purchase.Received).");
 }

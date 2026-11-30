@@ -115,6 +115,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<ApplicationDbContext>());
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
         services.AddScoped<IDbLocks, DbLocks>();
+        services.AddScoped<INumberSequence, NumberSequence>();
     }
 
     /// <summary>

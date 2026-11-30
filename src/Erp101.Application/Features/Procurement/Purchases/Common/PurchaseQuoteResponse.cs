@@ -2,7 +2,10 @@ using Erp101.Domain.Procurement;
 
 namespace Erp101.Application.Features.Procurement.Purchases.Common;
 
-/// <summary><paramref name="Total"/> is unit price × the request's quantity + shipping; <paramref name="Chosen"/> marks the winning quote.</summary>
+/// <summary>
+/// <paramref name="Total"/> is unit price × the offered quantity + shipping; <paramref name="Full"/>: the offer covers the whole request;
+/// <paramref name="AwardedQuantity"/> is set on the quotes that got a share.
+/// </summary>
 public sealed record PurchaseQuoteResponse(
     Guid Id,
     Guid SupplierId,
@@ -17,4 +20,6 @@ public sealed record PurchaseQuoteResponse(
     ContactChannel Channel,
     string Note,
     decimal Total,
-    bool Chosen);
+    decimal OfferedQuantity,
+    bool Full,
+    decimal? AwardedQuantity);

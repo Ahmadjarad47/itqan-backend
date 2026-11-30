@@ -33,8 +33,12 @@ public sealed class PurchaseStage : Entity
 
     public string Note { get; private set; } = string.Empty;
 
-    internal void Apply(bool done, DateOnly? date, DateOnly? startDate, string note)
+    /// <summary>T7: completed without its preconditions.</summary>
+    public bool Skipped { get; private set; }
+
+    internal void Apply(bool done, DateOnly? date, DateOnly? startDate, string note, bool skipped)
     {
+        Skipped = done && skipped;
         Done = done;
         Date = date;
         StartDate = startDate;

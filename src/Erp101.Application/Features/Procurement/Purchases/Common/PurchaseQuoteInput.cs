@@ -12,8 +12,9 @@ public sealed record PurchaseQuoteInput(
     DateOnly? ValidUntil,
     DateOnly? ReceivedAt,
     ContactChannel Channel,
-    string? Note)
+    string? Note,
+    decimal? OfferedQuantity = null)
 {
     public QuoteData ToData() =>
-        new(UnitPrice, LeadTimeDays, ShippingCost, PaymentTerms ?? string.Empty, Warranty ?? string.Empty, ValidUntil, ReceivedAt, Channel, Note ?? string.Empty);
+        new(UnitPrice, LeadTimeDays, ShippingCost, PaymentTerms ?? string.Empty, Warranty ?? string.Empty, ValidUntil, ReceivedAt, Channel, Note ?? string.Empty, OfferedQuantity);
 }

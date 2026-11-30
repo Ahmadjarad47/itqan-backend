@@ -16,6 +16,7 @@ internal sealed class UploadAttachmentEndpoint : IEndpoint
                     [FromForm] Guid ownerId,
                     [FromForm] string? subKey,
                     [FromForm] string? kind,
+                    [FromForm] Guid? subId,
                     ISender sender,
                     HttpResponse response,
                     CancellationToken ct) =>
@@ -38,14 +39,14 @@ internal sealed class UploadAttachmentEndpoint : IEndpoint
                 }
 
                 await using var content = file.OpenReadStream();
-                var command = new UploadAttachmentCommand(owner, ownerId, stage, parsedKind ?? AttachmentKind.Document, file.FileName, file.ContentType, file.Length, content);
+                var command = new UploadAttachmentCommand(owner, ownerId, stage, parsedKind ?? AttachmentKind.Document, file.FileName, file.ContentType, file.Length, content, subId);
                 return (await sender.Send(command, ct)).ToCreatedETagResult(response, a => a.Version, a => $"/api/v1/files/{a.Id}");
             })
             .DisableAntiforgery()
             .WithMetadata(new BodyLimit(app.ServiceProvider.GetRequiredService<UploadLimit>().MaxBytes))
             .WithTags(FilesTags.Files)
             .WithSummary("Upload a file")
-            .WithDescription("multipart/form-data: file, ownerType (bom-node | material | purchase | stock-movement | task), ownerId, subKey (the purchase stage, only for purchase), "
+            .WithDescription("multipart/form-data: file, ownerType (bom-node | material | purchase | stock-movement | task), ownerId, subKey (the purchase stage, only for purchase), subId (a contact under rfq-sent, a quote under options-presented, or an award under po-created | delivered | quality-control), "
                 + "kind (drawing2d | model3d | quality | document, default document; the first three only for components). "
                 + "Needs the owner's edit permission (component bom.edit, card and stock movement inventory.manage, purchase procurement.manage, task: its assignee or tasks.manage). "
                 + "Allowed extensions by kind: drawing2d pdf/dxf/dwg, model3d step/stp/iges/igs/sldprt, quality pdf/docx/xlsx, document pdf/docx/xlsx/png/jpg/zip. "

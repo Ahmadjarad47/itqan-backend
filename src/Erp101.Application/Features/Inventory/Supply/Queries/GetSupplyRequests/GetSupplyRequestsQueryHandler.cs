@@ -102,8 +102,9 @@ internal sealed class GetSupplyRequestsQueryHandler(IApplicationDbContext db, IV
         var rejected = await Count(SupplySegment.Rejected);
         var received = await Count(SupplySegment.Received);
         var pendingValue = await all.In(SupplySegment.Pending, today)
-            .Where(p => p.UnitPrice != null)
-            .SumAsync(p => p.UnitPrice!.Value * p.Quantity, cancellationToken);
+            .SelectMany(p => p.Awards, (p, a) => new { p, a })
+            .SelectMany(x => x.p.Quotes.Where(q => q.Id == x.a.QuoteId), (x, q) => x.a.Quantity * q.UnitPrice)
+            .SumAsync(cancellationToken);
 
         return new SupplyRequestCounts(every, open, awaiting, late, rejected, received, every - received, pendingValue);
     }

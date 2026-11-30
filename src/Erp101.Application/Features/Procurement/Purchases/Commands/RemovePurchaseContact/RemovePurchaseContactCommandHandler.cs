@@ -1,5 +1,6 @@
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
+using Erp101.Application.Features.Files.Attachments.Common;
 using Erp101.Application.Features.Procurement.Purchases.Common;
 using Erp101.Domain.Common;
 
@@ -9,6 +10,14 @@ internal sealed class RemovePurchaseContactCommandHandler(IApplicationDbContext 
     : ICommandHandler<RemovePurchaseContactCommand, PurchaseResponse>
 {
     public ValueTask<Result<PurchaseResponse>> Handle(RemovePurchaseContactCommand command, CancellationToken cancellationToken) =>
-        PurchaseChange.ApplyAsync(
-            db, unitOfWork, time, command.Id, command.ExpectedVersion, (purchase, _) => ValueTask.FromResult(purchase.RemoveContact(command.ContactId)), cancellationToken);
+        PurchaseChange.ApplyAsync(db, unitOfWork, time, command.Id, command.ExpectedVersion, async (purchase, _) =>
+        {
+            var removed = purchase.RemoveContact(command.ContactId);
+            if (removed.IsSuccess)
+            {
+                await AttachmentCleanup.RemoveForSubAsync(db, purchase.Id, [command.ContactId], cancellationToken); // spec 11, T24
+            }
+
+            return removed;
+        }, cancellationToken);
 }

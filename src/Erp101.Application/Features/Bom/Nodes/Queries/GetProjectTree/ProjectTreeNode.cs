@@ -18,4 +18,5 @@ public sealed record ProjectTreeNode(
     int Level,
     int ChildCount,
     decimal QuantityPerEndProduct,
-    uint Version);
+    uint Version,
+    string? OwnerName);

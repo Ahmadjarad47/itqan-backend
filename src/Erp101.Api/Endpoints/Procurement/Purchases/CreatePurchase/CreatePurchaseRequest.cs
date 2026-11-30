@@ -9,4 +9,6 @@ public sealed record CreatePurchaseRequest(
     UnitOfMeasure Unit,
     PurchasePriority Priority,
     Guid? MaterialId,
-    Guid? WarehouseId);
+    Guid? WarehouseId,
+    Guid? NodeId = null,
+    string? Note = null);

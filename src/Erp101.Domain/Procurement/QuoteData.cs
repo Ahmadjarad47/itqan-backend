@@ -10,4 +10,5 @@ public sealed record QuoteData(
     DateOnly? ValidUntil,
     DateOnly? ReceivedAt,
     ContactChannel Channel,
-    string Note);
+    string Note,
+    decimal? OfferedQuantity = null);

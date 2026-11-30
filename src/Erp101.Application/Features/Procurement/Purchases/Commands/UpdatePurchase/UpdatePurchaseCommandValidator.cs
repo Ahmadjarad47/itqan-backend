@@ -1,3 +1,4 @@
+using Erp101.Domain.Procurement;
 using Erp101.Application.Features.Procurement.Purchases.Common;
 using FluentValidation;
 
@@ -11,5 +12,6 @@ internal sealed class UpdatePurchaseCommandValidator : AbstractValidator<UpdateP
         RuleFor(c => c.Quantity).PurchaseQuantity();
         RuleFor(c => c.Unit).IsInEnum();
         RuleFor(c => c.Priority).IsInEnum();
+        RuleFor(c => c.EtaRevisionReason).MaximumLength(EtaRevision.ReasonMaxLength);
     }
 }

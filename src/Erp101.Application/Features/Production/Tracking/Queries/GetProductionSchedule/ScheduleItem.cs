@@ -11,6 +11,7 @@ public sealed record ScheduleItem(
     Guid NodeId,
     string NodeCode,
     string NodeName,
+    int NodeLevel,
     Guid ProjectId,
     string ProjectCode,
     int Sequence,

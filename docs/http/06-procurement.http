@@ -209,82 +209,8 @@ Content-Type: application/json
   }
 }
 
-###
-# @name chosen
-POST {{api}}/purchases/{{purchase.response.body.id}}/quotes/{{quote1.response.body.quotes[0].id}}/choose
-Authorization: Bearer {{token}}
-If-Match: {{matrix.response.headers.ETag}}
-
-###
-# @name stage5
-PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/mcdm-decision
-Authorization: Bearer {{token}}
-If-Match: {{chosen.response.headers.ETag}}
-Content-Type: application/json
-
-{ "done": true }
-
-### ─── Stages 6 to 8 ──────────────────────────────────────────
-
-# @name stage6
-PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/po-created
-Authorization: Bearer {{token}}
-If-Match: {{stage5.response.headers.ETag}}
-Content-Type: application/json
-
-{ "done": true }
-
-###
-# @name stage7
-PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/lead-time
-Authorization: Bearer {{token}}
-If-Match: {{stage6.response.headers.ETag}}
-Content-Type: application/json
-
-{ "done": true }
-
-###
-# @name stage8
-PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/delivered
-Authorization: Bearer {{token}}
-If-Match: {{stage7.response.headers.ETag}}
-Content-Type: application/json
-
-{ "done": true }
-
-### ─── Quality: failed needs a corrective action; only passed lets the receipt through ───
-
-# @name quality
-PUT {{api}}/purchases/{{purchase.response.body.id}}/quality
-Authorization: Bearer {{token}}
-If-Match: {{stage8.response.headers.ETag}}
-Content-Type: application/json
-
-{ "result": "passed" }
-
-###
-# @name stage9
-PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/quality-control
-Authorization: Bearer {{token}}
-If-Match: {{quality.response.headers.ETag}}
-Content-Type: application/json
-
-{ "done": true }
-
-### ─── Stage 10: the warehouse receipt brings the 20 sets into stock at 38 each ───
-### A purchased card with the request's number is opened (a supply request refills its own card instead), and the request is frozen.
-
-# @name stage10
-PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/warehouse-receipt
-Authorization: Bearer {{token}}
-If-Match: {{stage9.response.headers.ETag}}
-Content-Type: application/json
-
-{ "done": true }
-
-### The receipt movement (source supply, with the supplier and the request)
-GET {{api}}/stock/movements?type=receipt
-Authorization: Bearer {{token}}
+### Since part 11 the winner is chosen with PUT /purchases/{id}/awards, and the order, dates, quality check and transfer
+### into the warehouse are recorded per award: continue in 11-procurement-tracking.http.
 
 ### ─── Lists ──────────────────────────────────────────────────
 
@@ -331,30 +257,6 @@ Content-Type: application/json
 { "decision": "buy", "purchaseUnitPrice": 120 }
 
 ### ─── Expected errors ────────────────────────────────────────
-
-### Reopening the receipt: 422 Purchase.Received (the stock already moved; correct it with a stock movement)
-PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/warehouse-receipt
-Authorization: Bearer {{token}}
-If-Match: {{stage10.response.headers.ETag}}
-Content-Type: application/json
-
-{ "done": false }
-
-### Out of order: 422 Purchase.StageOrder (use a request that is still at its first stages)
-PUT {{api}}/purchases/{{purchase.response.body.id}}/stages/delivered
-Authorization: Bearer {{token}}
-If-Match: {{stage10.response.headers.ETag}}
-Content-Type: application/json
-
-{ "done": true }
-
-### Failed quality without a corrective action: 400 Purchase.CorrectiveActionRequired
-PUT {{api}}/purchases/{{purchase.response.body.id}}/quality
-Authorization: Bearer {{token}}
-If-Match: {{stage10.response.headers.ETag}}
-Content-Type: application/json
-
-{ "result": "failed" }
 
 ### A supplier that is used by a request: 409 Supplier.InUse
 DELETE {{api}}/suppliers/{{supplier.response.body.id}}

@@ -20,4 +20,5 @@ public sealed record GetPurchasesQuery(
     PurchaseState? State,
     PageRequest Page,
     Guid? Involving = null,
-    bool WithoutProject = false) : IQuery<PagedList<PurchaseListItem>>;
+    bool WithoutProject = false,
+    Guid? NodeId = null) : IQuery<PagedList<PurchaseListItem>>;

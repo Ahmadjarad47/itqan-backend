@@ -3,6 +3,7 @@ using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Tasks.Tasks.Common;
 using Erp101.Domain.Common;
+using Erp101.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Tasks.Tasks.Queries.GetMyTasksFull;
@@ -23,6 +24,7 @@ internal sealed class GetMyTasksFullQueryHandler(IApplicationDbContext db, TimeP
             .Include(t => t.Progress)
             .Include(t => t.History)
             .Where(t => t.AssigneeId == caller.Value.Id && !t.Archived) // only the caller's own tasks
+            .Where(t => !query.OpenOnly || t.Status != WorkTaskStatus.Completed)
             .OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Number)
             .ToListAsync(cancellationToken);
 

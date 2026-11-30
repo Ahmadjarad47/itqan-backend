@@ -12,7 +12,8 @@ public sealed record UpdatePurchaseQuoteRequest(
     DateOnly? ValidUntil,
     DateOnly? ReceivedAt,
     ContactChannel Channel,
-    string? Note)
+    string? Note,
+    decimal? OfferedQuantity = null)
 {
-    public PurchaseQuoteInput ToInput() => new(UnitPrice, LeadTimeDays, ShippingCost, PaymentTerms, Warranty, ValidUntil, ReceivedAt, Channel, Note);
+    public PurchaseQuoteInput ToInput() => new(UnitPrice, LeadTimeDays, ShippingCost, PaymentTerms, Warranty, ValidUntil, ReceivedAt, Channel, Note, OfferedQuantity);
 }

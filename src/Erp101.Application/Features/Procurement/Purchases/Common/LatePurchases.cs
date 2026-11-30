@@ -10,9 +10,9 @@ internal static class LatePurchases
     /// until then.
     /// </summary>
     public static IQueryable<PurchaseRequest> Late(this IQueryable<PurchaseRequest> requests, DateOnly today) => requests.Where(p =>
-        p.Eta != null
+        (p.RevisedEta ?? p.Eta) != null
         && !p.Stages.Any(s => s.Key == PurchaseStageKey.WarehouseReceipt && s.Done)
         && (p.Stages.Any(s => s.Key == PurchaseStageKey.Delivered && s.Done && s.Date != null)
-            ? p.Stages.Any(s => s.Key == PurchaseStageKey.Delivered && s.Done && s.Date > p.Eta)
-            : p.Eta < today));
+            ? p.Stages.Any(s => s.Key == PurchaseStageKey.Delivered && s.Done && s.Date > (p.RevisedEta ?? p.Eta))
+            : (p.RevisedEta ?? p.Eta) < today));
 }

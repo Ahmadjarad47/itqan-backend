@@ -17,4 +17,5 @@ public sealed record UploadAttachmentCommand(
     string FileName,
     string ContentType,
     long Size,
-    Stream Content) : ICommand<AttachmentResponse>;
+    Stream Content,
+    Guid? SubId = null) : ICommand<AttachmentResponse>;
