@@ -30,5 +30,7 @@ internal static class MaterialMapping
             .ThenBy(l => l.ShelfCode ?? string.Empty, CodeComparer.Instance)],
         m.CreatedAt,
         m.Version,
-        m.CustomFields);
+        m.CustomFields,
+        m.Reserved,
+        m.Available);
 }

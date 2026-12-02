@@ -36,8 +36,19 @@ public interface IApplicationDbContext
     // Part 03 — product tree. One row per component; a tree is all the nodes of a project.
     DbSet<BomNode> BomNodes { get; }
 
+    // Part 13 — versions of variable components, the influence between components, and the compatibility matrix.
+    DbSet<NodeVersion> NodeVersions { get; }
+
+    DbSet<NodeImpact> NodeImpacts { get; }
+
+    DbSet<VersionLink> VersionLinks { get; }
+
     // Part 04 — production.
     DbSet<Workstation> Workstations { get; }
+
+    DbSet<Line> Lines { get; }
+
+    DbSet<OperationGroup> OperationGroups { get; }
 
     /// <summary>Inputs are loaded and changed through their operation (<c>Include(o => o.Inputs)</c>).</summary>
     DbSet<RoutingOperation> Operations { get; }
@@ -48,6 +59,9 @@ public interface IApplicationDbContext
     DbSet<CatalogOption> CatalogOptions { get; }
 
     DbSet<Material> Materials { get; }
+
+    /// <summary>Spec 13: the signed contracts turned into work. Reservations are loaded and changed through their order.</summary>
+    DbSet<ProductionOrder> ProductionOrders { get; }
 
     /// <summary>Append only (S7): handlers add movements, never change or remove them.</summary>
     DbSet<StockMovement> StockMovements { get; }

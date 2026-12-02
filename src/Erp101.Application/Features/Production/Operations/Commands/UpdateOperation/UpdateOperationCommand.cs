@@ -24,4 +24,8 @@ public sealed record UpdateOperationCommand(
     string Instructions,
     IReadOnlyList<OperationInputData> Inputs,
     IReadOnlyList<OperationConsumableData> Consumables,
-    uint ExpectedVersion) : ICommand<OperationResponse>;
+    uint ExpectedVersion,
+    OperationCostMode? CostMode = null,
+    decimal? LumpUnitCost = null,
+    decimal? MachineHourlyRate = null,
+    decimal? WorkerHourlyRate = null) : ICommand<OperationResponse>;

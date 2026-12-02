@@ -1,6 +1,9 @@
 namespace Erp101.Domain.Production;
 
-/// <summary>The planning data of an operation: what, where, when and how long (not its progress or quality).</summary>
+/// <summary>
+/// The planning data of an operation: what, where, when, how long and at what price (not its progress or quality). The machine and
+/// worker rates are the operation's own (spec 12, L5): changing a station's price never changes them.
+/// </summary>
 public sealed record OperationPlan(
     int Sequence,
     string Name,
@@ -16,4 +19,8 @@ public sealed record OperationPlan(
     decimal PlannedHours,
     decimal SetupMinutes,
     decimal RunMinutesPerUnit,
-    string Instructions);
+    string Instructions,
+    OperationCostMode CostMode = OperationCostMode.Hourly,
+    decimal LumpUnitCost = 0,
+    decimal MachineHourlyRate = 0,
+    decimal WorkerHourlyRate = 0);

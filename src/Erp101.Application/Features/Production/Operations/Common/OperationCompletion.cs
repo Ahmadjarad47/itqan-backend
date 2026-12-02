@@ -1,5 +1,7 @@
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Features.Inventory.Materials.Common;
+using Erp101.Application.Features.Inventory.ProductionOrders.Common;
+using Microsoft.EntityFrameworkCore;
 using Erp101.Domain.Common;
 using Erp101.Domain.Inventory;
 using Erp101.Domain.Production;
@@ -49,6 +51,7 @@ internal static class OperationCompletion
     {
         var date = operation.ActualFinish ?? DateOnly.FromDateTime(now.UtcDateTime);
         var reference = $"عملية {operation.Sequence} - {operation.Name}";
+        var projectId = await db.BomNodes.Where(n => n.Id == operation.NodeId).Select(n => (Guid?)n.ProjectId).SingleOrDefaultAsync(cancellationToken);
         foreach (var consumable in operation.Consumables)
         {
             var (material, history) = await StockLoader.LoadAsync(db, consumable.MaterialId, cancellationToken);
@@ -66,11 +69,15 @@ internal static class OperationCompletion
             var movements = legs
                 .Select(leg => StockMovement.Consumption(material.Id, operation.Id, leg.WarehouseId, leg.ShelfId, leg.Quantity, date, now, reference))
                 .ToList();
-            var posted = StockPosting.Post(material, history, movements, StockDates.LatestToday(now));
+            // Spec 13, C24: consumables come first from the stock held for the same project's orders (oldest first).
+            var held = await OrderConsumption.TakeAsync(db, material.Id, needed, orderId: null, projectId, cancellationToken);
+            var posted = StockPosting.Post(material, history, movements, StockDates.LatestToday(now), held.Value);
             if (posted.IsFailure)
             {
                 return showAmounts ? posted.Error : StockErrors.Shortage(material.Name);
             }
+
+            material.AddReserved(-held.Value);
 
             db.StockMovements.AddRange(movements);
         }

@@ -15,7 +15,7 @@ internal sealed class UpdateWorkstationEndpoint : IEndpoint
                     return problem!;
                 }
 
-                return (await sender.Send(new UpdateWorkstationCommand(id, r.Code, r.Name, r.HourlyRate, r.DepartmentId, version), ct))
+                return (await sender.Send(new UpdateWorkstationCommand(id, r.Code, r.Name, r.DepartmentId, r.LineId, version), ct))
                     .ToETagResult(http.Response, w => w.Version);
             })
             .RequireAuthorization(Permissions.RoutingEdit)

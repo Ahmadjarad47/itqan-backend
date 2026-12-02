@@ -6,7 +6,8 @@ namespace Erp101.Application.Features.Inventory.Materials.Common;
 
 /// <summary>
 /// A product card with its stock per place. <see cref="UnitCost"/> follows the card's method; <see cref="SellingPrice"/>
-/// adds the margin; <see cref="StockValue"/> is stock × unit cost. <see cref="Version"/> is sent as the ETag.
+/// adds the margin; <see cref="StockValue"/> is stock × unit cost. <see cref="Reserved"/> is held for production orders and
+/// <see cref="Available"/> = stock − reserved (spec 13, C19). <see cref="Version"/> is sent as the ETag.
 /// </summary>
 public sealed record MaterialResponse(
     Guid Id,
@@ -30,4 +31,6 @@ public sealed record MaterialResponse(
     IReadOnlyList<MaterialLocationResponse> Locations,
     DateTimeOffset CreatedAt,
     uint Version,
-    IReadOnlyDictionary<string, JsonElement> CustomFields);
+    IReadOnlyDictionary<string, JsonElement> CustomFields,
+    decimal Reserved = 0,
+    decimal Available = 0);

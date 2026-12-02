@@ -44,7 +44,17 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<BomNode> BomNodes => Set<BomNode>();
 
+    public DbSet<NodeVersion> NodeVersions => Set<NodeVersion>();
+
+    public DbSet<NodeImpact> NodeImpacts => Set<NodeImpact>();
+
+    public DbSet<VersionLink> VersionLinks => Set<VersionLink>();
+
     public DbSet<Workstation> Workstations => Set<Workstation>();
+
+    public DbSet<Line> Lines => Set<Line>();
+
+    public DbSet<OperationGroup> OperationGroups => Set<OperationGroup>();
 
     public DbSet<RoutingOperation> Operations => Set<RoutingOperation>();
 
@@ -53,6 +63,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<CatalogOption> CatalogOptions => Set<CatalogOption>();
 
     public DbSet<Material> Materials => Set<Material>();
+
+    public DbSet<ProductionOrder> ProductionOrders => Set<ProductionOrder>();
 
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
 

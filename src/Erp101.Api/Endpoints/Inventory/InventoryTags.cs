@@ -9,4 +9,7 @@ internal static class InventoryTags
     public const string Stock = "المستودعات: الحركات";
     public const string Requisitions = "المستودعات: طلبات الاحتياج";
     public const string Reports = "المستودعات: اللوحة والتقارير";
+
+    /// <summary>Spec 13.</summary>
+    public const string ProductionOrders = "أوامر الإنتاج والحجز";
 }

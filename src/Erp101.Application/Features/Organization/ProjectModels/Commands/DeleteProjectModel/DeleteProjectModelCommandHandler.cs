@@ -2,6 +2,8 @@ using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Organization.ProjectModels.Common;
 using Erp101.Domain.Common;
+using Erp101.Domain.Organization;
+using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Organization.ProjectModels.Commands.DeleteProjectModel;
 
@@ -15,6 +17,11 @@ internal sealed class DeleteProjectModelCommandHandler(IApplicationDbContext db,
         if (loaded.IsFailure)
         {
             return loaded.Error;
+        }
+
+        if (await db.ProductionOrders.AnyAsync(o => o.ModelId == command.Id, cancellationToken))
+        {
+            return ProjectModelErrors.HasOrders; // spec 13: an order is a record of a signed contract
         }
 
         db.ProjectModels.Remove(loaded.Value);

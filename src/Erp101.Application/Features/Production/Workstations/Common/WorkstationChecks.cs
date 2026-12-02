@@ -7,17 +7,22 @@ namespace Erp101.Application.Features.Production.Workstations.Common;
 
 internal static class WorkstationChecks
 {
-    /// <summary>R13 (code unique) and the department must exist. <paramref name="exceptId"/> is the station being edited.</summary>
+    /// <summary>R13 (code unique), and the department and the line (when given) must exist. <paramref name="exceptId"/> is the station being edited.</summary>
     public static async Task<Result> CanSaveAsync(
-        IApplicationDbContext db, string code, Guid departmentId, Guid? exceptId, CancellationToken cancellationToken)
+        IApplicationDbContext db, string code, Guid departmentId, Guid? lineId, Guid? exceptId, CancellationToken cancellationToken)
     {
         if (await db.Workstations.AnyAsync(w => w.Code == code && w.Id != exceptId, cancellationToken))
         {
             return WorkstationErrors.CodeTaken;
         }
 
-        return await db.Departments.AnyAsync(d => d.Id == departmentId, cancellationToken)
-            ? Result.Success()
-            : WorkstationErrors.DepartmentNotFound;
+        if (!await db.Departments.AnyAsync(d => d.Id == departmentId, cancellationToken))
+        {
+            return WorkstationErrors.DepartmentNotFound;
+        }
+
+        return lineId is { } line && !await db.Lines.AnyAsync(l => l.Id == line, cancellationToken)
+            ? WorkstationErrors.LineNotFound // L1
+            : Result.Success();
     }
 }

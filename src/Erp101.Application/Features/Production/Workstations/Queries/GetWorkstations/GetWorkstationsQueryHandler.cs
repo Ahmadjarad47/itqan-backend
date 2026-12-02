@@ -5,14 +5,28 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Production.Workstations.Queries.GetWorkstations;
 
-internal sealed class GetWorkstationsQueryHandler(IApplicationDbContext db) : IQueryHandler<GetWorkstationsQuery, IReadOnlyList<WorkstationListItem>>
+internal sealed class GetWorkstationsQueryHandler(IApplicationDbContext db, TimeProvider time)
+    : IQueryHandler<GetWorkstationsQuery, IReadOnlyList<WorkstationListItem>>
 {
-    public async ValueTask<Result<IReadOnlyList<WorkstationListItem>>> Handle(GetWorkstationsQuery query, CancellationToken cancellationToken) =>
-        await (
+    public async ValueTask<Result<IReadOnlyList<WorkstationListItem>>> Handle(GetWorkstationsQuery query, CancellationToken cancellationToken)
+    {
+        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        return await (
                 from w in db.Workstations.AsNoTracking()
                 join d in db.Departments on w.DepartmentId equals d.Id
+                join l in db.Lines on w.LineId equals l.Id into lines
+                from line in lines.DefaultIfEmpty()
                 orderby w.Code
                 select new WorkstationListItem(
-                    w.Id, w.Code, w.Name, w.HourlyRate, w.DepartmentId, d.Name, db.Operations.Count(o => o.WorkstationId == w.Id)))
+                    w.Id,
+                    w.Code,
+                    w.Name,
+                    w.Rates.Where(r => r.EffectiveFrom <= today).OrderByDescending(r => r.EffectiveFrom).Select(r => r.Rate).FirstOrDefault(), // L2
+                    w.DepartmentId,
+                    d.Name,
+                    db.Operations.Count(o => o.WorkstationId == w.Id),
+                    w.LineId,
+                    line == null ? null : line.Name))
             .ToListAsync(cancellationToken);
+    }
 }

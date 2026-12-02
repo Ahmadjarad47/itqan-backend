@@ -1,11 +1,13 @@
 using Erp101.Application.Features.Files.Attachments.Common;
 using Erp101.Domain.Files;
 using Erp101.Application.Abstractions.Data;
+using Erp101.Application.Features.Bom.Versioning.Common;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Procurement.Purchases.Common;
 using Erp101.Application.Features.Production.Operations.Common;
 using Erp101.Application.Features.Tasks.Tasks.Common;
 using Erp101.Domain.Common;
+using Erp101.Domain.Inventory;
 using Erp101.Domain.Organization;
 using Microsoft.EntityFrameworkCore;
 
@@ -36,10 +38,16 @@ internal sealed class DeleteProjectCommandHandler(IApplicationDbContext db, IUni
             return deletable;
         }
 
+        if (await db.ProductionOrders.AnyAsync(o => o.ProjectId == project.Id && o.Status != ProductionOrderStatus.Cancelled, cancellationToken))
+        {
+            return ProjectErrors.HasOrders; // spec 13, C27
+        }
+
         var models = await db.ProjectModels.Include(m => m.Units).Where(m => m.ProjectId == project.Id).ToListAsync(cancellationToken);
         var nodes = await db.BomNodes.Where(n => n.ProjectId == project.Id).ToListAsync(cancellationToken);
         db.ProjectModels.RemoveRange(models);
         await RoutingCleanup.RemoveForNodesAsync(db, [.. nodes.Select(n => n.Id)], cancellationToken);
+        await VersioningCleanup.RemoveForNodesAsync(db, [.. nodes.Select(n => n.Id)], cancellationToken); // spec 13
         await ComponentPurchases.RemoveForAsync(db, [.. nodes.Select(n => n.Id)], project.Id, cancellationToken); // spec 06, R12
         await TaskCleanup.RemoveForAsync(db, [.. nodes.Select(n => n.Id)], project.Id, [], [], cancellationToken); // spec 07, T11
         await AttachmentCleanup.RemoveForAsync(db, AttachmentOwnerType.BomNode, [.. nodes.Select(n => n.Id)], cancellationToken); // spec 09, A4

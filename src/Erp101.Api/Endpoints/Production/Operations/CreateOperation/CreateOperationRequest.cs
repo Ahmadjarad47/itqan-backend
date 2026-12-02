@@ -20,4 +20,8 @@ public sealed record CreateOperationRequest(
     decimal? SetupMinutes = null,
     decimal? RunMinutesPerUnit = null,
     string? Instructions = null,
-    IReadOnlyList<OperationInputData>? Inputs = null);
+    IReadOnlyList<OperationInputData>? Inputs = null,
+    OperationCostMode? CostMode = null,
+    decimal? LumpUnitCost = null,
+    decimal? MachineHourlyRate = null,
+    decimal? WorkerHourlyRate = null);

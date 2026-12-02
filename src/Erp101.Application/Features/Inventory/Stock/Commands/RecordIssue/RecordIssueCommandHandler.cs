@@ -1,6 +1,7 @@
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Inventory.Materials.Common;
+using Erp101.Application.Features.Inventory.ProductionOrders.Common;
 using Erp101.Application.Features.Inventory.Stock.Common;
 using Erp101.Domain.Common;
 using Erp101.Domain.Inventory;
@@ -44,11 +45,19 @@ internal sealed class RecordIssueCommandHandler(IApplicationDbContext db, IUnitO
                 material.Id, command.Type, leg.WarehouseId, leg.ShelfId, leg.Quantity, command.Date, now,
                 command.DocumentNo, command.Reference, command.SellPrice))
             .ToList();
-        var posted = StockPosting.Post(material, history, movements, StockDates.LatestToday(time.GetUtcNow()));
+        var held = await OrderConsumption.TakeAsync(db, material.Id, command.Quantity, command.ProductionOrderId, projectId: null, cancellationToken); // spec 13, C24
+        if (held.IsFailure)
+        {
+            return held.Error;
+        }
+
+        var posted = StockPosting.Post(material, history, movements, StockDates.LatestToday(time.GetUtcNow()), held.Value); // C23
         if (posted.IsFailure)
         {
             return posted.Error;
         }
+
+        material.AddReserved(-held.Value);
 
         db.StockMovements.AddRange(movements);
         await unitOfWork.SaveChangesAsync(cancellationToken);

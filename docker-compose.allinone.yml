@@ -9,6 +9,7 @@
 # Plain http works on localhost only: the refresh cookie is Secure, so any other address needs APP_DOMAIN (HTTPS).
 # The variables are prefixed APP_ on purpose: they must not pick up the multi-container stack's .env (ADMIN_*, OPENAPI_ENABLED ...).
 # Data lives in the `erp101-data` volume (database, files, Redis, generated secrets): `down` keeps it, `down -v` deletes it.
+# The logs live in their own `erp101-seq` volume, served by Seq (second container, 127.0.0.1:5341). APP_SEQ_PASSWORD is its admin password.
 name: erp101-allinone
 
 services:
@@ -31,6 +32,8 @@ services:
       AUTH_PER_MINUTE: ${APP_AUTH_PER_MINUTE:-10}
       OPENAPI_ENABLED: ${APP_OPENAPI_ENABLED:-false}
       APP_DOMAIN: ${APP_DOMAIN:-}
+      # Structured logs also go to the Seq service below (the container reads this as SEQ_URL).
+      SEQ_URL: http://seq:80
     ports:
       # Plain HTTP carries passwords and tokens in the clear: this machine only. Other devices use HTTPS (APP_DOMAIN).
       - "127.0.0.1:${APP_HTTP_PORT:-8090}:8000"
@@ -38,5 +41,21 @@ services:
     volumes:
       - erp101-data:/data
 
+  # Log server (Seq): search and filter the API's structured logs. Reachable from this machine only (127.0.0.1);
+  # from another computer open it over an SSH tunnel:  ssh -L 5341:127.0.0.1:5341 user@server  then  http://localhost:5341
+  seq:
+    image: datalust/seq:2024.3
+    container_name: erp101-seq
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      # Read on the first start of an empty volume. On an existing volume, turn authentication on in Seq (Settings > Users).
+      SEQ_FIRSTRUN_ADMINPASSWORD: ${APP_SEQ_PASSWORD:?set APP_SEQ_PASSWORD (the Seq admin password)}
+    ports:
+      - "127.0.0.1:${APP_SEQ_PORT:-5341}:80"
+    volumes:
+      - erp101-seq:/data
+
 volumes:
   erp101-data:
+  erp101-seq:

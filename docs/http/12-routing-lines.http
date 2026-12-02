@@ -1,0 +1,126 @@
+### Part 12: production lines, station price history, per-operation prices and operation groups
+### Run the requests in order. Logging in saves the token in {{token}}.
+### Read: production.view. Write: routing.edit. Every change sends If-Match with the ETag of the last response.
+### Prices are in USD. An operation keeps the machine price it was saved with: a new station price never changes it.
+
+@host = http://localhost:8080
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@factory.example", "password": "Admin12345" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### ─── Production lines (added by the user; stations are placed under them later) ───
+
+# @name line
+POST {{api}}/production/lines
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "code": "LINE-TEST", "name": "خط تجريبي" }
+
+###
+GET {{api}}/production/lines
+Authorization: Bearer {{token}}
+
+### ─── A station with its first price, then a new price from a date ───
+
+# @name department
+GET {{api}}/departments
+Authorization: Bearer {{token}}
+
+###
+# @name station
+POST {{api}}/workstations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "code": "WS-TEST-1", "name": "مخرطة اختبار", "hourlyRate": 45, "departmentId": "{{department.response.body.items[0].id}}", "lineId": "{{line.response.body.id}}" }
+
+### The price in force is the latest row dated on or before today; a future date waits for its day
+# @name rate
+POST {{api}}/workstations/{{station.response.body.id}}/rates
+Authorization: Bearer {{token}}
+If-Match: {{station.response.headers.ETag}}
+Content-Type: application/json
+
+{ "rate": 60, "effectiveFrom": "2027-01-01" }
+
+###
+GET {{api}}/workstations/{{station.response.body.id}}
+Authorization: Bearer {{token}}
+
+### Only a price that has not come into force can be removed (422 Workstation.RateLocked otherwise)
+DELETE {{api}}/workstations/{{station.response.body.id}}/rates/{{rate.response.body.rates[0].id}}
+Authorization: Bearer {{token}}
+If-Match: {{rate.response.headers.ETag}}
+
+### ─── Operations: by the hour, or a lump sum per unit (a make component of a demo project) ───
+
+# @name tree
+GET {{api}}/projects/01970000-0000-7000-8005-000000000003/tree
+Authorization: Bearer {{token}}
+
+### Picking a station without machineHourlyRate copies the station's price of today onto the operation
+# @name hourly
+POST {{api}}/nodes/{{tree.response.body.nodes[1].id}}/operations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "تشغيل CNC", "location": "internal", "workstationId": "{{station.response.body.id}}", "costMode": "hourly", "workerHourlyRate": 8, "setupMinutes": 30, "runMinutesPerUnit": 20 }
+
+### A lump sum covers machine, worker, consumables and overhead for one unit (worked out outside the system)
+# @name lump
+POST {{api}}/nodes/{{tree.response.body.nodes[1].id}}/operations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "تشغيل بمبلغ مقطوع", "location": "internal", "costMode": "lump", "lumpUnitCost": 75 }
+
+### Another part of the company, or a contractor: the same fields (party name + cost of one unit of the component)
+# @name outsideA
+POST {{api}}/nodes/{{tree.response.body.nodes[1].id}}/operations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "دهان", "location": "external", "subcontractor": "شركة الأمل", "externalUnitCost": 20 }
+
+###
+# @name outsideB
+POST {{api}}/nodes/{{tree.response.body.nodes[1].id}}/operations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "تجفيف", "location": "external", "subcontractor": "شركة الأمل", "externalUnitCost": 15 }
+
+### ─── Group the two consecutive operations at the same party: one price for both ───
+
+# @name group
+POST {{api}}/nodes/{{tree.response.body.nodes[1].id}}/operation-groups
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "operationIds": ["{{outsideA.response.body.id}}", "{{outsideB.response.body.id}}"], "unitCost": 30 }
+
+### The route lists its operations and its groups
+GET {{api}}/nodes/{{tree.response.body.nodes[1].id}}/operations
+Authorization: Bearer {{token}}
+
+###
+# @name groupCost
+PUT {{api}}/operation-groups/{{group.response.body.id}}
+Authorization: Bearer {{token}}
+If-Match: {{group.response.headers.ETag}}
+Content-Type: application/json
+
+{ "unitCost": 35 }
+
+### Taking it apart prices each operation alone again
+DELETE {{api}}/operation-groups/{{group.response.body.id}}
+Authorization: Bearer {{token}}
+If-Match: {{groupCost.response.headers.ETag}}

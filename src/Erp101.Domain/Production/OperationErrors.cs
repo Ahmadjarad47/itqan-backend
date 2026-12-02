@@ -23,6 +23,10 @@ public static class OperationErrors
     /// <summary>R5.</summary>
     public static readonly Error DepartmentNotFound = Error.Failure("Operation.DepartmentNotFound", "القسم المنفّذ المختار غير موجود.");
 
+    /// <summary>Spec 12, L7b.</summary>
+    public static readonly Error LumpCostRequired = Error.Validation(
+        "Operation.LumpCostRequired", "اكتب المبلغ المقطوع للقطعة (lumpUnitCost) عند اختيار «مبلغ مقطوع».");
+
     /// <summary>R9.</summary>
     public static readonly Error InvalidReworkTarget = Error.Failure(
         "Operation.InvalidReworkTarget", "عملية الرجوع يجب أن تكون عملية موجودة في نفس المسار، برقم لا يتجاوز رقم هذه العملية.");

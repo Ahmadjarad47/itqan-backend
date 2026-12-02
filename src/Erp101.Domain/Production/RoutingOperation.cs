@@ -52,6 +52,21 @@ public sealed class RoutingOperation : AuditableEntity, ICustomizable
     /// <summary>Hourly labour rate for in-company operations.</summary>
     public decimal CompanyHourlyRate { get; private set; }
 
+    /// <summary>Spec 12, L7: by the hour, or one amount per unit (internal operations).</summary>
+    public OperationCostMode CostMode { get; private set; }
+
+    /// <summary>Spec 12, L7b: everything in one amount per unit; used when <see cref="CostMode"/> is lump.</summary>
+    public decimal LumpUnitCost { get; private set; }
+
+    /// <summary>Spec 12, L4, L5: the machine's hourly price recorded on this operation.</summary>
+    public decimal MachineHourlyRate { get; private set; }
+
+    /// <summary>Spec 12, L7: the operator's hourly wage.</summary>
+    public decimal WorkerHourlyRate { get; private set; }
+
+    /// <summary>Spec 12, L10: the group this operation is priced in, or null.</summary>
+    public Guid? GroupId { get; private set; }
+
     public string Subcontractor { get; private set; } = string.Empty;
 
     /// <summary>Cost per unit for subcontracted operations.</summary>
@@ -145,7 +160,7 @@ public sealed class RoutingOperation : AuditableEntity, ICustomizable
             throw new ArgumentOutOfRangeException(nameof(plan), "Earliest start must not be after latest finish.");
         }
 
-        if (plan.CompanyHourlyRate < 0 || plan.ExternalUnitCost < 0 || plan.PlannedHours < 0 || plan.SetupMinutes < 0 || plan.RunMinutesPerUnit < 0)
+        if (plan.CompanyHourlyRate < 0 || plan.LumpUnitCost < 0 || plan.MachineHourlyRate < 0 || plan.WorkerHourlyRate < 0 || plan.ExternalUnitCost < 0 || plan.PlannedHours < 0 || plan.SetupMinutes < 0 || plan.RunMinutesPerUnit < 0)
         {
             throw new ArgumentOutOfRangeException(nameof(plan), "Hours, minutes and costs cannot be negative.");
         }
@@ -157,6 +172,10 @@ public sealed class RoutingOperation : AuditableEntity, ICustomizable
         WorkstationId = plan.WorkstationId;
         DepartmentId = plan.DepartmentId;
         CompanyHourlyRate = plan.CompanyHourlyRate;
+        CostMode = plan.CostMode;
+        LumpUnitCost = plan.LumpUnitCost;
+        MachineHourlyRate = plan.MachineHourlyRate;
+        WorkerHourlyRate = plan.WorkerHourlyRate;
         Subcontractor = plan.Subcontractor.Trim();
         ExternalUnitCost = plan.ExternalUnitCost;
         EarliestStart = plan.EarliestStart;
@@ -236,6 +255,9 @@ public sealed class RoutingOperation : AuditableEntity, ICustomizable
         ActualFinish = actualFinish ?? ActualFinish ?? today;
         OnTime = ActualFinish <= LatestFinish;
     }
+
+    /// <summary>Spec 12, L10, L13: puts the operation in a group, or takes it out (null).</summary>
+    public void SetGroup(Guid? groupId) => GroupId = groupId;
 
     /// <summary>R8.</summary>
     public void PassQuality()

@@ -12,13 +12,19 @@ public static class StockPosting
     /// <param name="history">The card's movements before these ones.</param>
     /// <param name="movements">New movements of the same card, in order (a transfer's out leg first).</param>
     /// <param name="today">No movement may be dated after it (see <see cref="StockDates"/>).</param>
+    /// <param name="fromReserved">
+    /// Spec 13, C23/C24: how much of the card's hold the movements may take (an issue for the production order that holds it).
+    /// A plain issue, write-off or consumption can only take what is not held; transfers and stock-count adjustments are never held back.
+    /// </param>
     public static Result Post(
-        Material material, IReadOnlyCollection<StockMovement> history, IReadOnlyList<StockMovement> movements, DateOnly today)
+        Material material, IReadOnlyCollection<StockMovement> history, IReadOnlyList<StockMovement> movements, DateOnly today,
+        decimal fromReserved = 0)
     {
         if (movements.Any(m => m.Date > today))
         {
             return StockErrors.FutureDate;
         }
+
 
         foreach (var movement in movements)
         {
@@ -27,6 +33,15 @@ public static class StockPosting
             {
                 return StockErrors.Insufficient(available);
             }
+        }
+
+        // The location checks come first, so a plain shortage is still reported as one; this only protects what is held.
+        var leaving = movements
+            .Where(m => m.Type is StockMovementType.Issue or StockMovementType.Writeoff or StockMovementType.Consumption)
+            .Sum(m => -m.Quantity);
+        if (leaving > 0 && material.Reserved > 0 && material.Stock - leaving < material.Reserved - fromReserved)
+        {
+            return StockErrors.Reserved(Math.Max(0, material.Available + fromReserved));
         }
 
         var covered = CoveredOnTheirDates(history, movements);

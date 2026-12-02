@@ -123,8 +123,8 @@ public sealed class PurchaseTrackingTests(ApiFactory factory)
         var partly = await flow.OkAsync(HttpMethod.Put, "/awards", new { awards = new[] { new { quoteId = a, quantity = 6 }, new { quoteId = b, quantity = 3 } } });
         Assert.Equal(1m, partly.GetProperty("uncoveredQuantity").GetDecimal());
         var awarded = await flow.OkAsync(HttpMethod.Put, "/awards", new { awards = new[] { new { quoteId = a, quantity = 6 }, new { quoteId = b, quantity = 4 } } });
-        var first = $"/awards/{awarded.GetProperty("awards")[0].GetProperty("id").GetGuid()}";
-        var second = $"/awards/{awarded.GetProperty("awards")[1].GetProperty("id").GetGuid()}";
+        var first = $"/awards/{AwardOf(awarded, supplierA)}";
+        var second = $"/awards/{AwardOf(awarded, supplierB)}";
 
         foreach (var key in StageKeys.Take(5))
         {
@@ -146,7 +146,7 @@ public sealed class PurchaseTrackingTests(ApiFactory factory)
         Assert.Equal("Purchase.EtaReasonRequired", await noReason.ProblemCodeAsync());
         var revised = await flow.OkAsync(HttpMethod.Put, $"{second}/eta", new { eta = Day(-2), revisedEta = Day(3), reason = "الجمارك" });
         Assert.False(revised.GetProperty("delayed").GetBoolean());
-        Assert.Equal(5, revised.GetProperty("awards")[1].GetProperty("etaDriftDays").GetInt32());
+        Assert.Equal(5, revised.GetProperty("awards").EnumerateArray().Single(a => a.GetProperty("supplierId").GetGuid() == supplierB).GetProperty("etaDriftDays").GetInt32());
         Assert.Single(revised.GetProperty("etaRevisions").EnumerateArray());
 
         // Each supplier is transferred on its own; the request closes with the last one.
@@ -175,6 +175,10 @@ public sealed class PurchaseTrackingTests(ApiFactory factory)
         var summary = await admin.GetAsync(U("/api/v1/purchases/summary"));
         Assert.Equal(HttpStatusCode.OK, summary.StatusCode);
     }
+
+    /// <summary>The award of one supplier: the list is ordered by id, which says nothing about which quote came first.</summary>
+    private static Guid AwardOf(JsonElement request, Guid supplier) =>
+        request.GetProperty("awards").EnumerateArray().Single(a => a.GetProperty("supplierId").GetGuid() == supplier).GetProperty("id").GetGuid();
 
     private static object Offer(Guid supplier, decimal price, decimal offeredQuantity) =>
         new { supplierId = supplier, unitPrice = price, leadTimeDays = 7, shippingCost = 0, channel = "email", offeredQuantity };

@@ -24,6 +24,7 @@ internal sealed class DeleteOperationCommandHandler(IApplicationDbContext db, IU
         }
 
         await RoutingCleanup.RemoveAsync(db, [operation], deletedNodeIds: [], cancellationToken);
+        await RoutingCleanup.DissolveSmallGroupAsync(db, operation, cancellationToken); // L13
         await TaskCleanup.RemoveForAsync(db, [], projectId: null, [operation.Id], [], cancellationToken); // spec 07, T11
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Success();

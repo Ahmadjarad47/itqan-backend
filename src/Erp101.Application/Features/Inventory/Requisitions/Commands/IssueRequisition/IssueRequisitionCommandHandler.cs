@@ -1,6 +1,7 @@
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Inventory.Materials.Common;
+using Erp101.Application.Features.Inventory.ProductionOrders.Common;
 using Erp101.Application.Features.Inventory.Requisitions.Common;
 using Erp101.Domain.Common;
 using Erp101.Domain.Inventory;
@@ -78,11 +79,15 @@ internal sealed class IssueRequisitionCommandHandler(IApplicationDbContext db, I
 
         foreach (var (material, history, issues) in cards.Values)
         {
-            var posted = StockPosting.Post(material, history, issues, StockDates.LatestToday(now));
+            // Spec 13, C24: a requisition of a project takes first from the stock held for that project's orders.
+            var held = await OrderConsumption.TakeAsync(db, material.Id, -issues.Sum(m => m.Quantity), orderId: null, requisition.ProjectId, cancellationToken);
+            var posted = StockPosting.Post(material, history, issues, StockDates.LatestToday(now), held.Value);
             if (posted.IsFailure)
             {
                 return posted.Error;
             }
+
+            material.AddReserved(-held.Value);
 
             db.StockMovements.AddRange(issues);
         }

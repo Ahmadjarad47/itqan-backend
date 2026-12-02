@@ -52,7 +52,7 @@ internal sealed class GetProjectCardsQueryHandler(IApplicationDbContext db, IUse
 
         var seesCost = user.UserId is { } id && ((await access.GetAsync(id, cancellationToken))?.Has(Permissions.CostingView) ?? false);
         var materialCosts = new Dictionary<Guid, decimal>();
-        var rates = new Dictionary<Guid, decimal>();
+        var groupCosts = new Dictionary<Guid, decimal>();
         if (seesCost)
         {
             var used = nodes.SelectMany(n => n.Materials.Select(m => m.MaterialId))
@@ -61,7 +61,7 @@ internal sealed class GetProjectCardsQueryHandler(IApplicationDbContext db, IUse
                 .ToList();
             materialCosts = await db.Materials.AsNoTracking().Where(m => used.Contains(m.Id))
                 .ToDictionaryAsync(m => m.Id, m => m.UnitCost, cancellationToken);
-            rates = await db.Workstations.AsNoTracking().ToDictionaryAsync(w => w.Id, w => w.HourlyRate, cancellationToken);
+            groupCosts = await db.OperationGroups.AsNoTracking().ToDictionaryAsync(g => g.Id, g => g.UnitCost, cancellationToken);
         }
 
         var cards = projects.Select(p =>
@@ -86,7 +86,7 @@ internal sealed class GetProjectCardsQueryHandler(IApplicationDbContext db, IUse
                 top?.ImageId,
                 top?.Discipline,
                 top is null ? 0 : Math.Round(ProgressRollup.Of(tree!, top.Id, routes, bought, p.ProductionQuantity), 2),
-                !seesCost ? null : top is null ? 0 : Math.Round(CostRollup.UnitCost(tree!, top.Id, routes, materialCosts, rates, p.ProductionQuantity), 2));
+                !seesCost ? null : top is null ? 0 : Math.Round(CostRollup.UnitCost(tree!, top.Id, routes, materialCosts, groupCosts, p.ProductionQuantity), 2));
         }).ToList();
 
         return new ProjectCardsResponse(counts, new PagedList<ProjectCard>(cards, Math.Max(query.Page.Page, 1), query.Page.Take, total));

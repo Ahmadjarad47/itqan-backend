@@ -7,11 +7,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Production.Workstations.Queries.GetWorkstationById;
 
-internal sealed class GetWorkstationByIdQueryHandler(IApplicationDbContext db) : IQueryHandler<GetWorkstationByIdQuery, WorkstationResponse>
+internal sealed class GetWorkstationByIdQueryHandler(IApplicationDbContext db, TimeProvider time) : IQueryHandler<GetWorkstationByIdQuery, WorkstationResponse>
 {
     public async ValueTask<Result<WorkstationResponse>> Handle(GetWorkstationByIdQuery query, CancellationToken cancellationToken)
     {
-        var workstation = await db.Workstations.AsNoTracking().SingleOrDefaultAsync(w => w.Id == query.Id, cancellationToken);
-        return workstation is null ? WorkstationErrors.NotFound : workstation.ToResponse();
+        var workstation = await db.Workstations.AsNoTracking().Include(w => w.Rates).SingleOrDefaultAsync(w => w.Id == query.Id, cancellationToken);
+        return workstation is null ? WorkstationErrors.NotFound : workstation.ToResponse(DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime));
     }
 }

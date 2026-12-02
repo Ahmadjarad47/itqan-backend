@@ -29,7 +29,11 @@ internal sealed class CreateOperationEndpoint : IEndpoint
                     r.SetupMinutes,
                     r.RunMinutesPerUnit,
                     r.Instructions,
-                    r.Inputs);
+                    r.Inputs,
+                    r.CostMode,
+                    r.LumpUnitCost,
+                    r.MachineHourlyRate,
+                    r.WorkerHourlyRate);
                 return (await sender.Send(command, ct)).ToCreatedETagResult(response, o => o.Version, o => $"/api/v1/operations/{o.Id}");
             })
             .RequireAuthorization(Permissions.RoutingEdit)
@@ -37,5 +41,6 @@ internal sealed class CreateOperationEndpoint : IEndpoint
             .WithSummary("إضافة عملية لمسار مكوّن")
             .WithDescription("بس لمكوّن قراره make (422 Operation.NotMakeComponent). كل الحقول اختيارية: التسلسل آخر رقم + 10، "
                 + "والبداية تاني يوم بعد آخر عملية (أو اليوم) لمدة 3 أيام، 8 ساعات، تجهيز 15 دقيقة، تشغيل 30 دقيقة للقطعة. "
-                + "location: internal | company | external. inputs: [{ kind: component | operation, refId, quantity }].");
+                + "location: internal | company | external (الداخلية بالمصنع بسعر بالساعة costMode=hourly: machineHourlyRate وworkerHourlyRate، أو مبلغ مقطوع للقطعة costMode=lump مع lumpUnitCost؛ "
+                + "اختيار محطة بدون machineHourlyRate بينسخ سعرها اليوم وبيحتفظ فيه للعملية؛ «داخل الشركة» و«خارجي» بنفس الحقول: subcontractor وexternalUnitCost للعنصر).  inputs: [{ kind: component | operation, refId, quantity }].");
 }

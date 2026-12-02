@@ -33,4 +33,8 @@ public sealed record BomNodeResponse(
     uint Version,
     Guid? PurchaseId = null,
     IReadOnlyDictionary<string, JsonElement>? CustomFields = null,
-    string? OwnerName = null);
+    string? OwnerName = null,
+    NodeVariability? Variability = null,
+    IReadOnlyList<VariabilityCriterion>? Criteria = null,
+    string? VariabilityNote = null,
+    InfluenceRole? InfluenceRole = null);

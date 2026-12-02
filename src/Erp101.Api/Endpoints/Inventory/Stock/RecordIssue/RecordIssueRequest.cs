@@ -12,4 +12,5 @@ public sealed record RecordIssueRequest(
     DateOnly Date,
     string Reference,
     string? DocumentNo,
-    decimal? SellPrice);
+    decimal? SellPrice,
+    Guid? ProductionOrderId = null);

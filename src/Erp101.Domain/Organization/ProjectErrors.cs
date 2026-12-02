@@ -14,5 +14,8 @@ public static class ProjectErrors
     public static readonly Error NotDeletable = Error.Failure(
         "Project.NotDeletable", "لا يمكن حذف مشروع بعد بدء تنفيذه. يُحذف المشروع فقط وهو قيد التخطيط.");
 
+    /// <summary>Spec 13, C27.</summary>
+    public static readonly Error HasOrders = Error.Conflict("Project.HasOrders", "لا يمكن حذف المشروع: عليه أوامر إنتاج غير ملغاة.");
+
     public static readonly Error ProgramNotFound = Error.Validation("Project.ProgramNotFound", "البرنامج المختار غير موجود.");
 }

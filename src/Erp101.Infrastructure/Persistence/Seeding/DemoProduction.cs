@@ -24,6 +24,13 @@ internal static class DemoProduction
         ("qc", "WS-QC-01", "مختبر الجودة والقياس", 30, "7"),
     ];
 
+    /// <summary>(code, name): the production lines of the demo.</summary>
+    public static readonly (string Code, string Name)[] Lines =
+    [
+        ("LINE-HEAVY", "خط التجميع الثقيل"),
+        ("LINE-FINE", "خط التجميع الدقيق"),
+    ];
+
     private const string Paint = "شركة الأمل للدهانات الصناعية";
     private const string Turning = "ورشة الدقة للخراطة";
 

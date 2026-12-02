@@ -38,7 +38,8 @@ export RateLimiting__AuthPerMinute="${AUTH_PER_MINUTE:-10}"
 export Seed__Demo="${SEED_DEMO}"
 export Seed__DemoPassword="${DEMO_PASSWORD}"
 export OpenApi__Enabled="${OPENAPI_ENABLED}"
-# No Seq in this image: structured logs go to the console (docker logs).
-export Serilog__WriteTo__1__Args__serverUrl="http://127.0.0.1:1"
+# Structured logs always go to the console (docker logs). With SEQ_URL set (docker-compose.allinone.yml starts a Seq service),
+# they also go to Seq; without it the Seq sink is pointed at a closed port, so it only drops what it cannot deliver.
+export Serilog__WriteTo__1__Args__serverUrl="${SEQ_URL:-http://127.0.0.1:1}"
 
 exec dotnet /app/Erp101.Api.dll

@@ -34,13 +34,17 @@ internal sealed class UpdateOperationEndpoint : IEndpoint
                     r.Instructions ?? string.Empty,
                     r.Inputs ?? [],
                     r.Consumables ?? [],
-                    version);
+                    version,
+                    r.CostMode,
+                    r.LumpUnitCost,
+                    r.MachineHourlyRate,
+                    r.WorkerHourlyRate);
                 return (await sender.Send(command, ct)).ToETagResult(http.Response, o => o.Version);
             })
             .RequireAuthorization(Permissions.RoutingEdit)
             .WithTags(ProductionTags.Operations)
             .WithSummary("تعديل بيانات التخطيط (If-Match)")
-            .WithDescription("التسلسل والاسم والمكان وحقوله والتواريخ والأزمنة والتعليمات والمدخلات والمستهلكات (كل قائمة بتنبدّل كلها). "
+            .WithDescription("التسلسل والاسم والمكان وحقوله والتواريخ والأزمنة والتعليمات والمدخلات والمستهلكات (كل قائمة بتنبدّل كلها)، وطريقة التكلفة: costMode hourly | lump مع machineHourlyRate وworkerHourlyRate وlumpUnitCost (ما انبعت بيضل متل ما هو، وسعر الآلة بيضل لو تغيّر سعر المحطة). "
                 + "inputs: kind component | operation | material (بطاقة raw). consumables: [{ materialId (بطاقة consumable), quantity لكل قطعة }]. "
                 + "المكوّن المُدخل لازم يكون تحت مكوّن العملية، والعملية المُدخلة قبلها بنفس المسار أو من مسار ابن مباشر.");
 }

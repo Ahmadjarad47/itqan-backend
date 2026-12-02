@@ -19,9 +19,10 @@ public sealed class RollupTests
     private static RoutingOperation Operation(
         Guid node, OperationLocation location = OperationLocation.Internal, decimal hours = 8, decimal companyRate = 0, decimal external = 0) =>
         RoutingOperation.Create(node, new OperationPlan(
-            10, "op", "", location, location == OperationLocation.Internal ? Station : null, null, companyRate, "", external, Day, Day, hours, 60, 30, ""));
+            10, "op", "", location, location == OperationLocation.Internal ? Station : null, null, companyRate, "", external, Day, Day, hours, 60, 30, "",
+            OperationCostMode.Hourly, 0, location == OperationLocation.Internal ? 60 : 0, 0));
 
-    private static readonly Dictionary<Guid, decimal> Rates = new() { [Station] = 60 };
+    private static readonly Dictionary<Guid, decimal> NoGroups = [];
 
     private static (BomTree Tree, BomNode Root, BomNode Frame, ILookup<Guid, RoutingOperation> Routes) Product()
     {
@@ -40,8 +41,8 @@ public sealed class RollupTests
         var materials = new Dictionary<Guid, decimal> { [Steel] = 2 };
 
         // frame: 5 × 2 = 10 material; its operation over a lot of 2: setup 30 + run 30 = 60.
-        Assert.Equal(70m, CostRollup.UnitCost(tree, frame.Id, routes, materials, Rates, 1));
-        Assert.Equal((2 * 70m) + (10 * 1.5m), CostRollup.UnitCost(tree, root.Id, routes, materials, Rates, 1));
+        Assert.Equal(70m, CostRollup.UnitCost(tree, frame.Id, routes, materials, NoGroups, 1));
+        Assert.Equal((2 * 70m) + (10 * 1.5m), CostRollup.UnitCost(tree, root.Id, routes, materials, NoGroups, 1));
     }
 
     [Fact]
@@ -49,8 +50,8 @@ public sealed class RollupTests
     {
         var (tree, root, _, routes) = Product();
 
-        var before = CostRollup.UnitCost(tree, root.Id, routes, new Dictionary<Guid, decimal> { [Steel] = 2 }, Rates, 1);
-        var after = CostRollup.UnitCost(tree, root.Id, routes, new Dictionary<Guid, decimal> { [Steel] = 3 }, Rates, 1);
+        var before = CostRollup.UnitCost(tree, root.Id, routes, new Dictionary<Guid, decimal> { [Steel] = 2 }, NoGroups, 1);
+        var after = CostRollup.UnitCost(tree, root.Id, routes, new Dictionary<Guid, decimal> { [Steel] = 3 }, NoGroups, 1);
 
         Assert.Equal(10m, after - before);
     }
@@ -61,9 +62,9 @@ public sealed class RollupTests
         var node = Guid.CreateVersion7();
         var none = new Dictionary<Guid, decimal>();
 
-        Assert.Equal(60m, OperationCosting.UnitCost(Operation(node), 60, none, 2));
-        Assert.Equal(40m, OperationCosting.UnitCost(Operation(node, OperationLocation.Company, hours: 4, companyRate: 20), 0, none, 2));
-        Assert.Equal(12m, OperationCosting.UnitCost(Operation(node, OperationLocation.External, external: 12), 0, none, 2));
+        Assert.Equal(60m, OperationCosting.UnitCost(Operation(node), none, 2));
+        Assert.Equal(40m, OperationCosting.UnitCost(Operation(node, OperationLocation.Company, hours: 4, companyRate: 20), none, 2));
+        Assert.Equal(12m, OperationCosting.UnitCost(Operation(node, OperationLocation.External, external: 12), none, 2));
     }
 
     [Fact]

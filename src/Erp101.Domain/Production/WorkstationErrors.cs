@@ -10,6 +10,17 @@ public static class WorkstationErrors
     /// <summary>R13.</summary>
     public static readonly Error CodeTaken = Error.Conflict("Workstation.CodeTaken", "توجد محطة عمل بهذا الرمز.");
 
+    public static readonly Error LineNotFound = Error.Failure("Workstation.LineNotFound", "خط الإنتاج المختار غير موجود.");
+
+    /// <summary>L3.</summary>
+    public static readonly Error RateDateTaken = Error.Conflict("Workstation.RateDateTaken", "للمحطة سعر مسجّل بهذا التاريخ.");
+
+    /// <summary>L3.</summary>
+    public static readonly Error RateLocked = Error.Failure(
+        "Workstation.RateLocked", "هذا السعر ساري ولا يُحذف. أضف سعراً جديداً بتاريخ لاحق.");
+
+    public static readonly Error RateNotFound = Error.NotFound("Workstation.RateNotFound", "السعر غير موجود لهذه المحطة.");
+
     public static readonly Error DepartmentNotFound = Error.Failure("Workstation.DepartmentNotFound", "القسم المختار غير موجود.");
 
     /// <summary>R13: a station used by operations stays.</summary>

@@ -53,16 +53,40 @@ public sealed class ProjectModel : AuditableEntity
         Description = description.Trim();
     }
 
-    /// <summary>P8: 1 to 50 units, numbered after the highest existing number (gaps are not reused).</summary>
-    public Result<IReadOnlyList<SerialUnit>> AddUnits(int count)
+    /// <summary>
+    /// Spec 13, C15: the same configuration, as a key (a hash of the frozen tree). Null for models made by hand before then, or without a
+    /// configuration. Unique within the project, so one configuration is one model.
+    /// </summary>
+    public string? ConfigurationKey { get; private set; }
+
+    private readonly List<ModelConfigurationItem> _items = [];
+
+    /// <summary>Spec 13, C13: the product tree as it was when the configuration was made.</summary>
+    public IReadOnlyCollection<ModelConfigurationItem> Items => _items.AsReadOnly();
+
+    /// <summary>Spec 13, C13: stores the frozen tree. Done once, when the model is made from a configuration.</summary>
+    public void Freeze(string key, IEnumerable<ModelConfigurationItem> items)
+    {
+        ConfigurationKey = key;
+        _items.Clear();
+        _items.AddRange(items);
+    }
+
+    /// <summary>
+    /// P8 and spec 13, C15: 1 to 50 units numbered after the highest number of the whole project (<paramref name="highestInProject"/>), so
+    /// <c>A104_1</c>, <c>A104_2</c>… run across all the project's models and are never reused.
+    /// </summary>
+    public Result<IReadOnlyList<SerialUnit>> AddUnits(
+        int count, string projectCode, int highestInProject, SerialUnitStatus status = SerialUnitStatus.Planned, Guid? productionOrderId = null)
     {
         if (count is < 1 or > MaxUnitsPerBatch)
         {
             return ProjectModelErrors.InvalidUnitCount;
         }
 
-        var highest = _units.Count == 0 ? 0 : _units.Max(u => u.Number);
-        var added = Enumerable.Range(highest + 1, count).Select(n => new SerialUnit(Id, Code, n)).ToList();
+        var added = Enumerable.Range(highestInProject + 1, count)
+            .Select(n => new SerialUnit(Id, $"{projectCode}_{n}", n, status, productionOrderId))
+            .ToList();
         _units.AddRange(added);
         UnitsRevision++;
         return added;

@@ -5,6 +5,7 @@ using Erp101.Domain.Organization;
 using Erp101.Domain.People;
 using Erp101.Infrastructure.Persistence.Converters;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Erp101.Infrastructure.Persistence.Configurations.Bom;
@@ -19,6 +20,8 @@ internal sealed class BomNodeConfiguration : IEntityTypeConfiguration<BomNode>
             t.HasCheckConstraint("ck_nodes_purchase_unit_price", "purchase_unit_price IS NULL OR purchase_unit_price >= 0"); // B8
             t.HasCheckConstraint("ck_nodes_discipline", $"discipline IN ({Texts<Discipline>()})");
             t.HasCheckConstraint("ck_nodes_unit", $"unit IN ({Texts<UnitOfMeasure>()})");
+            t.HasCheckConstraint("ck_nodes_variability", $"variability IS NULL OR variability IN ({Texts<NodeVariability>()})");
+            t.HasCheckConstraint("ck_nodes_influence_role", $"influence_role IS NULL OR influence_role IN ({Texts<InfluenceRole>()})");
             t.HasCheckConstraint("ck_nodes_decision", $"decision IS NULL OR decision IN ({Texts<SourcingDecision>()})");
         });
 
@@ -33,7 +36,15 @@ internal sealed class BomNodeConfiguration : IEntityTypeConfiguration<BomNode>
         builder.Property(n => n.Discipline).HasConversion<KebabCaseEnumConverter<Discipline>>().HasMaxLength(20);
         builder.Property(n => n.Unit).HasConversion<KebabCaseEnumConverter<UnitOfMeasure>>().HasMaxLength(10);
         builder.Property(n => n.Decision).HasConversion<KebabCaseEnumConverter<SourcingDecision>>().HasMaxLength(10);
+        builder.Property(n => n.Variability).HasConversion<KebabCaseEnumConverter<NodeVariability>>().HasMaxLength(10);
+        builder.Property(n => n.InfluenceRole).HasConversion<KebabCaseEnumConverter<InfluenceRole>>().HasMaxLength(12);
+        builder.Property(n => n.VariabilityNote).HasMaxLength(BomNode.NoteMaxLength);
+        builder.Property(n => n.Criteria).HasColumnName("variability_criteria").HasColumnType("text[]").HasConversion(
+            c => c.Select(x => KebabCase.Of(x)).ToArray(),
+            t => t.Select(x => KebabCase.Parse<VariabilityCriterion>(x)).ToList(),
+            new ValueComparer<IReadOnlyList<VariabilityCriterion>>((a, b) => a!.SequenceEqual(b!), c => c.Aggregate(0, (h, x) => HashCode.Combine(h, x)), c => c.ToList()));
         builder.Ignore(n => n.IsRoot);
+        builder.Ignore(n => n.IsVariable);
 
         builder.HasMany(n => n.Materials).WithOne().HasForeignKey(m => m.NodeId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(n => n.Materials).HasField("_materials").UsePropertyAccessMode(PropertyAccessMode.Field);

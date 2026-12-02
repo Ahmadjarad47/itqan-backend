@@ -25,8 +25,12 @@ public static class ProductionSeeder
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         var stations = DemoProduction.Workstations
-            .Select((w, index) => (w.Key, Station: Workstation.Create(w.Code, w.Name, w.Rate, DepartmentId(w.Department), WorkstationId(index + 1))))
+            .Select((w, index) => (w.Key, Station: Workstation.Create(w.Code, w.Name, w.Rate, DepartmentId(w.Department), lineId: null, id: WorkstationId(index + 1))))
             .ToDictionary(w => w.Key, w => w.Station);
+        // Spec 12: the two lines of the front end's demo. The stations are not placed under them: the company does that as its machines arrive.
+        var lines = DemoProduction.Lines.Select((l, index) => Line.Create(l.Code, l.Name, LineId(index + 1))).ToList();
+        var knownLines = await db.Lines.IgnoreQueryFilters().Select(l => l.Id).ToListAsync(cancellationToken);
+        db.Lines.AddRange(lines.Where(l => !knownLines.Contains(l.Id)));
         var existing = await db.Workstations.IgnoreQueryFilters().Select(w => w.Id).ToListAsync(cancellationToken);
         db.Workstations.AddRange(stations.Values.Where(s => !existing.Contains(s.Id)));
         await db.SaveChangesAsync(cancellationToken);
@@ -83,7 +87,11 @@ public static class ProductionSeeder
             spec.Hours,
             spec.Setup,
             spec.Run,
-            string.Empty));
+            string.Empty,
+            OperationCostMode.Hourly,
+            0,
+            spec.Ws is null ? 0 : stations[spec.Ws].RateOn(today), // L4: the operation keeps the price of its station
+            0));
 
         operation.SetInputs((spec.Components ?? [])
             .Where(c => nodes.ContainsKey(c.Code))
@@ -115,6 +123,8 @@ public static class ProductionSeeder
 
         return operation;
     }
+
+    private static Guid LineId(int index) => new($"01970000-0000-7000-8007-{0xf0000 + index:x12}");
 
     private static Guid WorkstationId(int index) => new($"01970000-0000-7000-8007-{index:x12}");
 

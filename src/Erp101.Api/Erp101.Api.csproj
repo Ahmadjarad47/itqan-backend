@@ -3,6 +3,12 @@
   <PropertyGroup>
     <UserSecretsId>erp101-api</UserSecretsId>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Endpoints\People\Auth\RemoveBlockRateLimit\RemoveBlockRateLimitRequest.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Endpoints\People\Auth\RemoveBlockRateLimit\RemoveBlockRateLimitRequest.cs" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Erp101.Application\Erp101.Application.csproj" />

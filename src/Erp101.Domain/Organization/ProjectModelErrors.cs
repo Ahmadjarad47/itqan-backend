@@ -14,6 +14,10 @@ public static class ProjectModelErrors
     public static readonly Error InvalidUnitCount = Error.Validation(
         "ProjectModel.InvalidUnitCount", $"عدد الوحدات يجب أن يكون من 1 إلى {ProjectModel.MaxUnitsPerBatch}.");
 
+    /// <summary>Spec 13.</summary>
+    public static readonly Error HasOrders = Error.Conflict(
+        "ProjectModel.HasOrders", "لا يمكن حذف الموديل: عليه أوامر إنتاج.");
+
     public static readonly Error UnitNotFound = Error.NotFound("ProjectModel.UnitNotFound", "الوحدة غير موجودة في هذا الموديل.");
 
     /// <summary>P9: a generated serial already exists (another model produced the same prefix).</summary>

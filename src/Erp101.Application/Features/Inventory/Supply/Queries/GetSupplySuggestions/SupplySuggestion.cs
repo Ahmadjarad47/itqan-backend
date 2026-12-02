@@ -15,4 +15,6 @@ public sealed record SupplySuggestion(
     StockLevel Level,
     decimal SuggestedQuantity,
     Guid? OpenRequestId,
-    string? OpenRequestNumber);
+    string? OpenRequestNumber,
+    decimal Reserved = 0,
+    decimal Available = 0);

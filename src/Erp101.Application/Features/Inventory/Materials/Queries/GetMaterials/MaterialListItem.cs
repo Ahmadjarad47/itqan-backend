@@ -21,4 +21,6 @@ public sealed record MaterialListItem(
     decimal UnitCost,
     decimal StockValue,
     StockLevel Level,
-    IReadOnlyDictionary<string, JsonElement> CustomFields);
+    IReadOnlyDictionary<string, JsonElement> CustomFields,
+    decimal Reserved = 0,
+    decimal Available = 0);

@@ -163,13 +163,14 @@ public sealed class ProgramsProjectsTests(ApiFactory factory)
         var two = await AddUnitsAsync(admin, modelId, etag, 2);
         var five = await AddUnitsAsync(admin, modelId, two.Headers.ETag!, 3);
         var model = await five.JsonAsync();
-        Assert.Equal([$"{code}-1", $"{code}-2", $"{code}-3", $"{code}-4", $"{code}-5"], Serials(model));
+        var prefix = code[..code.LastIndexOf('.')]; // spec 13, C15: the project code, then the project-wide number
+        Assert.Equal([$"{prefix}_1", $"{prefix}_2", $"{prefix}_3", $"{prefix}_4", $"{prefix}_5"], Serials(model));
 
         var fourth = model.GetProperty("units").EnumerateArray().Single(u => u.GetProperty("number").GetInt32() == 4).GetProperty("id").GetGuid();
         var removed = await SendAsync(admin, HttpMethod.Delete, $"/api/v1/models/{modelId}/units/{fourth}", five.Headers.ETag);
         var next = await AddUnitsAsync(admin, modelId, removed.Headers.ETag!, 1);
 
-        Assert.Equal([$"{code}-1", $"{code}-2", $"{code}-3", $"{code}-5", $"{code}-6"], Serials(await next.JsonAsync()));
+        Assert.Equal([$"{prefix}_1", $"{prefix}_2", $"{prefix}_3", $"{prefix}_5", $"{prefix}_6"], Serials(await next.JsonAsync()));
     }
 
     [Theory]

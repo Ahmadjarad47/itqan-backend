@@ -54,13 +54,14 @@ internal sealed class GetProjectCostingQueryHandler(IApplicationDbContext db, IU
             prices[price.MaterialId] = price.UnitCost;
         }
 
-        var rates = seesCost
-            ? await db.Workstations.AsNoTracking().ToDictionaryAsync(w => w.Id, w => w.HourlyRate, cancellationToken)
+        // Spec 12, L11: the price of each group of operations (an operation has its own machine and worker prices).
+        var groupCosts = seesCost
+            ? await db.OperationGroups.AsNoTracking().ToDictionaryAsync(g => g.Id, g => g.UnitCost, cancellationToken)
             : new Dictionary<Guid, decimal>();
 
         var root = tree.Root;
         IReadOnlyDictionary<Guid, CostLine> lines = seesCost && root is not null
-            ? CostRollup.Lines(tree, root.Id, routes, prices, rates, project.ProductionQuantity)
+            ? CostRollup.Lines(tree, root.Id, routes, prices, groupCosts, project.ProductionQuantity)
             : new Dictionary<Guid, CostLine>();
         var total = root is not null && lines.TryGetValue(root.Id, out var top) ? top.UnitCost : 0;
 
@@ -87,9 +88,13 @@ internal sealed class GetProjectCostingQueryHandler(IApplicationDbContext db, IU
                     return new RouteStepCosting(o.Id, progress, null, null, null, null);
                 }
 
-                var rate = o.WorkstationId is { } station ? rates.GetValueOrDefault(station) : 0;
-                var cost = OperationCosting.Breakdown(o, rate, prices, lot);
-                return new RouteStepCosting(o.Id, progress, Round(cost.Labour), Round(cost.Consumables), Round(cost.Subcontract), Round(cost.Total));
+                // A group is priced once: its first operation carries the group's price, the others show nothing.
+                var cost = o.GroupId is { } group
+                    ? (routes[node.Id].Where(m => m.GroupId == group).MinBy(m => m.Sequence)?.Id == o.Id
+                        ? new OperationCost(0, 0, groupCosts.GetValueOrDefault(group))
+                        : default)
+                    : OperationCosting.Breakdown(o, prices, lot);
+                return new RouteStepCosting(o.Id, progress, Round(cost.Labour), Round(cost.Consumables), Round(cost.Subcontract), Round(cost.Total), o.GroupId);
             }).ToList();
 
             result.Add(new NodeCosting(

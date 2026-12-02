@@ -15,6 +15,7 @@ internal sealed class MaterialConfiguration : IEntityTypeConfiguration<Material>
         {
             t.HasCheckConstraint("ck_materials_limits", "min_stock >= 0 AND max_stock >= 0 AND (max_stock = 0 OR max_stock >= min_stock)"); // M3
             t.HasCheckConstraint("ck_materials_margin", "margin_value >= 0");
+            t.HasCheckConstraint("ck_materials_reserved", "reserved >= 0"); // spec 13, C19
             t.HasCheckConstraint("ck_materials_unit_cost", "unit_cost >= 0");
             t.HasCheckConstraint("ck_materials_kind", $"kind IN ({Texts<MaterialKind>()})");
             t.HasCheckConstraint("ck_materials_unit", $"unit IN ({Texts<UnitOfMeasure>()})");
@@ -36,6 +37,8 @@ internal sealed class MaterialConfiguration : IEntityTypeConfiguration<Material>
         builder.Property(m => m.MaxStock).HasPrecision(18, 4);
         builder.Property(m => m.MarginValue).HasPrecision(18, 4);
         builder.Property(m => m.UnitCost).HasPrecision(18, 4);
+        builder.Property(m => m.Reserved).HasPrecision(18, 4);
+        builder.Ignore(m => m.Available);
         builder.Ignore(m => m.Stock);
         builder.Ignore(m => m.SellingPrice);
         builder.Ignore(m => m.Level);

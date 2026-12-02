@@ -20,6 +20,10 @@ internal sealed class UpdateOperationCommandValidator : AbstractValidator<Update
         RuleFor(c => c.PlannedHours).NotNegative();
         RuleFor(c => c.SetupMinutes).NotNegative();
         RuleFor(c => c.RunMinutesPerUnit).NotNegative();
+        RuleFor(c => c.CostMode!.Value).IsInEnum().When(c => c.CostMode is not null);
+        RuleFor(c => c.LumpUnitCost).NotNegative();
+        RuleFor(c => c.MachineHourlyRate).NotNegative();
+        RuleFor(c => c.WorkerHourlyRate).NotNegative();
         RuleFor(c => c.Inputs).NotNull().Must(list => list.Count <= RoutingOperation.MaxItems).WithMessage($"لا تتجاوز المدخلات {RoutingOperation.MaxItems}.");
         RuleForEach(c => c.Inputs).OperationInputs();
         RuleFor(c => c.Consumables).NotNull().Must(list => list.Count <= RoutingOperation.MaxItems).WithMessage($"لا تتجاوز المستهلكات {RoutingOperation.MaxItems}.");

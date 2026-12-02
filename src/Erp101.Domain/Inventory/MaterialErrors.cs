@@ -7,6 +7,9 @@ public static class MaterialErrors
 {
     public static readonly Error NotFound = Error.NotFound("Material.NotFound", "بطاقة المنتج غير موجودة.");
 
+    /// <summary>Spec 13, C27.</summary>
+    public static readonly Error Reserved = Error.Conflict("Material.Reserved", "لا يمكن حذف البطاقة: عليها حجز فعّال لأمر إنتاج.");
+
     /// <summary>M1.</summary>
     public static readonly Error CodeTaken = Error.Conflict("Material.CodeTaken", "توجد بطاقة منتج بهذا الرمز.");
 

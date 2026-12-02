@@ -50,12 +50,13 @@ public static class OrganizationSeeder
         var hp = Demo(db, "2", "HP-50", "مكبس هيدروليكي 50 طن HP-50", "مجموعة الفرات للصناعات المعدنية", ProgramB, 5, today.AddDays(100), ProjectStatus.Active);
         var cv = Demo(db, "3", "CV-12", "ناقل سيور معياري CV-12", "شركة العاصي للإسمنت ومواد البناء", ProgramA, 10, today.AddDays(140), ProjectStatus.Planning);
 
-        Model(db, "1", atl, "ATL-200.1", "ست فوهات — سوائل خفيفة", "", SerialUnitStatus.Testing, SerialUnitStatus.InProduction);
-        Model(db, "2", atl, "ATL-200.2", "ثماني فوهات مع غطاء آلي", "نسخة موسعة مع وحدة إغلاق أغطية", SerialUnitStatus.Planned);
-        Model(db, "3", hp, "HP-50.1", "مع ستارة أمان ضوئية", "", SerialUnitStatus.Delivered, SerialUnitStatus.InProduction, SerialUnitStatus.InProduction);
-        Model(db, "4", hp, "HP-50.2", "مع ستارة أمان ووسادة سفلية", "", SerialUnitStatus.Planned, SerialUnitStatus.Planned);
-        Model(db, "5", cv, "CV-12.1", "سرعة ثابتة", "");
-        Model(db, "6", cv, "CV-12.2", "سرعة متغيرة VFD", "");
+        // Spec 13, C15: serials run across a project's models, as <project code>_<n>.
+        var atlUnits = Model(db, "1", atl, "ATL-200", 0, "ATL-200.1", "ست فوهات — سوائل خفيفة", "", SerialUnitStatus.Testing, SerialUnitStatus.InProduction);
+        Model(db, "2", atl, "ATL-200", atlUnits, "ATL-200.2", "ثماني فوهات مع غطاء آلي", "نسخة موسعة مع وحدة إغلاق أغطية", SerialUnitStatus.Planned);
+        var hpUnits = Model(db, "3", hp, "HP-50", 0, "HP-50.1", "مع ستارة أمان ضوئية", "", SerialUnitStatus.Delivered, SerialUnitStatus.InProduction, SerialUnitStatus.InProduction);
+        Model(db, "4", hp, "HP-50", hpUnits, "HP-50.2", "مع ستارة أمان ووسادة سفلية", "", SerialUnitStatus.Planned, SerialUnitStatus.Planned);
+        Model(db, "5", cv, "CV-12", 0, "CV-12.1", "سرعة ثابتة", "");
+        Model(db, "6", cv, "CV-12", 0, "CV-12.2", "سرعة متغيرة VFD", "");
 
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -69,13 +70,15 @@ public static class OrganizationSeeder
         return project.Id;
     }
 
-    private static void Model(
-        ApplicationDbContext db, string key, Guid projectId, string code, string name, string description, params SerialUnitStatus[] units)
+    /// <summary>Returns the highest unit number of the project after this model.</summary>
+    private static int Model(
+        ApplicationDbContext db, string key, Guid projectId, string projectCode, int highest, string code, string name, string description, params SerialUnitStatus[] units)
     {
         var model = ProjectModel.Create(projectId, code, name, description, new Guid($"01970000-0000-7000-8006-00000000000{key}"));
         if (units.Length > 0)
         {
-            var added = model.AddUnits(units.Length).Value;
+            var added = model.AddUnits(units.Length, projectCode, highest).Value;
+            highest += units.Length;
             for (var i = 0; i < units.Length; i++)
             {
                 model.UpdateUnit(added[i].Id, units[i], string.Empty);
@@ -83,5 +86,6 @@ public static class OrganizationSeeder
         }
 
         db.ProjectModels.Add(model);
+        return highest;
     }
 }

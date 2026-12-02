@@ -17,7 +17,7 @@ internal sealed class GetSupplySuggestionsQueryHandler(IApplicationDbContext db)
             .Where(p => p.MaterialId != null && !p.Stages.Any(s => s.Key == PurchaseStageKey.WarehouseReceipt && s.Done));
 
         // Low and empty cards are those under their minimum: StockLevels.Of as a database filter.
-        var cards = db.Materials.AsNoTracking().Where(m => m.MinStock > 0 && m.Locations.Sum(l => l.Quantity) < m.MinStock);
+        var cards = db.Materials.AsNoTracking().Where(m => m.MinStock > 0 && m.Locations.Sum(l => l.Quantity) - m.Reserved < m.MinStock); // spec 13, C21: against what is free, not held
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var term = query.Search.Trim();
@@ -55,9 +55,11 @@ internal sealed class GetSupplySuggestionsQueryHandler(IApplicationDbContext db)
                 m.MinStock,
                 m.MaxStock,
                 m.Level,
-                Math.Max(0, Math.Round(target - m.Stock, 2)),
+                Math.Max(0, Math.Round(target - m.Available, 2)),
                 request?.Id,
-                request?.Number);
+                request?.Number,
+                m.Reserved,
+                m.Available);
         }).ToList();
 
         return new PagedList<SupplySuggestion>(items, Math.Max(query.Page.Page, 1), query.Page.Take, total);

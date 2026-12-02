@@ -32,6 +32,10 @@ internal static class BomNodeMapping
             node.CreatedAt,
             node.Version,
             CustomFields: node.CustomFields,
-            OwnerName: ownerName);
+            OwnerName: ownerName,
+            Variability: node.Variability,
+            Criteria: node.Criteria,
+            VariabilityNote: node.VariabilityNote,
+            InfluenceRole: node.InfluenceRole);
     }
 }

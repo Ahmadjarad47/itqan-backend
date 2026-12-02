@@ -62,6 +62,23 @@ public sealed class Material : AuditableEntity, ICustomizable
 
     public decimal Stock => _locations.Sum(l => l.Quantity);
 
+    /// <summary>
+    /// Spec 13, C19: the part of the stock held for production orders (their reservations not yet consumed or released). Kept in step
+    /// with the reservations by the order handlers, under a lock on this card.
+    /// </summary>
+    public decimal Reserved { get; private set; }
+
+    /// <summary>C19: what is free to be reserved or issued.</summary>
+    public decimal Available => Stock - Reserved;
+
+    /// <summary>Spec 13: moves the hold by a signed quantity. It never goes below zero.</summary>
+    public void AddReserved(decimal delta)
+    {
+        var next = Reserved + delta;
+        Reserved = Math.Max(0, next);
+        StockRevision++;
+    }
+
     /// <summary>Unit cost plus the profit margin (amount or percent).</summary>
     public decimal SellingPrice => MarginType == MarginType.Percent ? UnitCost * (1 + (MarginValue / 100)) : UnitCost + MarginValue;
 

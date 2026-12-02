@@ -4,7 +4,8 @@ namespace Erp101.Domain.Bom;
 
 /// <summary>
 /// The cost of one unit of a component, built from the bottom of the tree: what it buys and the raw materials it uses,
-/// its children times their quantities, and (when it is not bought) its routing. The tree's materials must be loaded.
+/// its children times their quantities, and (when it is not bought) its routing, which counts a group of operations once at the
+/// group's price (<c>groupCosts</c>, spec 12). The tree's materials must be loaded.
 /// </summary>
 public static class CostRollup
 {
@@ -13,9 +14,9 @@ public static class CostRollup
         Guid nodeId,
         ILookup<Guid, RoutingOperation> routes,
         IReadOnlyDictionary<Guid, decimal> materialCosts,
-        IReadOnlyDictionary<Guid, decimal> hourlyRates,
+        IReadOnlyDictionary<Guid, decimal> groupCosts,
         decimal productionQuantity) =>
-        Lines(tree, nodeId, routes, materialCosts, hourlyRates, productionQuantity)[nodeId].UnitCost;
+        Lines(tree, nodeId, routes, materialCosts, groupCosts, productionQuantity)[nodeId].UnitCost;
 
     /// <summary>The cost line of the component and of everything below it.</summary>
     public static IReadOnlyDictionary<Guid, CostLine> Lines(
@@ -23,7 +24,7 @@ public static class CostRollup
         Guid nodeId,
         ILookup<Guid, RoutingOperation> routes,
         IReadOnlyDictionary<Guid, decimal> materialCosts,
-        IReadOnlyDictionary<Guid, decimal> hourlyRates,
+        IReadOnlyDictionary<Guid, decimal> groupCosts,
         decimal productionQuantity)
     {
         var lines = new Dictionary<Guid, CostLine>();
@@ -43,8 +44,7 @@ public static class CostRollup
             var lot = productionQuantity * tree.QuantityPerEndProduct(node.Id);
             var operations = bought
                 ? 0
-                : routes[node.Id].Sum(o => OperationCosting.UnitCost(
-                    o, o.WorkstationId is { } station ? hourlyRates.GetValueOrDefault(station) : 0, materialCosts, lot));
+                : OperationCosting.RouteUnitCost(routes[node.Id], groupCosts, materialCosts, lot);
 
             var line = new CostLine(node.Id, assigned + (bought ? node.PurchaseUnitPrice ?? 0 : 0), children, operations);
             lines[node.Id] = line;

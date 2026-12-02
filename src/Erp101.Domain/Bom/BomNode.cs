@@ -82,6 +82,30 @@ public sealed class BomNode : AuditableEntity, ICustomizable
     /// <summary>Spec 10, I5.</summary>
     public void ClearImage() => ImageId = null;
 
+    /// <summary>Spec 13: fixed, variable, or null while nobody classified it.</summary>
+    public NodeVariability? Variability { get; private set; }
+
+    /// <summary>Why it is fixed or variable.</summary>
+    public IReadOnlyList<VariabilityCriterion> Criteria { get; private set; } = [];
+
+    public string VariabilityNote { get; private set; } = string.Empty;
+
+    /// <summary>C4: one role only.</summary>
+    public InfluenceRole? InfluenceRole { get; private set; }
+
+    public const int NoteMaxLength = 500;
+
+    /// <summary>Spec 13: sets the classification. The checks that need other rows (C2, C4) are the handler's.</summary>
+    public void Classify(NodeVariability? variability, IEnumerable<VariabilityCriterion> criteria, string note, InfluenceRole? role)
+    {
+        Variability = variability;
+        Criteria = [.. criteria.Distinct().Order()];
+        VariabilityNote = note.Trim();
+        InfluenceRole = role;
+    }
+
+    public bool IsVariable => Variability == NodeVariability.Variable;
+
     public bool IsRoot => ParentId is null;
 
     /// <summary>

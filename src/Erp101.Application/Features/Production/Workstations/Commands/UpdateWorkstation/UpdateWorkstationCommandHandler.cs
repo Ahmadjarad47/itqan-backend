@@ -7,12 +7,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Production.Workstations.Commands.UpdateWorkstation;
 
-internal sealed class UpdateWorkstationCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork)
+internal sealed class UpdateWorkstationCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, TimeProvider time)
     : ICommandHandler<UpdateWorkstationCommand, WorkstationResponse>
 {
     public async ValueTask<Result<WorkstationResponse>> Handle(UpdateWorkstationCommand command, CancellationToken cancellationToken)
     {
-        var workstation = await db.Workstations.SingleOrDefaultAsync(w => w.Id == command.Id, cancellationToken);
+        var workstation = await db.Workstations.Include(w => w.Rates).SingleOrDefaultAsync(w => w.Id == command.Id, cancellationToken);
         if (workstation is null)
         {
             return WorkstationErrors.NotFound;
@@ -24,14 +24,14 @@ internal sealed class UpdateWorkstationCommandHandler(IApplicationDbContext db, 
         }
 
         var code = command.Code.Trim();
-        var check = await WorkstationChecks.CanSaveAsync(db, code, command.DepartmentId, workstation.Id, cancellationToken);
+        var check = await WorkstationChecks.CanSaveAsync(db, code, command.DepartmentId, command.LineId, workstation.Id, cancellationToken);
         if (check.IsFailure)
         {
             return check.Error;
         }
 
-        workstation.Update(code, command.Name, command.HourlyRate, command.DepartmentId);
+        workstation.Update(code, command.Name, command.DepartmentId, command.LineId);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return workstation.ToResponse();
+        return workstation.ToResponse(DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime));
     }
 }

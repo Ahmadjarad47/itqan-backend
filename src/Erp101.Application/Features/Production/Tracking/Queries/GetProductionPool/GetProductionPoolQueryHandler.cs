@@ -55,7 +55,7 @@ internal sealed class GetProductionPoolQueryHandler(IApplicationDbContext db, Ti
         var trees = (await db.BomNodes.AsNoTracking().Where(n => projectIds.Contains(n.ProjectId)).ToListAsync(cancellationToken))
             .GroupBy(n => n.ProjectId)
             .ToDictionary(g => g.Key, g => new BomTree(g));
-        var rates = await db.Workstations.AsNoTracking().ToDictionaryAsync(w => w.Id, w => w.HourlyRate, cancellationToken);
+        var groupCosts = await db.OperationGroups.AsNoTracking().ToDictionaryAsync(g => g.Id, g => g.UnitCost, cancellationToken);
         var consumed = page.SelectMany(n => routes[n.Id]).SelectMany(o => o.Consumables.Select(c => c.MaterialId)).Distinct().ToList();
         var materialCosts = await db.Materials.AsNoTracking().Where(m => consumed.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id, m => m.UnitCost, cancellationToken);
@@ -82,8 +82,7 @@ internal sealed class GetProductionPoolQueryHandler(IApplicationDbContext db, Ti
                 Routing.StateOf(route, today),
                 lot,
                 node.Discipline,
-                Math.Round(route.Sum(o => OperationCosting.UnitCost(
-                    o, o.WorkstationId is { } station ? rates.GetValueOrDefault(station) : 0, materialCosts, lot)), 2));
+                Math.Round(OperationCosting.RouteUnitCost(route, groupCosts, materialCosts, lot), 2));
         }).ToList();
 
         var totals = new PoolTotals(

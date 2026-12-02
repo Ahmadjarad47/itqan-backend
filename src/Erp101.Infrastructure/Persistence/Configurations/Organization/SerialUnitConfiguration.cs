@@ -20,6 +20,7 @@ internal sealed class SerialUnitConfiguration : IEntityTypeConfiguration<SerialU
         builder.Property(u => u.Note).HasMaxLength(SerialUnit.NoteMaxLength);
         builder.Property(u => u.Status).HasConversion<KebabCaseEnumConverter<SerialUnitStatus>>().HasMaxLength(20);
 
+        builder.HasIndex(u => u.ProductionOrderId);
         builder.HasIndex(u => u.Serial).IsUnique(); // P9
         builder.HasIndex(u => new { u.ModelId, u.Number }).IsUnique(); // P8
     }

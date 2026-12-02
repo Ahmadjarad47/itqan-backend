@@ -21,4 +21,8 @@ public sealed record UpdateOperationRequest(
     decimal RunMinutesPerUnit,
     string? Instructions,
     IReadOnlyList<OperationInputData>? Inputs,
-    IReadOnlyList<OperationConsumableData>? Consumables);
+    IReadOnlyList<OperationConsumableData>? Consumables,
+    OperationCostMode? CostMode = null,
+    decimal? LumpUnitCost = null,
+    decimal? MachineHourlyRate = null,
+    decimal? WorkerHourlyRate = null);

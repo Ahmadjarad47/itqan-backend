@@ -4,4 +4,7 @@ namespace Erp101.Api.Endpoints.Bom;
 internal static class BomTags
 {
     public const string Nodes = "شجرة المنتج";
+
+    /// <summary>Spec 13.</summary>
+    public const string Versioning = "الإصدارات والمواءمة";
 }

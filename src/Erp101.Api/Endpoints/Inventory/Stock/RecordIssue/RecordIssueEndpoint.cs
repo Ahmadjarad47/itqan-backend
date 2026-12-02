@@ -11,7 +11,8 @@ internal sealed class RecordIssueEndpoint : IEndpoint
         app.MapPost("stock/issues", async (RecordIssueRequest r, ISender sender, CancellationToken ct) =>
             {
                 var command = new RecordIssueCommand(
-                    r.MaterialId, r.Type, r.WarehouseId, r.ShelfId, r.Quantity, r.Date, r.Reference, r.DocumentNo ?? string.Empty, r.SellPrice);
+                    r.MaterialId, r.Type, r.WarehouseId, r.ShelfId, r.Quantity, r.Date, r.Reference, r.DocumentNo ?? string.Empty, r.SellPrice,
+                    r.ProductionOrderId);
                 return (await sender.Send(command, ct)).ToHttpResult();
             })
             .RequireAuthorization(Permissions.InventoryManage)

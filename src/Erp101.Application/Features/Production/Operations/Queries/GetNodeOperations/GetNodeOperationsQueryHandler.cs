@@ -1,6 +1,8 @@
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
+using Erp101.Application.Features.Production.OperationGroups.Common;
 using Erp101.Application.Features.Production.Operations.Common;
+using Microsoft.EntityFrameworkCore;
 using Erp101.Domain.Bom;
 using Erp101.Domain.Common;
 using Erp101.Domain.Production;
@@ -18,6 +20,7 @@ internal sealed class GetNodeOperationsQueryHandler(IApplicationDbContext db, Ti
         }
 
         var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        var groups = await db.OperationGroups.AsNoTracking().Where(g => g.NodeId == query.NodeId).OrderBy(g => g.Id).ToListAsync(cancellationToken);
         return new NodeRouteResponse(
             route.Node.Id,
             route.Node.Code,
@@ -27,6 +30,7 @@ internal sealed class GetNodeOperationsQueryHandler(IApplicationDbContext db, Ti
             route.Route.Sum(o => o.PlannedHours),
             Routing.Progress([.. route.Route]),
             Routing.StateOf([.. route.Route], today),
-            [.. route.Route.Select(o => o.ToResponse(route.LotSize))]);
+            [.. route.Route.Select(o => o.ToResponse(route.LotSize))],
+            [.. groups.Select(g => g.ToResponse(route.Route))]);
     }
 }

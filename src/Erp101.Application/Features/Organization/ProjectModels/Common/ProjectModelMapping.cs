@@ -10,6 +10,6 @@ internal static class ProjectModelMapping
         model.Code,
         model.Name,
         model.Description,
-        [.. model.Units.OrderBy(u => u.Number).Select(u => new SerialUnitResponse(u.Id, u.Serial, u.Number, u.Status, u.Note))],
+        [.. model.Units.OrderBy(u => u.Number).Select(u => new SerialUnitResponse(u.Id, u.Serial, u.Number, u.Status, u.Note, u.ProductionOrderId))],
         model.Version);
 }

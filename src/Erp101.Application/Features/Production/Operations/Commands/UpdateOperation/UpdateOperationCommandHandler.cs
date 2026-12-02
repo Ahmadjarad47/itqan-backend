@@ -6,7 +6,7 @@ using Erp101.Domain.Production;
 
 namespace Erp101.Application.Features.Production.Operations.Commands.UpdateOperation;
 
-internal sealed class UpdateOperationCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork)
+internal sealed class UpdateOperationCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, TimeProvider time)
     : ICommandHandler<UpdateOperationCommand, OperationResponse>
 {
     public async ValueTask<Result<OperationResponse>> Handle(UpdateOperationCommand command, CancellationToken cancellationToken)
@@ -22,6 +22,15 @@ internal sealed class UpdateOperationCommandHandler(IApplicationDbContext db, IU
             return Error.StaleVersion;
         }
 
+        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        var onFloor = command.Location == OperationLocation.Internal;
+        var mode = onFloor ? command.CostMode ?? operation.CostMode : OperationCostMode.Hourly;
+        if (mode == OperationCostMode.Lump && command.LumpUnitCost is null && operation.CostMode != OperationCostMode.Lump)
+        {
+            return OperationErrors.LumpCostRequired; // L7b
+        }
+
+        var machineRate = await OperationRates.MachineRateAsync(db, command.Location, command.WorkstationId, command.MachineHourlyRate, operation, today, cancellationToken);
         var plan = new OperationPlan(
             command.Sequence,
             command.Name,
@@ -37,7 +46,11 @@ internal sealed class UpdateOperationCommandHandler(IApplicationDbContext db, IU
             command.PlannedHours,
             command.SetupMinutes,
             command.RunMinutesPerUnit,
-            command.Instructions);
+            command.Instructions,
+            mode,
+            mode == OperationCostMode.Lump ? command.LumpUnitCost ?? operation.LumpUnitCost : 0,
+            machineRate,
+            onFloor ? command.WorkerHourlyRate ?? operation.WorkerHourlyRate : 0);
 
         var check = await OperationChecks.CanSaveAsync(db, route, plan, command.Inputs, operation.Id, cancellationToken);
         if (check.IsFailure)
@@ -52,6 +65,11 @@ internal sealed class UpdateOperationCommandHandler(IApplicationDbContext db, IU
         }
 
         operation.UpdatePlan(plan);
+        if (Erp101.Domain.Production.OperationGroups.FirstBroken(route.Route) is not null)
+        {
+            return OperationGroupErrors.WouldBreak; // L12: nothing is saved, the tracked change is dropped with the request
+        }
+
         if (!SameInputs(operation, command.Inputs))
         {
             operation.SetInputs(command.Inputs.Select(i => (i.Kind, i.RefId, i.Quantity)));

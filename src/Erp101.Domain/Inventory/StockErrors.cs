@@ -5,6 +5,10 @@ namespace Erp101.Domain.Inventory;
 /// <summary>Rule numbers refer to docs/modules/05-warehouses.md §4.</summary>
 public static class StockErrors
 {
+    /// <summary>Spec 13, C23: the rest of the stock is held for production orders.</summary>
+    public static Error Reserved(decimal available) => Error.Failure(
+        "Stock.Reserved", $"جزء من الرصيد محجوز لأوامر الإنتاج: المتاح للصرف {available:0.####} فقط.");
+
     /// <summary>S2.</summary>
     public static Error Insufficient(decimal available) => Error.Failure(
         "Stock.Insufficient", $"الرصيد غير كافٍ: المتاح {available:0.####} فقط.");

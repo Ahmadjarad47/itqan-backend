@@ -15,6 +15,36 @@ internal static class RoutingCleanup
     {
         var operations = await db.Operations.Include(o => o.Inputs).Where(o => nodeIds.Contains(o.NodeId)).ToListAsync(cancellationToken);
         await RemoveAsync(db, operations, nodeIds, cancellationToken);
+        db.OperationGroups.RemoveRange(await db.OperationGroups.Where(g => nodeIds.Contains(g.NodeId)).ToListAsync(cancellationToken)); // spec 12
+    }
+
+    /// <summary>
+    /// Spec 12, L13: a group that loses a member and is left with one operation is dissolved (that operation is priced alone again).
+    /// Call it with the operation being removed, before saving.
+    /// </summary>
+    public static async Task DissolveSmallGroupAsync(IApplicationDbContext db, RoutingOperation removed, CancellationToken cancellationToken)
+    {
+        if (removed.GroupId is not { } groupId)
+        {
+            return;
+        }
+
+        var rest = await db.Operations.Where(o => o.GroupId == groupId && o.Id != removed.Id).ToListAsync(cancellationToken);
+        if (rest.Count >= 2)
+        {
+            return;
+        }
+
+        foreach (var operation in rest)
+        {
+            operation.SetGroup(null);
+        }
+
+        var group = await db.OperationGroups.SingleOrDefaultAsync(g => g.Id == groupId, cancellationToken);
+        if (group is not null)
+        {
+            db.OperationGroups.Remove(group);
+        }
     }
 
     public static async Task RemoveAsync(

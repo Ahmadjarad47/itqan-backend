@@ -18,6 +18,10 @@ internal sealed class CreateOperationCommandValidator : AbstractValidator<Create
         RuleFor(c => c.PlannedHours).NotNegative();
         RuleFor(c => c.SetupMinutes).NotNegative();
         RuleFor(c => c.RunMinutesPerUnit).NotNegative();
+        RuleFor(c => c.CostMode!.Value).IsInEnum().When(c => c.CostMode is not null);
+        RuleFor(c => c.LumpUnitCost).NotNegative();
+        RuleFor(c => c.MachineHourlyRate).NotNegative();
+        RuleFor(c => c.WorkerHourlyRate).NotNegative();
         RuleFor(c => c.Inputs).Must(list => list is null || list.Count <= Domain.Production.RoutingOperation.MaxItems).WithMessage("عدد المدخلات كبير.");
         RuleForEach(c => c.Inputs).OperationInputs();
     }

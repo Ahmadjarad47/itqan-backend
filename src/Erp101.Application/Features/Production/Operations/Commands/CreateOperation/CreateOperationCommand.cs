@@ -25,4 +25,8 @@ public sealed record CreateOperationCommand(
     decimal? SetupMinutes,
     decimal? RunMinutesPerUnit,
     string? Instructions,
-    IReadOnlyList<OperationInputData>? Inputs) : ICommand<OperationResponse>;
+    IReadOnlyList<OperationInputData>? Inputs,
+    OperationCostMode? CostMode = null,
+    decimal? LumpUnitCost = null,
+    decimal? MachineHourlyRate = null,
+    decimal? WorkerHourlyRate = null) : ICommand<OperationResponse>;

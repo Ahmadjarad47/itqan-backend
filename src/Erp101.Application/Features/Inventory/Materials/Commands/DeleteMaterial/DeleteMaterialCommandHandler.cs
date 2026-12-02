@@ -31,6 +31,12 @@ internal sealed class DeleteMaterialCommandHandler(IApplicationDbContext db, IUn
             return Error.StaleVersion;
         }
 
+        if (material.Reserved > 0 || await db.ProductionOrders.AnyAsync(
+                o => o.Status != ProductionOrderStatus.Cancelled && o.Reservations.Any(r => r.MaterialId == material.Id), cancellationToken))
+        {
+            return MaterialErrors.Reserved; // spec 13, C27
+        }
+
         if (await db.StockMovements.AnyAsync(m => m.MaterialId == material.Id, cancellationToken))
         {
             return MaterialErrors.HasMovements; // M5
