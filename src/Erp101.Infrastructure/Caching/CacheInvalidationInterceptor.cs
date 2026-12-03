@@ -1,6 +1,10 @@
 using Erp101.Application.Abstractions.Caching;
+using Erp101.Domain.Bom;
 using Erp101.Domain.Inventory;
+using Erp101.Domain.Organization;
 using Erp101.Domain.Procurement;
+using Erp101.Domain.Production;
+using Erp101.Domain.Tasks;
 using Erp101.Infrastructure.Persistence.Interceptors;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -20,8 +24,7 @@ internal sealed class CacheInvalidationInterceptor(IVersionedCache cache, ILogge
     protected override IEnumerable<string> Collect(DbContext context) =>
         context.ChangeTracker.Entries()
             .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
-            .Select(entry => AreaOf(entry.Metadata.ClrType))
-            .OfType<string>()
+            .SelectMany(entry => AreasOf(entry.Metadata.ClrType))
             .Distinct();
 
     protected override async Task RunAsync(DbContext context, IReadOnlyList<string> work, CancellationToken cancellationToken)
@@ -40,9 +43,32 @@ internal sealed class CacheInvalidationInterceptor(IVersionedCache cache, ILogge
         }
     }
 
-    private static string? AreaOf(Type entity) =>
-        entity == typeof(PurchaseRequest) || entity == typeof(SupplierContact) || entity == typeof(SupplierQuote)
-            || entity == typeof(PurchaseAward) ? CacheAreas.Purchases
-        : entity.Namespace == InventoryNamespace ? CacheAreas.Inventory
-        : null;
+    private static IEnumerable<string> AreasOf(Type entity)
+    {
+        if (entity == typeof(PurchaseRequest) || entity == typeof(PurchaseStage) || entity == typeof(SupplierContact)
+            || entity == typeof(SupplierQuote) || entity == typeof(PurchaseAward))
+        {
+            yield return CacheAreas.Purchases;
+        }
+        else if (entity.Namespace == InventoryNamespace)
+        {
+            yield return CacheAreas.Inventory;
+        }
+        else if (entity == typeof(Project) || entity == typeof(BomNode))
+        {
+            yield return CacheAreas.Organization;
+            if (entity == typeof(BomNode))
+            {
+                yield return CacheAreas.Production; // operation rows show their node's name
+            }
+        }
+        else if (entity == typeof(RoutingOperation))
+        {
+            yield return CacheAreas.Production;
+        }
+        else if (entity == typeof(WorkTask) || entity == typeof(TaskEvent) || entity == typeof(TaskProgressEntry))
+        {
+            yield return CacheAreas.Tasks;
+        }
+    }
 }

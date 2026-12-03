@@ -13,7 +13,7 @@ internal sealed class GetDashboardEndpoint : IEndpoint
             .RequireAuthorization(Permissions.DashboardView)
             .RequireRateLimiting(RateLimits.Heavy)
             .WithTags(OverviewTags.Dashboard)
-            .WithSummary("لوحة القيادة")
+            .WithSummary("لوحة القيادة (قديمة: استخدم dashboard/analytics)")
             .WithDescription("أرقام محسوبة على كل البيانات: المشاريع، مكونات الشجرة وقرار التصنيع/الشراء، طلبات الشراء ومراحلها، "
                 + "العمليات (الجارية والمتأخرة وأقرب سبع)، والمهام. القسم الذي لا يملك المستخدم صلاحيته يرجع null وليس صفراً.");
 }
