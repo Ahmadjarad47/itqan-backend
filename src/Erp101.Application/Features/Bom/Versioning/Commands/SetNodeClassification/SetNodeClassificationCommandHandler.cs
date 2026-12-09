@@ -26,9 +26,12 @@ internal sealed class SetNodeClassificationCommandHandler(IApplicationDbContext 
             return Error.StaleVersion;
         }
 
-        if (command.InfluenceRole != node.InfluenceRole && versioning.ImpactsOf(node.Id).Any())
+        // C4: the role may change (influencer to both, both to affected, ...) as long as every relation the node has still fits it.
+        var canInfluence = command.InfluenceRole is InfluenceRole.Influencer or InfluenceRole.Both;
+        var canBeAffected = command.InfluenceRole is InfluenceRole.Affected or InfluenceRole.Both;
+        if (versioning.Impacts.Exists(i => (i.InfluencerNodeId == node.Id && !canInfluence) || (i.AffectedNodeId == node.Id && !canBeAffected)))
         {
-            return VersioningErrors.HasImpacts; // C4
+            return VersioningErrors.HasImpacts;
         }
 
         var wasVariable = node.IsVariable;

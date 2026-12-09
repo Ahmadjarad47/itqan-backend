@@ -13,13 +13,13 @@ public static class VersioningErrors
     public static readonly Error HasVersions = Error.Conflict(
         "BomNode.HasVersions", "لا يمكن تحويل المكوّن إلى ثابت وله أكثر من إصدار فعّال أو إصدار مستعمل.");
 
-    /// <summary>C4.</summary>
+    /// <summary>C4: the new role does not fit a relation the node already has.</summary>
     public static readonly Error HasImpacts = Error.Conflict(
-        "BomNode.HasImpacts", "لا يمكن تغيير دور المكوّن وله علاقات تأثير. احذف علاقاته أولاً.");
+        "BomNode.HasImpacts", "الدور الجديد بيتعارض مع علاقات التأثير الحالية للمكوّن. احذف العلاقات المتعارضة أولاً.");
 
     /// <summary>The role is needed before a relation can be made (C4).</summary>
     public static readonly Error NoRole = Error.Failure(
-        "BomNode.NoRole", "حدّد دور المكوّن (مؤثر أو متأثر) أولاً.");
+        "BomNode.NoRole", "حدّد دور المكوّن (مؤثر أو متأثر أو الاثنين) أولاً.");
 
     public static readonly Error VersionNotFound = Error.NotFound("NodeVersion.NotFound", "الإصدار غير موجود.");
 
@@ -36,7 +36,11 @@ public static class VersioningErrors
 
     /// <summary>C4.</summary>
     public static readonly Error InvalidRoles = Error.Failure(
-        "NodeImpact.InvalidRoles", "العلاقة تكون من مكوّن مؤثر إلى مكوّن متأثر، وبنفس المشروع.");
+        "NodeImpact.InvalidRoles", "العلاقة تكون من مكوّن مؤثر (أو مؤثر ومتأثر) إلى مكوّن متأثر (أو مؤثر ومتأثر)، وبنفس المشروع.");
+
+    /// <summary>C4: a component that is both can sit in a chain, but the chain may not come back to where it started.</summary>
+    public static readonly Error Cycle = Error.Failure(
+        "NodeImpact.Cycle", "هذه العلاقة بتعمل حلقة: المتأثر بيأثر (مباشرة أو عبر غيره) على المؤثر.");
 
     public static readonly Error ImpactExists = Error.Conflict("NodeImpact.Exists", "علاقة التأثير بين هذين المكوّنين موجودة.");
 

@@ -189,7 +189,7 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_nodes_discipline", "discipline IN ('mechanical', 'electrical', 'electronic', 'pneumatic', 'hydraulic', 'software', 'other')");
 
-                            t.HasCheckConstraint("ck_nodes_influence_role", "influence_role IS NULL OR influence_role IN ('influencer', 'affected')");
+                            t.HasCheckConstraint("ck_nodes_influence_role", "influence_role IS NULL OR influence_role IN ('influencer', 'affected', 'both')");
 
                             t.HasCheckConstraint("ck_nodes_purchase_unit_price", "purchase_unit_price IS NULL OR purchase_unit_price >= 0");
 

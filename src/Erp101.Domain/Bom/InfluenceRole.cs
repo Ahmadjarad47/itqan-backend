@@ -1,8 +1,12 @@
 namespace Erp101.Domain.Bom;
 
-/// <summary>Spec 13, C4: a component has one role only. It either drives the choice of others or is driven by them.</summary>
+/// <summary>
+/// Spec 13, C4: whether a component drives the choice of others, is driven by them, or both at once (the camera is affected by the
+/// sensor and drives the mount).
+/// </summary>
 public enum InfluenceRole
 {
     Influencer = 0,
     Affected = 1,
+    Both = 2,
 }

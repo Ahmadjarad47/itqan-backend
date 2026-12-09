@@ -53,6 +53,30 @@ internal sealed class ProjectVersioning
     public IEnumerable<NodeImpact> ImpactsOf(Guid nodeId) =>
         Impacts.Where(i => i.InfluencerNodeId == nodeId || i.AffectedNodeId == nodeId);
 
+    /// <summary>C4: whether <paramref name="from"/> drives <paramref name="to"/>, directly or through a chain of relations.</summary>
+    public bool Drives(Guid from, Guid to)
+    {
+        var seen = new HashSet<Guid> { from };
+        var queue = new Queue<Guid>([from]);
+        while (queue.TryDequeue(out var current))
+        {
+            foreach (var next in Impacts.Where(i => i.InfluencerNodeId == current).Select(i => i.AffectedNodeId))
+            {
+                if (next == to)
+                {
+                    return true;
+                }
+
+                if (seen.Add(next))
+                {
+                    queue.Enqueue(next);
+                }
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>The version a new row of the node gets: after the highest ever used (C1).</summary>
     public int NextNumber(Guid nodeId) => Versions.Where(v => v.NodeId == nodeId).Select(v => v.Number).DefaultIfEmpty(0).Max() + 1;
 

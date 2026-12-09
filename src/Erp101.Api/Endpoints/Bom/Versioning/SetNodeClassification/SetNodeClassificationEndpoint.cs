@@ -23,7 +23,8 @@ internal sealed class SetNodeClassificationEndpoint : IEndpoint
             .WithTags(BomTags.Versioning)
             .WithSummary("تصنيف المكوّن: ثابت أو متغير، ودوره (If-Match)")
             .WithDescription("variability: fixed | variable | null. criteria: market-availability | development | manufacturability | supply | other. "
-                + "influenceRole: influencer | affected | null (دور واحد، وما بيتغيّر وللمكوّن علاقات تأثير: 409). "
+                + "influenceRole: influencer | affected | both | null (both = مؤثر ومتأثر بنفس الوقت). "
+                + "تغيير الدور لدور ما بيناسب علاقة موجودة للمكوّن (مثلاً both ← affected وهو مؤثر بعلاقة): 409 BomNode.HasImpacts. "
                 + "المكوّن اللي بيصير متغير بيطلع له الإصدار v1 تلقائياً، وإذا هو مرتبط بمكوّنات متغيرة لازم compatibility "
                 + "= [{ nodeId, versionIds[] }] بتبيّن v1 بيتوافق مع أي من إصداراتها (وإلا 422 Compatibility.Incomplete). "
                 + "الرجوع لثابت مع أكتر من إصدار فعّال أو إصدار مستعمل: 409.");

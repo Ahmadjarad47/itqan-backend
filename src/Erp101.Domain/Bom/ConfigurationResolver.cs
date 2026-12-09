@@ -59,12 +59,20 @@ public static class ConfigurationResolver
         var variable = nodes.Where(n => n.IsVariable && active[n.Id].Any()).OrderBy(n => n.Code, StringComparer.Ordinal).ToList();
         var variableIds = variable.Select(n => n.Id).ToHashSet();
         var done = new Dictionary<Guid, ResolvedComponent>();
+        var visiting = new HashSet<Guid>();
 
+        // A component that is both influencer and affected (C4) sits in the middle of a chain: it waits for its own influencers and then
+        // drives the next ones. Relations never form a loop (NodeImpact.Cycle); should one slip in, the loop just waits instead of recursing.
         ResolvedComponent Of(Guid nodeId)
         {
             if (done.TryGetValue(nodeId, out var known))
             {
                 return known;
+            }
+
+            if (!visiting.Add(nodeId))
+            {
+                return new ResolvedComponent(nodeId, ResolutionStatus.Waiting, [], null, false, []);
             }
 
             var own = active[nodeId].ToList();

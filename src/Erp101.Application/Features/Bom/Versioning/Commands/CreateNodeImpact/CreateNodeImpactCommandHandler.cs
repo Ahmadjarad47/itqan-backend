@@ -19,8 +19,8 @@ internal sealed class CreateNodeImpactCommandHandler(IApplicationDbContext db, I
         }
 
         var versioning = await ProjectVersioning.LoadAsync(db, command.ProjectId, cancellationToken);
-        if (versioning.Node(command.InfluencerNodeId) is not { InfluenceRole: InfluenceRole.Influencer }
-            || versioning.Node(command.AffectedNodeId) is not { InfluenceRole: InfluenceRole.Affected })
+        if (versioning.Node(command.InfluencerNodeId) is not { CanInfluence: true }
+            || versioning.Node(command.AffectedNodeId) is not { CanBeAffected: true })
         {
             return VersioningErrors.InvalidRoles; // C4
         }
@@ -28,6 +28,11 @@ internal sealed class CreateNodeImpactCommandHandler(IApplicationDbContext db, I
         if (versioning.Impacts.Exists(i => i.InfluencerNodeId == command.InfluencerNodeId && i.AffectedNodeId == command.AffectedNodeId))
         {
             return VersioningErrors.ImpactExists;
+        }
+
+        if (versioning.Drives(command.AffectedNodeId, command.InfluencerNodeId))
+        {
+            return VersioningErrors.Cycle; // C4: a node that is both may sit in a chain, never in a loop
         }
 
         var impact = NodeImpact.Create(command.ProjectId, command.InfluencerNodeId, command.AffectedNodeId, command.Description);

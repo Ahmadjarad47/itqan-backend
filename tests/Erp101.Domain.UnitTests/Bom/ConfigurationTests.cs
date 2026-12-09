@@ -196,4 +196,62 @@ public sealed class ConfigurationTests
         Assert.Equal(ResolutionStatus.Selected, only.Status);
         Assert.Equal(versions[1].Id, only.Selected);
     }
+
+    // ----- a component that is both influencer and affected (C4)
+
+    [Fact]
+    public void A_node_that_is_both_is_driven_by_its_influencer_and_then_drives_the_next_one_C4()
+    {
+        var sensor = Node("SEN", InfluenceRole.Influencer);
+        var camera = Node("CAM", InfluenceRole.Both);
+        var mount = Node("MNT", InfluenceRole.Affected);
+        NodeVersion[] sensorVersions = [Version(sensor, 1), Version(sensor, 2)];
+        NodeVersion[] cameraVersions = [Version(camera, 1), Version(camera, 2)];
+        NodeVersion[] mountVersions = [Version(mount, 1), Version(mount, 2)];
+        (Guid, Guid)[] links =
+        [
+            (sensorVersions[0].Id, cameraVersions[0].Id), (sensorVersions[1].Id, cameraVersions[1].Id),
+            (cameraVersions[0].Id, mountVersions[0].Id), (cameraVersions[1].Id, mountVersions[1].Id),
+        ];
+        NodeVersion[] all = [.. sensorVersions, .. cameraVersions, .. mountVersions];
+        NodeImpact[] impacts = [Impact(sensor, camera), Impact(camera, mount)];
+
+        var waiting = ConfigurationResolver.Resolve([sensor, camera, mount], all, impacts, links, new Dictionary<Guid, Guid>());
+        Assert.Equal(ResolutionStatus.Waiting, waiting.Components.Single(c => c.NodeId == camera.Id).Status);
+        Assert.Equal(ResolutionStatus.Waiting, waiting.Components.Single(c => c.NodeId == mount.Id).Status);
+
+        var resolved = ConfigurationResolver.Resolve(
+            [sensor, camera, mount], all, impacts, links, new Dictionary<Guid, Guid> { [sensor.Id] = sensorVersions[1].Id });
+
+        Assert.True(resolved.Complete);
+        Assert.Equal(cameraVersions[1].Id, resolved.Components.Single(c => c.NodeId == camera.Id).Selected);
+        Assert.Equal(mountVersions[1].Id, resolved.Components.Single(c => c.NodeId == mount.Id).Selected);
+        Assert.True(resolved.Components.Single(c => c.NodeId == mount.Id).Automatic);
+    }
+
+    [Fact]
+    public void A_loop_that_slipped_into_the_data_waits_instead_of_recursing_forever_C4()
+    {
+        var a = Node("A", InfluenceRole.Both);
+        var b = Node("B", InfluenceRole.Both);
+        NodeVersion[] versions = [Version(a, 1), Version(b, 1)];
+
+        var result = ConfigurationResolver.Resolve(
+            [a, b], versions, [Impact(a, b), Impact(b, a)], [(versions[0].Id, versions[1].Id), (versions[1].Id, versions[0].Id)],
+            new Dictionary<Guid, Guid>());
+
+        Assert.All(result.Components, c => Assert.Equal(ResolutionStatus.Waiting, c.Status));
+    }
+
+    [Theory]
+    [InlineData(InfluenceRole.Influencer, true, false)]
+    [InlineData(InfluenceRole.Affected, false, true)]
+    [InlineData(InfluenceRole.Both, true, true)]
+    public void The_role_says_which_end_of_a_relation_the_node_can_be_C4(InfluenceRole role, bool influences, bool affected)
+    {
+        var node = Node("N", role);
+
+        Assert.Equal(influences, node.CanInfluence);
+        Assert.Equal(affected, node.CanBeAffected);
+    }
 }

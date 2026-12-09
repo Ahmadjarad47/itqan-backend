@@ -90,8 +90,14 @@ public sealed class BomNode : AuditableEntity, ICustomizable
 
     public string VariabilityNote { get; private set; } = string.Empty;
 
-    /// <summary>C4: one role only.</summary>
+    /// <summary>C4: influencer, affected, or both.</summary>
     public InfluenceRole? InfluenceRole { get; private set; }
+
+    /// <summary>C4: the node can be the influencer end of a relation.</summary>
+    public bool CanInfluence => InfluenceRole is Bom.InfluenceRole.Influencer or Bom.InfluenceRole.Both;
+
+    /// <summary>C4: the node can be the affected end of a relation.</summary>
+    public bool CanBeAffected => InfluenceRole is Bom.InfluenceRole.Affected or Bom.InfluenceRole.Both;
 
     public const int NoteMaxLength = 500;
 

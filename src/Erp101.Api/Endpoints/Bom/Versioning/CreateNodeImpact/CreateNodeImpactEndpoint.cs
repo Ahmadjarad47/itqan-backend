@@ -14,7 +14,8 @@ internal sealed class CreateNodeImpactEndpoint : IEndpoint
             .RequireAuthorization(Permissions.BomEdit)
             .WithTags(BomTags.Versioning)
             .WithSummary("علاقة تأثير: مؤثر ← متأثر")
-            .WithDescription("المؤثر لازم دوره influencer والمتأثر affected وبنفس المشروع (422 NodeImpact.InvalidRoles)، والوصف إجباري. "
+            .WithDescription("المؤثر لازم دوره influencer أو both والمتأثر affected أو both وبنفس المشروع (422 NodeImpact.InvalidRoles)، والوصف إجباري. "
+                + "العلاقة اللي بتعمل حلقة (المتأثر بيأثر مباشرة أو عبر سلسلة على المؤثر): 422 NodeImpact.Cycle. "
                 + "إذا الاتنين متغيرين لازم pairs = [{ influencerVersionId, affectedVersionId }] بتغطي كل إصدار فعّال بالطرفين "
                 + "(422 Compatibility.Incomplete بأسماء الناقص).");
 }

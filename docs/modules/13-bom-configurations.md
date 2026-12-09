@@ -12,7 +12,7 @@
 ## 2. تغييرات الجداول
 | الجدول | الأعمدة | القيود |
 |---|---|---|
-| `bom.nodes` | `variability` (`fixed`/`variable`/null)، `variability_criteria text[]`، `variability_note`، `influence_role` (`influencer`/`affected`/null) | القديم `null` |
+| `bom.nodes` | `variability` (`fixed`/`variable`/null)، `variability_criteria text[]`، `variability_note`، `influence_role` (`influencer`/`affected`/`both`/null) | القديم `null` |
 | `bom.node_versions` (جديد) | `id`، `node_id`، `number`، `description`، `material_id` اختياري، `retired bool` | (`node_id`,`number`) فريد |
 | `bom.node_impacts` (جديد) | `id`، `influencer_node_id`، `affected_node_id`، `description` | الزوج فريد، من نفس المشروع |
 | `bom.version_compatibility` (جديد) | `influencer_version_id`، `affected_version_id` | الزوج فريد |
@@ -34,7 +34,7 @@
 | C1 | الإصدارات للعنصر المتغير بس. أول ما يصير متغير بينعمل `v1`. الترقيم ما بينعاد | 422 `BomNode.NotVariable` |
 | C2 | ما بيرجع ثابت إذا إله أكتر من إصدار فعّال أو إصدار مستعمل | 409 `BomNode.HasVersions` |
 | C3 | الإصدار المستعمل بتهيئة ما بينحذف، بس بيتقاعد (`retired`) | 409 `NodeVersion.InUse` |
-| C4 | للعنصر **دور واحد**. علاقة التأثير من `influencer` لـ `affected` بنفس المشروع، والوصف إجباري. تغيير الدور وعنده علاقات ممنوع | 422 `NodeImpact.InvalidRoles` / 409 `BomNode.HasImpacts` |
+| C4 | دور العنصر `influencer` أو `affected` أو `both` (مؤثر ومتأثر بنفس الوقت، تعديل العميل 2026-12-09). علاقة التأثير من (`influencer`/`both`) لـ (`affected`/`both`) بنفس المشروع، والوصف إجباري. ممنوع العلاقة اللي بتعمل حلقة (سلسلة A ← B ← C مسموحة، والرجوع لـ A لا). تغيير الدور مسموح طالما كل علاقات العنصر الحالية بتناسب الدور الجديد | 422 `NodeImpact.InvalidRoles` / 422 `NodeImpact.Cycle` / 409 `BomNode.HasImpacts` |
 
 ### المواءمة الإلزامية
 | # | القاعدة | الخطأ |
@@ -118,7 +118,7 @@
 11. `dotnet test` ناجح، وسيناريوهات 02 و03 و05 ناجحة (مع تحديث شكل الرقم التسلسلي).
 
 ## 9. قرارات
-**من العميل:** دور واحد للعنصر، المعايير، توافق إلزامي، حجز عند توقيع العقد، الانتقال مع تحذير بالنقص، شكل الأكواد `ATL144_v2_3` و`A104_3`.
+**من العميل:** دور للعنصر (مؤثر، متأثر، أو الاثنين بنفس الوقت: تعديل 2026-12-09 بدل «دور واحد»)، المعايير، توافق إلزامي، حجز عند توقيع العقد، الانتقال مع تحذير بالنقص، شكل الأكواد `ATL144_v2_3` و`A104_3`.
 
 **أخدتها أنا (صحّحني إذا لازم):**
 - **«العقد» = أمر إنتاج** فيه مرجع وتاريخ العقد (C17)، لأنو ما في كيان عقد بالنظام. التهيئة والكمية بيتحدّدوا وقتها حتى نعرف شو نحجز.

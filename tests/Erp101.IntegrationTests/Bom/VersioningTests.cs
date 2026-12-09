@@ -218,6 +218,86 @@ public sealed class VersioningTests(ApiFactory factory)
         Assert.Equal("influencer", items.EnumerateArray().Single(i => i.GetProperty("code").GetString() == cableCode).GetProperty("influenceRole").GetString());
     }
 
+    [Fact]
+    public async Task C4_a_node_that_is_both_can_be_affected_by_one_and_influence_another_but_a_loop_is_refused()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var (projectId, rootId, _, _) = await CreateProjectAsync(admin);
+        var (sensor, _, sensorTag) = await AddAsync(admin, rootId);
+        var (camera, _, cameraTag) = await AddAsync(admin, rootId);
+        var (mount, _, mountTag) = await AddAsync(admin, rootId);
+        Assert.Equal(HttpStatusCode.OK, (await ClassifyAsync(admin, sensor, sensorTag, "fixed", "both")).StatusCode);
+        var both = await ClassifyAsync(admin, camera, cameraTag, "fixed", "both");
+        Assert.Equal(HttpStatusCode.OK, both.StatusCode);
+        Assert.Equal("both", (await both.JsonAsync()).GetProperty("influenceRole").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await ClassifyAsync(admin, mount, mountTag, "fixed", "affected")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Created, (await ImpactAsync(admin, projectId, sensor, camera)).StatusCode); // camera affected
+        Assert.Equal(HttpStatusCode.Created, (await ImpactAsync(admin, projectId, camera, mount)).StatusCode); // camera influencer
+
+        // camera → sensor closes the loop sensor → camera → sensor, and so would anything driven by the camera.
+        var direct = await ImpactAsync(admin, projectId, camera, sensor);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, direct.StatusCode);
+        Assert.Equal("NodeImpact.Cycle", await direct.ProblemCodeAsync());
+
+        var items = await (await admin.GetAsync(U($"/api/v1/projects/{projectId}/items"))).JsonAsync();
+        var cameraRow = items.EnumerateArray().Single(i => i.GetProperty("nodeId").GetGuid() == camera);
+        Assert.Equal("both", cameraRow.GetProperty("influenceRole").GetString());
+        Assert.Equal(2, cameraRow.GetProperty("impactCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task C4_the_role_can_change_while_it_still_fits_every_relation_of_the_node()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var (projectId, rootId, _, _) = await CreateProjectAsync(admin);
+        var (camera, _, cameraTag) = await AddAsync(admin, rootId);
+        var (mount, _, mountTag) = await AddAsync(admin, rootId);
+        Assert.Equal(HttpStatusCode.OK, (await ClassifyAsync(admin, camera, cameraTag, "fixed", "influencer")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await ClassifyAsync(admin, mount, mountTag, "fixed", "affected")).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await ImpactAsync(admin, projectId, camera, mount)).StatusCode);
+
+        // influencer → both keeps the relation valid.
+        var widened = await ClassifyAsync(admin, camera, await ETagOfAsync(admin, $"/api/v1/nodes/{camera}"), "fixed", "both");
+        Assert.Equal(HttpStatusCode.OK, widened.StatusCode);
+
+        // both → affected would leave the camera on the influencer end of a relation.
+        var narrowed = await ClassifyAsync(admin, camera, await ETagOfAsync(admin, $"/api/v1/nodes/{camera}"), "fixed", "affected");
+        Assert.Equal(HttpStatusCode.Conflict, narrowed.StatusCode);
+        Assert.Equal("BomNode.HasImpacts", await narrowed.ProblemCodeAsync());
+
+        // both → influencer is fine again.
+        var back = await ClassifyAsync(admin, camera, await ETagOfAsync(admin, $"/api/v1/nodes/{camera}"), "fixed", "influencer");
+        Assert.Equal(HttpStatusCode.OK, back.StatusCode);
+    }
+
+    [Fact]
+    public async Task C6_a_chain_through_a_variable_node_that_is_both_needs_a_full_matrix_on_each_link()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var (projectId, rootId, _, _) = await CreateProjectAsync(admin);
+        var sensor = await VariableAsync(admin, rootId, "influencer");
+        var camera = await VariableAsync(admin, rootId, "both");
+        var mount = await VariableAsync(admin, rootId, "affected");
+
+        Assert.Equal(HttpStatusCode.Created, (await ImpactAsync(admin, projectId, sensor.Id, camera.Id,
+            new[] { new { influencerVersionId = sensor.V1, affectedVersionId = camera.V1 } })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await ImpactAsync(admin, projectId, camera.Id, mount.Id,
+            new[] { new { influencerVersionId = camera.V1, affectedVersionId = mount.V1 } })).StatusCode);
+
+        // camera v2 must say which sensor versions it goes with AND which mount versions.
+        var halfMatrix = await AddVersionAsync(admin, camera.Id, new[] { new { nodeId = sensor.Id, versionIds = new[] { sensor.V1 } } });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, halfMatrix.StatusCode);
+        Assert.Equal("Compatibility.Incomplete", await halfMatrix.ProblemCodeAsync());
+
+        var full = await AddVersionAsync(admin, camera.Id, new object[]
+        {
+            new { nodeId = sensor.Id, versionIds = new[] { sensor.V1 } },
+            new { nodeId = mount.Id, versionIds = new[] { mount.V1 } },
+        });
+        Assert.Equal(HttpStatusCode.Created, full.StatusCode);
+    }
+
     private static async Task<EntityTagHeaderValue> VersionTagAsync(HttpClient client, Guid nodeId, Guid versionId)
     {
         var response = await client.GetAsync(U($"/api/v1/nodes/{nodeId}/versions"));
