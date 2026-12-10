@@ -13,3 +13,7 @@ services:
       - ./web:/srv/web:ro
       - caddydata:/data
       - caddyconfig:/config
+  # The document server puts the address the browser used in its callbacks, and that address has the published port.
+  api:
+    environment:
+      OnlyOffice__DocServerPublicUrl: https://${API_DOMAIN}:${HTTPS_PORT:-8443}/office

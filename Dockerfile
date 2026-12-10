@@ -13,10 +13,30 @@ RUN dotnet restore src/Erp101.Api/Erp101.Api.csproj
 COPY src/ src/
 RUN dotnet publish src/Erp101.Api/Erp101.Api.csproj -c Release --no-restore -o /app
 
+# ---- dwg2dxf (LibreDWG) for the DWG viewer, spec 18 V1 ----
+# Neither Ubuntu 24.04 (this image's base) nor its repositories ship libredwg-tools, so the converter is built from the release tarball (pinned
+# by version and SHA-256) on the same base image, statically linked against libredwg, and only the one binary is copied to the runtime image.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS libredwg
+ARG LIBREDWG_VERSION=0.15
+ARG LIBREDWG_SHA256=fa24ad4798fcb68ac3432bc6658f037a58d094bde764fa2ca32d86a25266b48d
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends build-essential ca-certificates curl pkg-config python3 xz-utils \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+RUN curl -fsSL -o libredwg.tar.xz "https://github.com/LibreDWG/libredwg/releases/download/${LIBREDWG_VERSION}/libredwg-${LIBREDWG_VERSION}.tar.xz" \
+ && echo "${LIBREDWG_SHA256}  libredwg.tar.xz" | sha256sum -c - \
+ && tar -xJf libredwg.tar.xz --strip-components=1 \
+ && ./configure --disable-shared --enable-static --disable-bindings --disable-docs --disable-werror \
+ && make -j"$(nproc)" -C src \
+ && make -j"$(nproc)" -C programs dwg2dxf \
+ && strip programs/dwg2dxf \
+ && ./programs/dwg2dxf --version
+
 # Full (non-alpine) runtime image: it ships ICU, needed for Arabic culture (InvariantGlobalization=false).
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app .
+COPY --from=libredwg /src/programs/dwg2dxf /usr/local/bin/dwg2dxf
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Erp101.Api.dll"]

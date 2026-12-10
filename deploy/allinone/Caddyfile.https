@@ -9,9 +9,9 @@ https://__DOMAIN__:8443 {
 
 	header {
 		X-Content-Type-Options nosniff
-		X-Frame-Options DENY
+		X-Frame-Options SAMEORIGIN
 		Referrer-Policy no-referrer
-		?Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+		?Content-Security-Policy "frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
 		Strict-Transport-Security "max-age=31536000"
 	}
 
@@ -19,9 +19,31 @@ https://__DOMAIN__:8443 {
 	handle @api {
 		reverse_proxy 127.0.0.1:5000
 	}
+	# OnlyOffice Document Server (Word/Excel/PowerPoint editor, spec 18). The browser loads it from /office/ on this same address, in an iframe.
+	# The prefix is stripped, and X-Forwarded-Host tells the document server its public address (host/office) so the links it hands out work.
+	handle_path /office/* {
+		reverse_proxy office:80 {
+			header_up X-Forwarded-Host {http.request.hostport}/office
+			header_up X-Forwarded-Proto {scheme}
+		}
+		# Only this site may frame it (the editor page), nobody else.
+		header >Content-Security-Policy "frame-ancestors 'self'"
+	}
 	handle {
 		root * /srv/web
 		try_files {path} /index.html
 		file_server
+	}
+}
+
+# The document server (the "office" container) reaches the API over plain http on the container network, because it does not trust this server's
+# local certificate. Only the two links it needs are served here; everything else is refused. (docker-compose.allinone.yml publishes 8000 on 127.0.0.1 only.)
+http://:8000 {
+	@office path_regexp ^/api/v1/files/[0-9a-fA-F-]{36}/office/(content|callback)$
+	handle @office {
+		reverse_proxy 127.0.0.1:5000
+	}
+	handle {
+		respond 404
 	}
 }

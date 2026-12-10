@@ -32,6 +32,11 @@ services:
       AUTH_PER_MINUTE: ${APP_AUTH_PER_MINUTE:-10}
       OPENAPI_ENABLED: ${APP_OPENAPI_ENABLED:-false}
       APP_DOMAIN: ${APP_DOMAIN:-}
+      # The Office editor (profile "office"): the shared secret turns it on. The public address is what the browser types, to recognise the editor's callbacks.
+      OFFICE_JWT_SECRET: ${APP_OFFICE_JWT_SECRET:-}
+      OFFICE_PUBLIC_URL: ${APP_OFFICE_PUBLIC_URL:-}
+      PUBLIC_HTTP_PORT: ${APP_HTTP_PORT:-8090}
+      PUBLIC_HTTPS_PORT: ${APP_HTTPS_PORT:-8443}
       # Structured logs also go to the Seq service below (the container reads this as SEQ_URL).
       SEQ_URL: http://seq:80
     ports:
@@ -40,6 +45,27 @@ services:
       - "${APP_HTTPS_PORT:-8443}:8443"
     volumes:
       - erp101-data:/data
+
+  # OnlyOffice Document Server (Word/Excel/PowerPoint editor of the file viewer, spec 18). Opt-in because it needs about 4 GB of RAM:
+  #   APP_OFFICE_JWT_SECRET=<32+ random characters> docker compose -f docker-compose.allinone.yml --profile office up -d --build
+  # Without the secret the app runs as before and Office files only download. The browser reaches it through the app's web server at /office/.
+  office:
+    image: onlyoffice/documentserver:9.3.1.2
+    container_name: erp101-office
+    profiles: [office]
+    restart: unless-stopped
+    mem_limit: 4g
+    memswap_limit: 4g
+    environment:
+      JWT_ENABLED: "true"
+      JWT_SECRET: ${APP_OFFICE_JWT_SECRET:-}
+      JWT_HEADER: Authorization
+      JWT_IN_BODY: "true"
+      ALLOW_PRIVATE_IP_ADDRESS: "true"
+      ALLOW_META_IP_ADDRESS: "true"
+    volumes:
+      - erp101-office:/var/www/onlyoffice/Data
+      - erp101-office-logs:/var/log/onlyoffice
 
   # Log server (Seq): search and filter the API's structured logs. Reachable from this machine only (127.0.0.1);
   # from another computer open it over an SSH tunnel:  ssh -L 5341:127.0.0.1:5341 user@server  then  http://localhost:5341
@@ -59,3 +85,5 @@ services:
 volumes:
   erp101-data:
   erp101-seq:
+  erp101-office:
+  erp101-office-logs:

@@ -68,6 +68,7 @@ export ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.com}"
 export COMPANY_CODE="${COMPANY_CODE:-RAD}"
 export COMPANY_NAME="${COMPANY_NAME:-Company}"
 export OPENAPI_ENABLED="${OPENAPI_ENABLED:-false}"
+export OFFICE_JWT_SECRET="${OFFICE_JWT_SECRET:-}"
 export PG_MAJOR
 
 # PostgreSQL: create the cluster once, and make sure the role and database exist with the current password.
@@ -105,7 +106,7 @@ chmod 755 /run/erp101
 rm -f /run/erp101/api.env /run/erp101/redis.conf /run/erp101/s3.json
 (
   umask 077
-  for name in DB_PASSWORD REDIS_PASSWORD STORAGE_ACCESS_KEY STORAGE_SECRET_KEY JWT_SIGNING_KEY ADMIN_PASSWORD DEMO_PASSWORD; do
+  for name in DB_PASSWORD REDIS_PASSWORD STORAGE_ACCESS_KEY STORAGE_SECRET_KEY JWT_SIGNING_KEY ADMIN_PASSWORD DEMO_PASSWORD OFFICE_JWT_SECRET; do
     eval "value=\${$name}"
     printf '%s=%s\n' "$name" "$(quote "$value")"
   done > /run/erp101/api.env
@@ -118,6 +119,6 @@ chown redis:redis /run/erp101/redis.conf
 chown weed:weed /run/erp101/s3.json
 chmod 400 /run/erp101/api.env /run/erp101/redis.conf /run/erp101/s3.json
 
-exec env -u DB_PASSWORD -u REDIS_PASSWORD -u STORAGE_ACCESS_KEY -u STORAGE_SECRET_KEY -u JWT_SIGNING_KEY -u ADMIN_PASSWORD -u DEMO_PASSWORD \
+exec env -u DB_PASSWORD -u REDIS_PASSWORD -u STORAGE_ACCESS_KEY -u STORAGE_SECRET_KEY -u JWT_SIGNING_KEY -u ADMIN_PASSWORD -u DEMO_PASSWORD -u OFFICE_JWT_SECRET \
   -u GENERATED_DB_PASSWORD -u GENERATED_STORAGE_ACCESS_KEY -u GENERATED_STORAGE_SECRET_KEY -u GENERATED_JWT_SIGNING_KEY -u GENERATED_REDIS_PASSWORD \
   /usr/bin/supervisord -c /etc/supervisor/supervisord.conf

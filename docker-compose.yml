@@ -49,6 +49,23 @@ services:
     ports: ["127.0.0.1:8333:8333"]
     volumes: [storagedata:/data]
 
+  # OnlyOffice Document Server (spec 18), opt-in because it needs about 4 GB of RAM:
+  #   OFFICE_ENABLED=true docker compose --profile office up -d --build
+  # No host port: the browser needs a reverse proxy at /office/ (see deploy/Caddyfile) for the editor, so this is for exercising the API side.
+  office:
+    image: onlyoffice/documentserver:9.3.1.2
+    container_name: erp101-office
+    profiles: [office]
+    environment:
+      JWT_ENABLED: "true"
+      JWT_SECRET: erp101-dev-office-secret-0123456789abcdef
+      JWT_HEADER: Authorization
+      JWT_IN_BODY: "true"
+      ALLOW_PRIVATE_IP_ADDRESS: "true"
+      ALLOW_META_IP_ADDRESS: "true"
+    volumes: [officedata:/var/www/onlyoffice/Data, officelogs:/var/log/onlyoffice]
+    restart: unless-stopped
+
   api:
     build: .
     image: erp101-api:dev
@@ -63,6 +80,10 @@ services:
       Storage__SecretKey: erp101_dev_secret
       Database__MigrateOnStartup: "true"
       OpenApi__Enabled: "true"
+      OnlyOffice__Enabled: ${OFFICE_ENABLED:-false}
+      OnlyOffice__JwtSecret: erp101-dev-office-secret-0123456789abcdef
+      OnlyOffice__DocServerInternalUrl: http://office
+      OnlyOffice__ApiInternalUrl: http://api:8080
     ports: ["127.0.0.1:8080:8080"]
     depends_on:
       postgres: { condition: service_healthy }
@@ -76,3 +97,5 @@ volumes:
   redisdata:
   seqdata:
   storagedata:
+  officedata:
+  officelogs:

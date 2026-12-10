@@ -88,6 +88,20 @@ Errors: 400 `Folder.InvalidName` / `Folder.TooDeep`, 404 `Folder.NotFound`, 409 
 - Settings: `OnlyOffice:Enabled`, `OnlyOffice:JwtSecret`, `OnlyOffice:DocServerInternalUrl`, `OnlyOffice:ApiInternalUrl`.
   With `Enabled = false` Office files fall back to download and `office/session` answers 404.
 
+**Deploy steps (as built)**
+- *libredwg*: `libredwg-tools` is **not** in Ubuntu 24.04, the base of `mcr.microsoft.com/dotnet/aspnet:10.0`. Both Dockerfiles therefore build `dwg2dxf` from the
+  pinned LibreDWG release (0.15, SHA-256 checked) in a `libredwg` stage and copy the one static binary to `/usr/local/bin/dwg2dxf`. `Files:DwgConverterPath` (default `dwg2dxf`),
+  `Files:DwgPreviewEnabled` (default true) and `Files:DwgConverterTimeoutSeconds` (default 60) tune it.
+- *Multi-container (`docker-compose.prod.yml`)*: set `OFFICE_JWT_SECRET` in `.env` (32+ random characters; the stack refuses to start without it). The `office` service
+  (`onlyoffice/documentserver`, pinned tag) has no published port; Caddy proxies `/office/*` to `office:80` with the prefix stripped and `X-Forwarded-Host: <host>/office`, which is how the
+  document server learns its public address. The API gets `OnlyOffice__*` (internal URLs `http://office` and `http://api:8080`, `DocServerPublicUrl = https://$API_DOMAIN/office`; with
+  `docker-compose.internal.yml` the published port is part of it). Caddy now sends `X-Frame-Options: SAMEORIGIN` and `frame-ancestors 'self'` because the editor is a same-origin iframe.
+- *All-in-one (`docker-compose.allinone.yml`)*: the Office editor is opt-in (profile `office`): `APP_OFFICE_JWT_SECRET=... docker compose -f docker-compose.allinone.yml --profile office up -d`.
+  The container's web server proxies `/office/*`, and in HTTPS mode also serves the two Office links of the API on plain `:8000` (the document server cannot verify the local certificate).
+  `APP_OFFICE_PUBLIC_URL` overrides the address the browser uses (default `http://localhost:$APP_HTTP_PORT/office`, or `https://$APP_DOMAIN:$APP_HTTPS_PORT/office`).
+- *Callback address*: behind the proxy the document server puts its **public** address in the save callback. `OnlyOffice:DocServerPublicUrl` names it; a download from there is made from
+  `DocServerInternalUrl` instead (O2 still refuses every other address). Leave it empty when the callbacks already carry the internal address.
+
 ## 6. Front end
 - Component page: the files card becomes the folder browser (tree, breadcrumb, folder cards "N مجلد · N ملف", file rows with type icon, size,
   uploader, date; create, rename, move, delete; drag files from the computer into a folder; drag a file or folder onto a tree folder to move it).

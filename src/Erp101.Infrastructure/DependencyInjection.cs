@@ -2,11 +2,13 @@ using System.Data.Common;
 using Erp101.Application.Abstractions.Authentication;
 using Erp101.Application.Abstractions.Caching;
 using Erp101.Application.Abstractions.Data;
+using Erp101.Application.Abstractions.Office;
 using Erp101.Application.Abstractions.Reports;
 using Erp101.Application.Abstractions.Storage;
 using Erp101.Infrastructure.Authentication;
 using Erp101.Infrastructure.Caching;
 using Erp101.Infrastructure.Events;
+using Erp101.Infrastructure.Office;
 using Erp101.Infrastructure.Persistence;
 using Erp101.Infrastructure.Persistence.Auditing;
 using Erp101.Infrastructure.Persistence.Interceptors;
@@ -57,6 +59,8 @@ public static class DependencyInjection
         services.AddSingleton<IFileStorage, S3FileStorage>();
         services.AddSingleton<IBranchReportWorkbook, Reports.BranchReportWorkbook>();
         services.AddSingleton(new FileLimits { MaxBytes = configuration.GetValue("Files:MaxBytes", Domain.Files.AttachmentRules.DefaultMaxBytes) });
+        AddFilePreviewAndOffice(services, configuration);
+
         services.AddSignalR().AddStackExchangeRedis(cache, options => options.Configuration.ChannelPrefix = RedisChannel.Literal("erp101:live"));
 
         services.AddHealthChecks()
@@ -64,6 +68,52 @@ public static class DependencyInjection
             .AddRedis(cache, name: "redis");
 
         return services;
+    }
+
+    /// <summary>Spec 18: the DWG to DXF worker (V1) and the OnlyOffice integration (O1 to O3, validated at start when enabled).</summary>
+    private static void AddFilePreviewAndOffice(IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<DwgOptions>(configuration.GetSection(DwgOptions.Section));
+        services.AddSingleton<IDwgConverter, LibreDwgConverter>();
+        services.AddScoped<DwgPreviewProcessor>();
+        if (configuration.GetValue(DwgOptions.Section + ":" + nameof(DwgOptions.DwgPreviewEnabled), true))
+        {
+            services.AddHostedService<DwgPreviewWorker>();
+        }
+
+        var office = configuration.GetSection(OfficeSettings.Section).Get<OfficeSettings>() ?? new OfficeSettings();
+        if (office.Enabled)
+        {
+            // A wrong value is found at start, not when the first user opens a file.
+            if (office.JwtSecret.Length < 32)
+            {
+                throw new InvalidOperationException("OnlyOffice:JwtSecret must be at least 32 characters when OnlyOffice:Enabled is true.");
+            }
+
+            foreach (var (name, value) in new[] { ("DocServerInternalUrl", office.DocServerInternalUrl), ("ApiInternalUrl", office.ApiInternalUrl) })
+            {
+                if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+                {
+                    throw new InvalidOperationException($"OnlyOffice:{name} must be an absolute http(s) URL when OnlyOffice:Enabled is true.");
+                }
+            }
+
+            if (office.DocServerPublicUrl.Length > 0 && !Uri.TryCreate(office.DocServerPublicUrl, UriKind.Absolute, out _))
+            {
+                throw new InvalidOperationException("OnlyOffice:DocServerPublicUrl must be an absolute URL.");
+            }
+
+            if (!office.PublicPath.StartsWith('/'))
+            {
+                throw new InvalidOperationException("OnlyOffice:PublicPath must start with '/'.");
+            }
+        }
+
+        services.AddSingleton(office);
+        services.AddSingleton<IOfficeTokens, OfficeTokens>();
+        services.AddHttpClient(OfficeDocumentDownloader.ClientName, client => client.Timeout = TimeSpan.FromMinutes(2))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }); // a redirect could leave the document server's address
+        services.AddSingleton<IOfficeDocumentDownloader, OfficeDocumentDownloader>();
     }
 
     private const int DefaultMaxPoolSize = 50;

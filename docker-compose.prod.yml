@@ -16,7 +16,7 @@ services:
       - ./web:/srv/web:ro
       - caddydata:/data
       - caddyconfig:/config
-    depends_on: [api]
+    depends_on: [api, office]
 
   api:
     build: .
@@ -45,6 +45,12 @@ services:
       Seed__AdminPassword: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
       Seed__CompanyCode: ${COMPANY_CODE:-RAD}
       Seed__CompanyName: ${COMPANY_NAME:-الشركة}
+      # Spec 18 §5: the Office editor. The document server calls the API back on its internal address and may only be fetched from http://office.
+      OnlyOffice__Enabled: "true"
+      OnlyOffice__JwtSecret: ${OFFICE_JWT_SECRET:?set OFFICE_JWT_SECRET in .env}
+      OnlyOffice__DocServerInternalUrl: http://office
+      OnlyOffice__DocServerPublicUrl: https://${API_DOMAIN}/office
+      OnlyOffice__ApiInternalUrl: http://api:8080
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -158,6 +164,26 @@ services:
     environment:
       REDISCLI_AUTH: ${REDIS_PASSWORD}
 
+  # OnlyOffice Document Server: the Word/Excel/PowerPoint editor of the file viewer (spec 18). Not published: the browser reaches it through Caddy at
+  # /office/, and it reaches the API at http://api:8080. About 4 GB of RAM. JWT_SECRET must equal OFFICE_JWT_SECRET of the API.
+  office:
+    image: onlyoffice/documentserver:9.3.1.2
+    restart: unless-stopped
+    mem_limit: 4g
+    memswap_limit: 4g
+    environment:
+      JWT_ENABLED: "true"
+      JWT_SECRET: ${OFFICE_JWT_SECRET:?set OFFICE_JWT_SECRET in .env}
+      JWT_HEADER: Authorization
+      JWT_IN_BODY: "true"
+      # The API is on a private address of the compose network; the document server refuses those unless told otherwise.
+      ALLOW_PRIVATE_IP_ADDRESS: "true"
+      ALLOW_META_IP_ADDRESS: "true"
+    volumes:
+      - officedata:/var/www/onlyoffice/Data
+      - officelib:/var/lib/onlyoffice
+      - officelogs:/var/log/onlyoffice
+
   seq:
     image: datalust/seq:2024.3
     restart: unless-stopped
@@ -179,3 +205,6 @@ volumes:
   storagedata:
   caddydata:
   caddyconfig:
+  officedata:
+  officelib:
+  officelogs:

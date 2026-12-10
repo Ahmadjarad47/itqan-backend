@@ -2,6 +2,11 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Erp101.Api.Endpoints;
 using Erp101.Infrastructure;
+using Erp101.Application.Abstractions.Office;
+using Erp101.Application.Abstractions.Storage;
+using Erp101.Infrastructure.Office;
+using Erp101.IntegrationTests.Files;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Erp101.Infrastructure.Persistence;
 using Erp101.IntegrationTests.Probe;
 using DotNet.Testcontainers.Builders;
@@ -49,6 +54,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     /// <summary>Counts the SQL statements of a request, to guard lists against one query per row.</summary>
     public QueryCounter Queries { get; } = new();
+
+    /// <summary>The converter every test host uses instead of dwg2dxf (the worker is off; tests call the processor).</summary>
+    public FakeDwgConverter Dwg { get; } = new();
+
+    /// <summary>The document server behind the Office callback downloads.</summary>
+    public FakeDocServer DocServer { get; } = new();
+
+    public const string OfficeSecret = "office-test-secret-0123456789-abcdefghij";
 
     public string StorageEndpoint => $"http://{_storage.Hostname}:{_storage.GetMappedPublicPort(8333)}";
 
@@ -153,6 +166,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Storage:AccessKey", StorageUser);
         builder.UseSetting("Storage:SecretKey", StoragePassword);
         builder.UseSetting("Storage:Bucket", "erp101-tests");
+        builder.UseSetting("Files:DwgPreviewEnabled", "false");
+        builder.UseSetting("OnlyOffice:Enabled", "true");
+        builder.UseSetting("OnlyOffice:JwtSecret", OfficeSecret);
+        builder.UseSetting("OnlyOffice:DocServerInternalUrl", "http://office.test");
+        builder.UseSetting("OnlyOffice:DocServerPublicUrl", "https://erp.test/office");
+        builder.UseSetting("OnlyOffice:ApiInternalUrl", "http://api.test");
         builder.UseSetting("OpenApi:Enabled", "true");
         builder.UseSetting("Database:MigrateOnStartup", "false");
         builder.UseSetting("Seed:OnStartup", "false");
@@ -172,6 +191,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.ConfigureDbContext<ApplicationDbContext>(options =>
                 options.ReplaceService<IModelCustomizer, ProbeModelCustomizer>().AddInterceptors(Queries));
             services.AddTransient<IEndpoint, ProbeEndpoints>();
+            services.RemoveAll<IDwgConverter>();
+            services.AddSingleton<IDwgConverter>(Dwg);
+            services.AddHttpClient(OfficeDocumentDownloader.ClientName).ConfigurePrimaryHttpMessageHandler(() => DocServer);
         });
     }
 }

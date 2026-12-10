@@ -50,4 +50,16 @@ public static class FileErrors
 
     /// <summary>§3: the caller lacks the permission of the owner's kind.</summary>
     public static readonly Error Forbidden = Error.Forbidden("File.Forbidden", "لا تملك صلاحية هذا الكيان.");
+
+    /// <summary>V1: only a DWG whose DXF copy is ready has a preview.</summary>
+    public static readonly Error NoPreview = Error.NotFound("File.NoPreview", "لا توجد نسخة معاينة لهذا الملف بعد.");
+
+    /// <summary>O1, O3: Office editing is switched off, or the file is not an Office document.</summary>
+    public static readonly Error OfficeNotAvailable = Error.NotFound("File.OfficeNotAvailable", "فتح هذا الملف في المحرر غير متاح.");
+
+    /// <summary>O1, O2: the token of an Office link is missing, wrong, for another file, or expired.</summary>
+    public static readonly Error OfficeTokenInvalid = Error.Unauthorized("File.OfficeTokenInvalid", "رابط المحرر غير صالح أو منتهي.");
+
+    /// <summary>O2: the edited file of the callback cannot be taken from the document server.</summary>
+    public static readonly Error OfficeCallbackRefused = Error.Failure("File.OfficeCallbackRefused", "تعذّر حفظ الملف المعدّل من المحرر.");
 }

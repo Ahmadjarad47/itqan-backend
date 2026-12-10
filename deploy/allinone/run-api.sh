@@ -42,4 +42,20 @@ export OpenApi__Enabled="${OPENAPI_ENABLED}"
 # they also go to Seq; without it the Seq sink is pointed at a closed port, so it only drops what it cannot deliver.
 export Serilog__WriteTo__1__Args__serverUrl="${SEQ_URL:-http://127.0.0.1:1}"
 
+# Spec 18: the Office editor runs as its own container ("office") and is switched on by giving this container the shared secret. The document server
+# reaches the API on the web server's plain port 8000 and may be fetched from http://office; its callbacks name the address the browser used.
+if [ -n "${OFFICE_JWT_SECRET:-}" ]; then
+  export OnlyOffice__Enabled="true"
+  export OnlyOffice__JwtSecret="${OFFICE_JWT_SECRET}"
+  export OnlyOffice__DocServerInternalUrl="http://office"
+  export OnlyOffice__ApiInternalUrl="http://erp101:8000"
+  if [ -n "${OFFICE_PUBLIC_URL:-}" ]; then
+    export OnlyOffice__DocServerPublicUrl="${OFFICE_PUBLIC_URL}"
+  elif [ -n "${APP_DOMAIN:-}" ]; then
+    export OnlyOffice__DocServerPublicUrl="https://${APP_DOMAIN}:${PUBLIC_HTTPS_PORT:-8443}/office"
+  else
+    export OnlyOffice__DocServerPublicUrl="http://localhost:${PUBLIC_HTTP_PORT:-8090}/office"
+  fi
+fi
+
 exec dotnet /app/Erp101.Api.dll

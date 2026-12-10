@@ -60,6 +60,42 @@ public sealed class Attachment : AuditableEntity
         return Result.Success();
     }
 
+    /// <summary>V1: the DXF copy is stored at <paramref name="key"/> and the file can be viewed.</summary>
+    public void MarkPreviewReady(string key)
+    {
+        PreviewKey = key;
+        PreviewStatus = PreviewStatus.Ready;
+    }
+
+    /// <summary>V1: the conversion failed; the original stays downloadable.</summary>
+    public void MarkPreviewFailed()
+    {
+        PreviewKey = null;
+        PreviewStatus = PreviewStatus.Failed;
+    }
+
+    /// <summary>
+    /// O2, O3: the edited bytes replaced the stored object. The name, kind and folder stay; the size changes and <c>UpdatedAt</c> is touched,
+    /// so the row is always saved and its version moves even when the size is the same.
+    /// </summary>
+    public Result ReplaceContent(long size, long maxBytes, DateTimeOffset at, Guid? by)
+    {
+        if (size <= 0)
+        {
+            return FileErrors.Empty;
+        }
+
+        var limit = AttachmentRules.MaxBytesFor(Kind, maxBytes); // O3
+        if (size > limit)
+        {
+            return FileErrors.TooLarge(limit);
+        }
+
+        Size = size;
+        SetUpdated(at, by);
+        return Result.Success();
+    }
+
     /// <summary>A picture is served as what its bytes are, even when the upload claimed another picture type.</summary>
     public void UseDetectedImageType(string detected) => ContentType = detected;
 

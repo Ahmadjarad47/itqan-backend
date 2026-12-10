@@ -129,3 +129,21 @@ Content-Type: application/json
 DELETE {{api}}/folders/{{folderId}}
 Authorization: Bearer {{token}}
 If-Match: {{folderETag}}
+
+### ─── DWG preview (V1) ───────────────────────────────────────
+### A DWG upload has previewStatus "pending"; a background worker (dwg2dxf) makes the DXF copy: "ready" or "failed".
+### 404 File.NoPreview until ready. The answer is an attachment named <name>.dxf (application/dxf, nosniff).
+
+GET {{api}}/files/{{fileId}}/preview
+Authorization: Bearer {{token}}
+
+### ─── Office editor session (O1) ─────────────────────────────
+### 200 { documentServerUrl, config, token }: the signed OnlyOffice config. Mode edit with bom.edit on a docx/xlsx/pptx, else view.
+### 404 File.OfficeNotAvailable when OnlyOffice:Enabled is false or the file is not an Office document.
+
+POST {{api}}/files/{{fileId}}/office/session
+Authorization: Bearer {{token}}
+
+### The two links below are for the document server only (no Bearer; the t token inside the config authorises them, 10 hours):
+###   GET  {{api}}/files/{{fileId}}/office/content?t=...    the bytes (401 File.OfficeTokenInvalid for a bad token)
+###   POST {{api}}/files/{{fileId}}/office/callback?t=...   OnlyOffice's save callback, answers { "error": 0 } (or 1 when the save was refused)
