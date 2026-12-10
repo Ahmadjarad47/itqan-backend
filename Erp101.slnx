@@ -8,6 +8,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Erp101.ArchitectureTests/Erp101.ArchitectureTests.csproj" />
     <Project Path="tests/Erp101.Domain.UnitTests/Erp101.Domain.UnitTests.csproj" />
+    <Project Path="tests/Erp101.Infrastructure.UnitTests/Erp101.Infrastructure.UnitTests.csproj" />
     <Project Path="tests/Erp101.IntegrationTests/Erp101.IntegrationTests.csproj" />
   </Folder>
 </Solution>

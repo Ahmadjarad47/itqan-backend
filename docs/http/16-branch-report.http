@@ -1,0 +1,22 @@
+### الجزء 16: تقرير إنجاز الفرع (Excel)
+### القراءة: projects.view. أعمدة وأقسام الكلفة بتظهر مع costing.view بس.
+
+@host = http://localhost:8080
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@factory.example", "password": "Admin12345" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### ─── تنزيل تقرير فرع (حط رقم أي مكوّن بالشجرة) ───────────────
+### الرد ملف xlsx، واسمه بـ Content-Disposition: تقرير-<رمز المكوّن>-<التاريخ>.xlsx
+
+@nodeId = ضع-رقم-المكوّن-هنا
+
+GET {{api}}/nodes/{{nodeId}}/report
+Authorization: Bearer {{token}}

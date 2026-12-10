@@ -2,6 +2,7 @@ using System.Data.Common;
 using Erp101.Application.Abstractions.Authentication;
 using Erp101.Application.Abstractions.Caching;
 using Erp101.Application.Abstractions.Data;
+using Erp101.Application.Abstractions.Reports;
 using Erp101.Application.Abstractions.Storage;
 using Erp101.Infrastructure.Authentication;
 using Erp101.Infrastructure.Caching;
@@ -54,6 +55,7 @@ public static class DependencyInjection
         // Spec 09: file bytes in MinIO (S3 API), and the live hub whose signals reach every API instance through Redis.
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.Section));
         services.AddSingleton<IFileStorage, S3FileStorage>();
+        services.AddSingleton<IBranchReportWorkbook, Reports.BranchReportWorkbook>();
         services.AddSingleton(new FileLimits { MaxBytes = configuration.GetValue("Files:MaxBytes", Domain.Files.AttachmentRules.DefaultMaxBytes) });
         services.AddSignalR().AddStackExchangeRedis(cache, options => options.Configuration.ChannelPrefix = RedisChannel.Literal("erp101:live"));
 
