@@ -28,4 +28,10 @@ public static class FolderErrors
 
     /// <summary>Folders exist for components only.</summary>
     public static readonly Error OwnerNotSupported = Error.Validation("Folder.OwnerNotSupported", "المجلدات للمكوّنات فقط.");
+
+    /// <summary>D10: the summary asks for at most <see cref="FolderRules.MaxSummaryIds"/> components at once.</summary>
+    public static readonly Error SummaryTooMany = Error.Validation("Folder.SummaryTooMany", $"الحد الأقصى {FolderRules.MaxSummaryIds} مكوّن في الطلب الواحد.");
+
+    /// <summary>D10.</summary>
+    public static readonly Error SummaryIdsRequired = Error.Validation("Folder.SummaryIdsRequired", "حدّد مكوّناً واحداً على الأقل.");
 }

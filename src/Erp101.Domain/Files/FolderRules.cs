@@ -9,6 +9,9 @@ public static class FolderRules
     public const int MaxDepth = 10;
     public const int MaxPerOwner = 300;
 
+    /// <summary>D10: components per summary request.</summary>
+    public const int MaxSummaryIds = 200;
+
     private const string ForbiddenCharacters = "/\\:*?\"<>|";
 
     /// <summary>D1: the name trimmed, or <see cref="FolderErrors.InvalidName"/>.</summary>

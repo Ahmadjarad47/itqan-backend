@@ -52,6 +52,7 @@ All under `/api/v1`, signed in. Folder `version` = ETag.
 | DELETE | `folders/{id}` | edit, `If-Match` | 204; removes the folder, its sub-folders and their files |
 | POST | `files` | edit | as today, plus optional `folderId`; `kind` may be left out for `bom-node` (D5) |
 | GET | `files?ownerType&ownerId&folderId&all` | view | as today; for `bom-node` without `all=true` only the given folder (none = top level) |
+| GET | `folders/summary?ownerIds=a,b,…` | view (each) | 200 `[{ ownerId, folderCount, fileCount }]` — top-level counts per component (D10), at most 200 ids |
 | POST | `files/{id}/move` | edit, `If-Match` | body `{ folderId? }` → 200 + ETag |
 | GET | `files/{id}/preview` | view | the DXF copy of a DWG (`application/dxf`, attachment, `nosniff`); 404 `File.NoPreview` until ready |
 | POST | `files/{id}/office/session` | view | 200 the OnlyOffice editor config, signed (O1) |
@@ -74,6 +75,7 @@ Errors: 400 `Folder.InvalidName` / `Folder.TooDeep`, 404 `Folder.NotFound`, 409 
 | D7 | Deleting a component (or project) deletes its folders with its files (extends A4). |
 | D8 | View = `projects.view` (or the procurement read of spec 11 T3); change = `bom.edit` — the same as component files today. |
 | D9 | Folder changes are sent live (topic `projects`, entity `folder`, ids only), after commit. Every change is audited. |
+| D10 | **Component folders follow the product tree** (owner's direction 2026-12-10). The file tree of a project is its product tree: every component is an automatic folder named after it (code + name), holding its sub-components (automatic folders) and then its own folders and files. Automatic folders are not stored: they appear, change and disappear with the component, and cannot be renamed, moved or deleted by hand; files and user folders cannot be moved from one component to another (D3). On a component page the tree opens at the product's root with the path down to that component expanded (e.g. ATL-200 › النظام الهوائي › وحدة معالجة الهواء FRL); the user can browse up to parents and down to sub-components; create, upload and edit act on the component whose folder is open, with that component's rights (D8). |
 | V1 | A DWG upload is stored as is and marked `pending`. A background worker converts it with LibreDWG (`dwg2dxf`, 60 s limit), stores the DXF at `<storage key>.dxf` and marks the file `ready`, or `failed` (logged; the original stays downloadable). Restart-safe: pending rows are taken with `FOR UPDATE SKIP LOCKED`. Deleting the file deletes the copy too. |
 | V2 | Bytes are still served as an attachment with `nosniff` (A5). The browser fetches them with the user's token and draws them itself; nothing is shown inline by the server. |
 | V3 | Viewers by extension: pdf → browser PDF view; png/jpg/jpeg/webp/gif → picture; txt/csv → text; dxf, and dwg when ready → 2D drawing view; step/stp/iges/igs → 3D view (rotate, zoom, fit); docx/xlsx/pptx/odt/ods/odp → OnlyOffice; anything else (sldprt, sldasm, zip …) → file card + download. |
@@ -103,7 +105,7 @@ Errors: 400 `Folder.InvalidName` / `Folder.TooDeep`, 404 `Folder.NotFound`, 409 
   `DocServerInternalUrl` instead (O2 still refuses every other address). Leave it empty when the callbacks already carry the internal address.
 
 ## 6. Front end
-- Component page: the files card becomes the folder browser (tree, breadcrumb, folder cards "N مجلد · N ملف", file rows with type icon, size,
+- Component page: the files card becomes the folder browser (tree rooted at the product with automatic component folders — D10, breadcrumb, folder cards "N مجلد · N ملف", file rows with type icon, size,
   uploader, date; create, rename, move, delete; drag files from the computer into a folder; drag a file or folder onto a tree folder to move it).
   Read-only without `bom.edit`.
 - Viewer page `projects/:projectId/items/:nodeId/files/:fileId`: header (name, back to the folder, download, previous/next in the folder) and

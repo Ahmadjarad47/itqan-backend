@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using static Erp101.IntegrationTests.Bom.BomApi;
 using static Erp101.IntegrationTests.Files.FilesApi;
 using static Erp101.IntegrationTests.Files.FoldersApi;
+using static Erp101.IntegrationTests.Files.PicturesApi;
 using static Erp101.IntegrationTests.Organization.OrganizationApi;
 using static Erp101.IntegrationTests.Tasks.TasksApi;
 
@@ -149,6 +150,76 @@ public sealed class FoldersTests(ApiFactory factory)
         var (file, fileETag, _) = await UploadedAsync(admin, "bom-node", node, "a.pdf");
         var fileWrong = await MoveFileAsync(admin, file, fileETag, foreign);
         Assert.Equal("Folder.WrongOwner", await fileWrong.ProblemCodeAsync());
+    }
+
+    private static async Task<JsonElement> SummaryAsync(HttpClient client, params Guid[] ids)
+    {
+        var response = await client.GetAsync(U($"/api/v1/folders/summary?ownerIds={string.Join(',', ids)}"));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.JsonAsync();
+    }
+
+    private static (int Folders, int Files)? Counts(JsonElement summary, Guid id)
+    {
+        foreach (var item in summary.EnumerateArray())
+        {
+            if (item.GetProperty("ownerId").GetGuid() == id)
+            {
+                return (item.GetProperty("folderCount").GetInt32(), item.GetProperty("fileCount").GetInt32());
+            }
+        }
+
+        return null;
+    }
+
+    [Fact]
+    public async Task The_summary_counts_top_level_folders_and_files_per_component_not_pictures_or_deleted_D10()
+    {
+        var (admin, node) = await NodeAsync();
+        using var owner = admin;
+        var (_, root, _, _) = await CreateProjectAsync(admin);
+        var (other, _, _) = await AddAsync(admin, root);
+
+        var (outer, _) = await FolderAsync(admin, node, "Outer");
+        await FolderAsync(admin, node, "Inner", outer); // not top level
+        var (gone, goneETag) = await FolderAsync(admin, node, "Gone");
+        await UploadToFolderAsync(admin, node, "in-folder.pdf", outer); // not top level
+        await UploadedAsync(admin, "bom-node", node, "top1.pdf");
+        var (deleted, deletedETag, _) = await UploadedAsync(admin, "bom-node", node, "top2.pdf");
+        await UploadedAsync(admin, "bom-node", node, "top3.zip");
+        Assert.Equal(HttpStatusCode.OK, (await PutImageAsync(admin, node, (await admin.GetAsync(U($"/api/v1/nodes/{node}"))).Headers.ETag)).StatusCode);
+
+        var before = await SummaryAsync(admin, node, other);
+        Assert.Equal((2, 3), Counts(before, node));
+        Assert.Equal((0, 0), Counts(before, other));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(admin, HttpMethod.Delete, $"/api/v1/folders/{gone}", goneETag)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(admin, HttpMethod.Delete, $"/api/v1/files/{deleted}", deletedETag)).StatusCode);
+        Assert.Equal((1, 2), Counts(await SummaryAsync(admin, node), node));
+    }
+
+    [Fact]
+    public async Task The_summary_leaves_out_unknown_ids_refuses_more_than_200_and_needs_view_D8_D10()
+    {
+        var (admin, node) = await NodeAsync();
+        using var owner = admin;
+        using var viewer = await PersonAsync(factory, admin, Permissions.ProjectsView);
+        using var nobody = await PersonAsync(factory, admin, Permissions.DashboardView);
+        await FolderAsync(admin, node, "A");
+
+        var ghost = Guid.NewGuid();
+        var seen = await SummaryAsync(viewer.Client, node, ghost);
+        Assert.Equal(1, seen.GetArrayLength());
+        Assert.Equal((1, 0), Counts(seen, node));
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await nobody.Client.GetAsync(U($"/api/v1/folders/summary?ownerIds={node}"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(U("/api/v1/folders/summary"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(U("/api/v1/folders/summary?ownerIds=not-an-id"))).StatusCode);
+        var max = string.Join(',', Enumerable.Range(0, 200).Select(_ => Guid.NewGuid()));
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync(U($"/api/v1/folders/summary?ownerIds={max}"))).StatusCode);
+        var tooMany = await admin.GetAsync(U($"/api/v1/folders/summary?ownerIds={max},{Guid.NewGuid()}"));
+        Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
+        Assert.Equal("Folder.SummaryTooMany", await tooMany.ProblemCodeAsync());
     }
 
     [Fact]

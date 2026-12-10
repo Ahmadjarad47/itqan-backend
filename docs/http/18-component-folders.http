@@ -147,3 +147,11 @@ Authorization: Bearer {{token}}
 ### The two links below are for the document server only (no Bearer; the t token inside the config authorises them, 10 hours):
 ###   GET  {{api}}/files/{{fileId}}/office/content?t=...    the bytes (401 File.OfficeTokenInvalid for a bad token)
 ###   POST {{api}}/files/{{fileId}}/office/callback?t=...   OnlyOffice's save callback, answers { "error": 0 } (or 1 when the save was refused)
+
+### ─── Top-level counts per component (D10) ───────────────────
+### The product-tree file browser shows "N sub-components · N files" on each card. One call for up to 200 components (more → 400).
+### [{ ownerId, folderCount, fileCount }]: the component's own top-level folders and files (pictures not counted).
+### Ids the caller may not see, or that do not exist, are left out; a caller with no view permission at all gets 403.
+
+GET {{api}}/folders/summary?ownerIds={{nodeId}},{{otherNodeId}}
+Authorization: Bearer {{token}}
