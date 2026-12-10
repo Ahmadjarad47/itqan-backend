@@ -51,6 +51,6 @@ internal sealed class CreateBomNodeCommandHandler(IApplicationDbContext db, IUni
             parent, code, command.Name, command.Description, command.Discipline, command.OwnerId, command.Quantity, command.Unit);
         db.BomNodes.Add(node);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return node.ToResponse(new BomTree([.. tree.Nodes, node]), [], await BomNodeOwners.NameAsync(db, node, cancellationToken));
+        return node.ToResponse(new BomTree([.. tree.Nodes, node]), [], await BomNodeOwners.NameAsync(db, node, cancellationToken), NodeVersionInfo.None);
     }
 }

@@ -50,6 +50,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("text[]")
                         .HasColumnName("variability_criteria");
 
+                    b.Property<Guid?>("CurrentVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("current_version_id");
+
                     b.Property<string>("CustomFields")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -2033,6 +2037,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("code");
 
+                    b.Property<int?>("CopyNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("copy_number");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -2063,6 +2071,14 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasDefaultValue("template")
+                        .HasColumnName("kind");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -2076,6 +2092,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ProgramId")
                         .HasColumnType("uuid")
                         .HasColumnName("program_id");
+
+                    b.Property<Guid?>("SourceProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_project_id");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -2105,11 +2125,21 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_projects_code")
                         .HasFilter("is_deleted = false");
 
+                    b.HasIndex("Kind")
+                        .HasDatabaseName("ix_projects_kind");
+
                     b.HasIndex("ProgramId")
                         .HasDatabaseName("ix_projects_program_id");
 
+                    b.HasIndex("SourceProjectId", "CopyNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_projects_source_project_id_copy_number")
+                        .HasFilter("is_deleted = false");
+
                     b.ToTable("projects", "org", t =>
                         {
+                            t.HasCheckConstraint("ck_projects_kind", "kind IN ('template', 'production')");
+
                             t.HasCheckConstraint("ck_projects_production_quantity", "production_quantity >= 1");
 
                             t.HasCheckConstraint("ck_projects_status", "status IN ('planning', 'active', 'on-hold', 'completed')");
@@ -4872,6 +4902,12 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ProgramId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_projects_programs_program_id");
+
+                    b.HasOne("Erp101.Domain.Organization.Project", null)
+                        .WithMany()
+                        .HasForeignKey("SourceProjectId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_projects_projects_source_project_id");
                 });
 
             modelBuilder.Entity("Erp101.Domain.Organization.ProjectModel", b =>

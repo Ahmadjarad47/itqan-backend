@@ -96,6 +96,31 @@ public sealed class Attachment : AuditableEntity
         return Result.Success();
     }
 
+    /// <summary>
+    /// Spec 19, T4: the same file under another owner (and folder): a new row and a new storage key; the bytes are copied by the caller.
+    /// A ready preview is copied too (its key follows the new storage key), a pending one is queued again, a failed one stays failed.
+    /// </summary>
+    public Attachment CopyTo(Guid ownerId, Guid? folderId)
+    {
+        var copy = new Attachment
+        {
+            OwnerType = OwnerType,
+            OwnerId = ownerId,
+            SubKey = SubKey,
+            SubId = SubId,
+            Kind = Kind,
+            FileName = FileName,
+            ContentType = ContentType,
+            Size = Size,
+            UploadedBy = UploadedBy,
+            FolderId = folderId,
+            PreviewStatus = PreviewStatus,
+        };
+        copy.StorageKey = $"{JsonNamingPolicy.KebabCaseLower.ConvertName(OwnerType.ToString())}/{ownerId}/{copy.Id}";
+        copy.PreviewKey = PreviewKey is null ? null : copy.StorageKey + ".dxf";
+        return copy;
+    }
+
     /// <summary>A picture is served as what its bytes are, even when the upload claimed another picture type.</summary>
     public void UseDetectedImageType(string detected) => ContentType = detected;
 

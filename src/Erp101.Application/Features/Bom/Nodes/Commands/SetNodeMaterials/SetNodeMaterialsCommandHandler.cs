@@ -32,6 +32,6 @@ internal sealed class SetNodeMaterialsCommandHandler(IApplicationDbContext db, I
 
         node.SetMaterials(command.Materials.Select(m => (m.MaterialId, m.Quantity)));
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return node.ToResponse(tree, await NodeMaterials.LoadAsync(db, node, cancellationToken), await BomNodeOwners.NameAsync(db, node, cancellationToken));
+        return node.ToResponse(tree, await NodeMaterials.LoadAsync(db, node, cancellationToken), await BomNodeOwners.NameAsync(db, node, cancellationToken), await NodeVersionInfos.LoadAsync(db, node, cancellationToken));
     }
 }

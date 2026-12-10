@@ -16,6 +16,7 @@ internal sealed class GetProjectsEndpoint : IEndpoint
                     string? q = null,
                     Guid? programId = null,
                     string? status = null,
+                    string? kind = null,
                     int page = 1,
                     int pageSize = 50) =>
             {
@@ -25,10 +26,19 @@ internal sealed class GetProjectsEndpoint : IEndpoint
                     return problem;
                 }
 
-                return (await sender.Send(new GetProjectsQuery(q, programId, parsed, new PageRequest(page, pageSize)), ct)).ToHttpResult();
+                var parsedKind = KebabCaseEnum.ParseQuery<ProjectKind>(kind, nameof(kind), out var kindProblem); // spec 19: templates unless asked
+                if (kindProblem is not null)
+                {
+                    return kindProblem;
+                }
+
+                return (await sender.Send(
+                        new GetProjectsQuery(q, programId, parsed, parsedKind ?? ProjectKind.Template, new PageRequest(page, pageSize)), ct))
+                    .ToHttpResult();
             })
             .RequireAuthorization(Permissions.ProjectsView)
             .WithTags(OrganizationTags.Projects)
             .WithSummary("المشاريع مع البحث والترقيم")
-            .WithDescription("q يبحث في الرمز والاسم والزبون. status: planning | active | on-hold | completed.");
+            .WithDescription("q يبحث في الرمز والاسم والزبون. status: planning | active | on-hold | completed. "
+                + "kind: template (الافتراضي، صفحة المشاريع) | production (قيد الإنتاج). كل مشروع فيه kind وsourceProjectId وsourceCode وcopyNumber.");
 }

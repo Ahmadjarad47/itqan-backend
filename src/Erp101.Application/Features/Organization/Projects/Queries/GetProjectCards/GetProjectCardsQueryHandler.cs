@@ -17,6 +17,7 @@ internal sealed class GetProjectCardsQueryHandler(IApplicationDbContext db, IUse
     public async ValueTask<Result<ProjectCardsResponse>> Handle(GetProjectCardsQuery query, CancellationToken cancellationToken)
     {
         var perProgram = await db.Projects.AsNoTracking()
+            .Where(p => p.Kind == query.Kind)
             .GroupBy(p => p.ProgramId)
             .Select(g => new { ProgramId = g.Key, Projects = g.Count() })
             .ToListAsync(cancellationToken);
@@ -26,6 +27,7 @@ internal sealed class GetProjectCardsQueryHandler(IApplicationDbContext db, IUse
             [.. perProgram.Where(g => g.ProgramId is not null).Select(g => new ProgramProjectCount(g.ProgramId!.Value, g.Projects))]);
 
         var matching = db.Projects.AsNoTracking()
+            .Where(p => p.Kind == query.Kind)
             .Where(p => query.ProgramId == null || p.ProgramId == query.ProgramId)
             .Where(p => !query.WithoutProgram || p.ProgramId == null);
         var total = await matching.CountAsync(cancellationToken);
@@ -64,6 +66,9 @@ internal sealed class GetProjectCardsQueryHandler(IApplicationDbContext db, IUse
             groupCosts = await db.OperationGroups.AsNoTracking().ToDictionaryAsync(g => g.Id, g => g.UnitCost, cancellationToken);
         }
 
+        var sourceIds = projects.Select(p => p.SourceProjectId).OfType<Guid>().Distinct().ToList();
+        var sourceCodes = await db.Projects.AsNoTracking().Where(s => sourceIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Code, cancellationToken);
+
         var cards = projects.Select(p =>
         {
             var tree = trees.GetValueOrDefault(p.Id);
@@ -86,7 +91,11 @@ internal sealed class GetProjectCardsQueryHandler(IApplicationDbContext db, IUse
                 top?.ImageId,
                 top?.Discipline,
                 top is null ? 0 : Math.Round(ProgressRollup.Of(tree!, top.Id, routes, bought, p.ProductionQuantity), 2),
-                !seesCost ? null : top is null ? 0 : Math.Round(CostRollup.UnitCost(tree!, top.Id, routes, materialCosts, groupCosts, p.ProductionQuantity), 2));
+                !seesCost ? null : top is null ? 0 : Math.Round(CostRollup.UnitCost(tree!, top.Id, routes, materialCosts, groupCosts, p.ProductionQuantity), 2),
+                p.Kind,
+                p.SourceProjectId,
+                p.SourceProjectId is { } sourceId ? sourceCodes.GetValueOrDefault(sourceId) : null,
+                p.CopyNumber);
         }).ToList();
 
         return new ProjectCardsResponse(counts, new PagedList<ProjectCard>(cards, Math.Max(query.Page.Page, 1), query.Page.Take, total));

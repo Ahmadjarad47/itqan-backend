@@ -31,6 +31,7 @@ internal sealed class GetProjectItemsQueryHandler(IApplicationDbContext db)
             row.Node.InfluenceRole,
             row.Node.Criteria,
             [.. versions.Where(v => v.NodeId == row.Node.Id).Select(v => NodeVersion.CodeOf(row.Node.Code, v.Number))],
+            row.Node.CurrentVersionId is { } current && versions.Find(v => v.Id == current) is { } currentVersion ? NodeVersion.CodeOf(row.Node.Code, currentVersion.Number) : null,
             impacts.Count(i => i.InfluencerNodeId == row.Node.Id || i.AffectedNodeId == row.Node.Id),
             row.Node.Version))];
         return Result.Success(items);

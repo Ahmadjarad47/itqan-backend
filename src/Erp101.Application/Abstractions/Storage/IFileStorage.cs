@@ -13,6 +13,9 @@ public interface IFileStorage
     /// <summary>The object's bytes; the caller disposes the stream.</summary>
     Task<Result<Stream>> OpenReadAsync(string key, CancellationToken cancellationToken);
 
+    /// <summary>Spec 19, T4: a server-side copy of an object to another key; the bytes never pass through the API.</summary>
+    Task<Result> CopyAsync(string sourceKey, string targetKey, CancellationToken cancellationToken);
+
     /// <summary>Deleting an object that is already gone is a success.</summary>
     Task<Result> DeleteAsync(string key, CancellationToken cancellationToken);
 }

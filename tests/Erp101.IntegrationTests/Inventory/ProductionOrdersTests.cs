@@ -5,6 +5,7 @@ using System.Text.Json;
 using Erp101.IntegrationTests.Infrastructure;
 using static Erp101.IntegrationTests.Bom.BomApi;
 using static Erp101.IntegrationTests.Inventory.InventoryApi;
+using Erp101.IntegrationTests.Organization;
 using static Erp101.IntegrationTests.Organization.OrganizationApi;
 
 namespace Erp101.IntegrationTests.Inventory;
@@ -45,7 +46,7 @@ public sealed class ProductionOrdersTests(ApiFactory factory)
     {
         var (projectId, rootId, prefix, _) = await CreateProjectAsync(admin);
         var (camera, cameraCode, _) = await AddAsync(admin, rootId);
-        var (mount, _, _) = await AddAsync(admin, rootId);
+        var (mount, mountCode, _) = await AddAsync(admin, rootId);
         var cameraV1 = await ClassifyAsync(admin, camera, "influencer");
         var mountV1 = await ClassifyAsync(admin, mount, "affected");
         var made = await admin.PostAsJsonAsync(U($"/api/v1/projects/{projectId}/impacts"), new
@@ -87,7 +88,17 @@ public sealed class ProductionOrdersTests(ApiFactory factory)
         var (cardV2, _, _) = await MaterialAsync(admin, "fifo", (warehouse, shelves[0], stockV2, 5m));
         await BindCardAsync(admin, camera, cameraV1, cardV1);
         await BindCardAsync(admin, camera, cameraV2, cardV2);
-        return new Setup(projectId, $"{prefix}-100", camera, cameraCode, cameraV1, cameraV2, mount, mountV1, mountV2, cardV1, cardV2);
+
+        // Spec 19, T9: contracts are signed on production copies, so the scenarios run on a copy of the template just built.
+        var (copyId, copyCode, copyPrefix, _) = await ProductionCopyApi.CopiedAsync(admin, projectId);
+        var copyCamera = await ProductionCopyApi.NodeIdByCodeAsync(admin, copyId, cameraCode.Replace(prefix, copyPrefix, StringComparison.Ordinal));
+        var copyMount = await ProductionCopyApi.NodeIdByCodeAsync(admin, copyId, mountCode.Replace(prefix, copyPrefix, StringComparison.Ordinal));
+        var cameraVersions = await ProductionCopyApi.VersionsAsync(admin, copyCamera);
+        var mountVersions = await ProductionCopyApi.VersionsAsync(admin, copyMount);
+        return new Setup(
+            copyId, copyCode, copyCamera, cameraCode.Replace(prefix, copyPrefix, StringComparison.Ordinal),
+            cameraVersions[0].GetProperty("id").GetGuid(), cameraVersions[1].GetProperty("id").GetGuid(),
+            copyMount, mountVersions[0].GetProperty("id").GetGuid(), mountVersions[1].GetProperty("id").GetGuid(), cardV1, cardV2);
     }
 
     private static object[] Pick(Setup s, Guid cameraVersion, Guid? mountVersion = null) =>
@@ -121,7 +132,7 @@ public sealed class ProductionOrdersTests(ApiFactory factory)
         var camera = none.GetProperty("components").EnumerateArray().Single(c => c.GetProperty("nodeId").GetGuid() == s.Camera);
         var mount = none.GetProperty("components").EnumerateArray().Single(c => c.GetProperty("nodeId").GetGuid() == s.Mount);
         Assert.Equal("choose", camera.GetProperty("status").GetString());
-        Assert.Equal(s.CameraV2, camera.GetProperty("suggestedVersionId").GetGuid()); // C11: the newest
+        Assert.Equal(s.CameraV1, camera.GetProperty("suggestedVersionId").GetGuid()); // spec 19, K2: the current version (v1 from the start) over the newest (C11)
         Assert.Equal("waiting", mount.GetProperty("status").GetString());
         Assert.False(none.GetProperty("complete").GetBoolean());
 
@@ -311,6 +322,10 @@ public sealed class ProductionOrdersTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Conflict, cardDelete.StatusCode);
         Assert.Equal("Material.Reserved", await cardDelete.ProblemCodeAsync());
 
+        // A copy starts active; only a project in planning can be deleted (P6), so put it back in planning first.
+        var planning = await ProgramsProjects.ProgramsProjectsApi.UpdateProjectAsync(
+            admin, s.ProjectId, await ETagOfAsync(admin, $"/api/v1/projects/{s.ProjectId}"), programId: null);
+        Assert.Equal(HttpStatusCode.OK, planning.StatusCode);
         var project = await admin.GetAsync(U($"/api/v1/projects/{s.ProjectId}"));
         var projectDelete = await SendAsync(admin, HttpMethod.Delete, $"/api/v1/projects/{s.ProjectId}", project.Headers.ETag);
         Assert.Equal(HttpStatusCode.Conflict, projectDelete.StatusCode);

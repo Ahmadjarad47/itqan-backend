@@ -40,6 +40,15 @@ public sealed class S3FileStorage(IOptions<StorageOptions> options, ILogger<S3Fi
         return result.IsFailure ? result.Error : stream!;
     }
 
+    public async Task<Result> CopyAsync(string sourceKey, string targetKey, CancellationToken cancellationToken) =>
+        await RunAsync(async client =>
+        {
+            await EnsureBucketAsync(client, cancellationToken);
+            await client.CopyObjectAsync(
+                new CopyObjectRequest { SourceBucket = _options.Bucket, SourceKey = sourceKey, DestinationBucket = _options.Bucket, DestinationKey = targetKey },
+                cancellationToken);
+        });
+
     public async Task<Result> DeleteAsync(string key, CancellationToken cancellationToken) =>
         await RunAsync(async client =>
         {

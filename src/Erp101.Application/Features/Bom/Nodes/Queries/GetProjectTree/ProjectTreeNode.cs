@@ -19,4 +19,7 @@ public sealed record ProjectTreeNode(
     int ChildCount,
     decimal QuantityPerEndProduct,
     uint Version,
-    string? OwnerName);
+    string? OwnerName,
+    NodeVariability? Variability = null,
+    int ActiveVersionCount = 0,
+    string? CurrentVersionCode = null);

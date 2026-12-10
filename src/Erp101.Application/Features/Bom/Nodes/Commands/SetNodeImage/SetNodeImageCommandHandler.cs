@@ -65,6 +65,6 @@ internal sealed class SetNodeImageCommandHandler(IApplicationDbContext db, IUnit
             throw;
         }
 
-        return node.ToResponse(tree, await NodeMaterials.LoadAsync(db, node, cancellationToken), await BomNodeOwners.NameAsync(db, node, cancellationToken));
+        return node.ToResponse(tree, await NodeMaterials.LoadAsync(db, node, cancellationToken), await BomNodeOwners.NameAsync(db, node, cancellationToken), await NodeVersionInfos.LoadAsync(db, node, cancellationToken));
     }
 }

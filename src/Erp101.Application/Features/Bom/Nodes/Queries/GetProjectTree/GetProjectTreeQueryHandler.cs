@@ -24,6 +24,9 @@ internal sealed class GetProjectTreeQueryHandler(IApplicationDbContext db) : IQu
         }
 
         var owners = await BomNodeOwners.NamesAsync(db, tree.Nodes, cancellationToken);
+        var nodeIds = tree.Nodes.Select(n => n.Id).ToList();
+        var activeVersions = (await db.NodeVersions.AsNoTracking().Where(v => nodeIds.Contains(v.NodeId) && !v.Retired).Select(v => new { v.Id, v.NodeId, v.Number }).ToListAsync(cancellationToken))
+            .ToLookup(v => v.NodeId);
         var nodes = tree.Flatten()
             .Select(item => new ProjectTreeNode(
                 item.Node.Id,
@@ -41,7 +44,12 @@ internal sealed class GetProjectTreeQueryHandler(IApplicationDbContext db) : IQu
                 tree.Children(item.Node.Id).Count,
                 tree.QuantityPerEndProduct(item.Node.Id),
                 item.Node.Version,
-                item.Node.OwnerId is { } owner ? owners.GetValueOrDefault(owner) : null))
+                item.Node.OwnerId is { } owner ? owners.GetValueOrDefault(owner) : null,
+                item.Node.Variability,
+                activeVersions[item.Node.Id].Count(),
+                item.Node.CurrentVersionId is { } current && activeVersions[item.Node.Id].FirstOrDefault(v => v.Id == current) is { } currentVersion
+                    ? NodeVersion.CodeOf(item.Node.Code, currentVersion.Number)
+                    : null))
             .ToList();
 
         return new ProjectTreeResponse(query.ProjectId, root.Id, tree.Depth() + 1, nodes.Count, nodes);

@@ -44,6 +44,11 @@ internal sealed class DeleteProjectCommandHandler(IApplicationDbContext db, IUni
             return ProjectErrors.HasOrders; // spec 13, C27
         }
 
+        foreach (var copy in await db.Projects.Where(p => p.SourceProjectId == project.Id).ToListAsync(cancellationToken))
+        {
+            copy.ClearSource(); // spec 19, T6: soft delete never fires the foreign key's SET NULL
+        }
+
         var models = await db.ProjectModels.Include(m => m.Units).Where(m => m.ProjectId == project.Id).ToListAsync(cancellationToken);
         var nodes = await db.BomNodes.Where(n => n.ProjectId == project.Id).ToListAsync(cancellationToken);
         db.ProjectModels.RemoveRange(models);

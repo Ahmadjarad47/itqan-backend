@@ -45,6 +45,9 @@ internal sealed class BomNodeConfiguration : IEntityTypeConfiguration<BomNode>
             new ValueComparer<IReadOnlyList<VariabilityCriterion>>((a, b) => a!.SequenceEqual(b!), c => c.Aggregate(0, (h, x) => HashCode.Combine(h, x)), c => c.ToList()));
         builder.Ignore(n => n.IsRoot);
         builder.Ignore(n => n.IsVariable);
+        // Spec 19, K1: a plain column. Its foreign key to node_versions (ON DELETE SET NULL) is added by the ProductionCopies migration only: a
+        // node and its versions point at each other, which EF cannot order when both are inserted in one save.
+        builder.Property(n => n.CurrentVersionId);
 
         builder.HasMany(n => n.Materials).WithOne().HasForeignKey(m => m.NodeId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(n => n.Materials).HasField("_materials").UsePropertyAccessMode(PropertyAccessMode.Field);

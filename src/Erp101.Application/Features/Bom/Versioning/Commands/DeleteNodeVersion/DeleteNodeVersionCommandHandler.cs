@@ -36,6 +36,7 @@ internal sealed class DeleteNodeVersionCommandHandler(IApplicationDbContext db, 
         versioning.RemoveLinks(db, versioning.Links.Where(l => l.InfluencerVersionId == version.Id || l.AffectedVersionId == version.Id));
         versioning.Versions.Remove(version);
         db.NodeVersions.Remove(version);
+        versioning.Node(version.NodeId)!.EnsureCurrentVersion(versioning.Versions); // spec 19, K1
         var verified = versioning.Verify(impacts);
         if (verified.IsFailure)
         {

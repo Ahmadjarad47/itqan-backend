@@ -11,6 +11,6 @@ internal sealed class GetBomNodeByIdQueryHandler(IApplicationDbContext db) : IQu
     public async ValueTask<Result<BomNodeResponse>> Handle(GetBomNodeByIdQuery query, CancellationToken cancellationToken)
     {
         var (node, tree) = await BomNodeLoader.LoadWithTreeAsync(db, query.Id, forChange: false, cancellationToken);
-        return node is null ? BomNodeErrors.NotFound : node.ToResponse(tree, await NodeMaterials.LoadAsync(db, node, cancellationToken), await BomNodeOwners.NameAsync(db, node, cancellationToken));
+        return node is null ? BomNodeErrors.NotFound : node.ToResponse(tree, await NodeMaterials.LoadAsync(db, node, cancellationToken), await BomNodeOwners.NameAsync(db, node, cancellationToken), await NodeVersionInfos.LoadAsync(db, node, cancellationToken));
     }
 }

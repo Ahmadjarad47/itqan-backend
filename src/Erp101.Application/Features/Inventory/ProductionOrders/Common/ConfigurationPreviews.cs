@@ -18,7 +18,10 @@ internal static class ConfigurationPreviews
             var versions = versioning.ActiveVersions(node.Id)
                 .Select(v => new ConfigurationVersionOption(v.Id, versioning.CodeOf(v), v.Number, v.Description, c.Available.Contains(v.Id)))
                 .ToList();
-            var suggested = c.Available.Select(versioning.Version).OfType<NodeVersion>().OrderByDescending(v => v.Number).FirstOrDefault()?.Id;
+            // Spec 19, K2: the current version when it fits the picks, else the newest fitting one (C11).
+            var suggested = node.CurrentVersionId is { } currentId && c.Available.Contains(currentId)
+                ? currentId
+                : c.Available.Select(versioning.Version).OfType<NodeVersion>().OrderByDescending(v => v.Number).FirstOrDefault()?.Id;
             return new ResolvedComponentResponse(
                 node.Id,
                 node.Code,

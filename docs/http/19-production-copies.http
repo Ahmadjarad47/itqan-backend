@@ -1,0 +1,114 @@
+### Part 19: Templates, production copies and the component's current version
+### Run the requests in order. Logging in saves the token in {{token}}.
+### Everything on /projects is a template. Sending a template to production takes an independent copy of the whole project (tree, versions,
+### relations and matrix, folders and files, routes). A copy opens with the same project, tree and component pages.
+### Permission: projects.manage for the preview and the copy (the create key; there is no separate projects-create); bom.edit for the current version.
+### Codes (T3): the part of the typed code before the first "-" is the new prefix; RADP-4.3.4 becomes PRD1-4.3.4. Same prefix as the template: 400 Project.InvalidCode.
+### Contracts (production orders) are signed on production copies only: 400 Contract.TemplateProject on a template.
+### Live: topic "projects" (project, bom-node, folder, attachment, operation rows as they are created).
+
+@host = http://localhost:8080
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@factory.example", "password": "Admin12345" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### ─── Pick a template ────────────────────────────────────────
+### Put the id of a template project here.
+@templateId = 00000000-0000-0000-0000-000000000000
+
+### ─── The lists: templates (default) and production copies ───
+
+GET {{api}}/projects?kind=template
+Authorization: Bearer {{token}}
+
+###
+
+### Each item adds kind, sourceProjectId, sourceCode, copyNumber (the cards endpoint takes kind too and returns sourceCode and copyNumber).
+GET {{api}}/projects?kind=production
+Authorization: Bearer {{token}}
+
+###
+
+GET {{api}}/projects/cards?kind=production&page=1&pageSize=12
+Authorization: Bearer {{token}}
+
+### ─── Preview: a dry run, nothing is saved ───────────────────
+### 200 { nodeCount, variableCount, versionCount, impactCount, fileCount, fileBytes, operationCount, prefix, conflicts: [code] }
+
+GET {{api}}/projects/{{templateId}}/production-copy/preview?code=PRD1-A102
+Authorization: Bearer {{token}}
+
+### ─── Send to production (201 + ETag + Location) ─────────────
+### 400 Project.NotTemplate (copying a copy), 409 Project.CodeTaken, 400 Project.InvalidCode (same prefix),
+### 409 BomNode.CodesTaken (names the colliding codes), 400 Project.CopyTooLarge (5000 components or 5 GB), 503 File.StorageUnavailable (nothing saved).
+
+# @name copy
+POST {{api}}/projects/{{templateId}}/production-copies
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "code": "PRD1-A102", "name": "نسخة إنتاج 1", "productionQuantity": 5, "dueDate": "2027-12-01" }
+
+###
+@copyId = {{copy.response.body.id}}
+
+### The new project: kind "production", sourceProjectId, sourceCode, copyNumber (1, 2, ... per template), status "active".
+GET {{api}}/projects/{{copyId}}
+Authorization: Bearer {{token}}
+
+### ─── A failing request: copying a copy → 400 Project.NotTemplate ───
+
+POST {{api}}/projects/{{copyId}}/production-copies
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "code": "PRD2-A102", "name": "x", "productionQuantity": 1, "dueDate": "2027-12-01" }
+
+### ─── Contracts: 201 on a copy, 400 Contract.TemplateProject on a template ───
+
+POST {{api}}/projects/{{templateId}}/production-orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "selections": [], "quantity": 1, "name": "تهيئة", "contractRef": "CT-1", "contractDate": "2027-01-15" }
+
+### ─── The current version of a variable component ────────────
+### Put the id of a variable component (of the copy) and one of its active versions here.
+@nodeId = 00000000-0000-0000-0000-000000000000
+@versionId = 00000000-0000-0000-0000-000000000000
+
+### The node adds currentVersionId, currentVersionCode, activeVersionCount (ETag = its version).
+# @name node
+GET {{api}}/nodes/{{nodeId}}
+Authorization: Bearer {{token}}
+
+###
+@nodeETag = {{node.response.headers.ETag}}
+
+### Versions: each one has current (true for exactly one on a variable component).
+GET {{api}}/nodes/{{nodeId}}/versions
+Authorization: Bearer {{token}}
+
+### Set it (If-Match). 400 NodeVersion.NotCurrentCandidate (retired or another component's), 422 BomNode.NotVariable, 404, 412, 428, 403.
+PUT {{api}}/nodes/{{nodeId}}/current-version
+Authorization: Bearer {{token}}
+Content-Type: application/json
+If-Match: {{nodeETag}}
+
+{ "versionId": "{{versionId}}" }
+
+### The tree (variability, activeVersionCount, currentVersionCode per node) and the items (currentVersion) show it too.
+GET {{api}}/projects/{{copyId}}/tree
+Authorization: Bearer {{token}}
+
+###
+
+GET {{api}}/projects/{{copyId}}/items
+Authorization: Bearer {{token}}

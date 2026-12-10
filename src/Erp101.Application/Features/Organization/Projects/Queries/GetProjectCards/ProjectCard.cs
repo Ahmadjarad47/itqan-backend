@@ -24,4 +24,8 @@ public sealed record ProjectCard(
     Guid? RootImageId,
     Discipline? RootDiscipline,
     decimal Progress,
-    decimal? UnitCost);
+    decimal? UnitCost,
+    ProjectKind Kind = ProjectKind.Template,
+    Guid? SourceProjectId = null,
+    string? SourceCode = null,
+    int? CopyNumber = null);

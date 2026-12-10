@@ -29,11 +29,15 @@ internal sealed class GetProjectsQueryHandler(IApplicationDbContext db) : IQuery
             projects = projects.Where(p => p.Status == status);
         }
 
+        projects = projects.Where(p => p.Kind == query.Kind); // spec 19
+
         var total = await projects.CountAsync(cancellationToken);
         var page = await (
                 from p in projects
                 join g in db.Programs on p.ProgramId equals g.Id into programs
                 from g in programs.DefaultIfEmpty()
+                join s in db.Projects on p.SourceProjectId equals s.Id into sources
+                from s in sources.DefaultIfEmpty()
                 orderby p.Code
                 select new
                 {
@@ -47,6 +51,10 @@ internal sealed class GetProjectsQueryHandler(IApplicationDbContext db) : IQuery
                     p.DueDate,
                     p.Status,
                     ModelCount = db.ProjectModels.Count(m => m.ProjectId == p.Id),
+                    p.Kind,
+                    p.SourceProjectId,
+                    SourceCode = s == null ? null : s.Code,
+                    p.CopyNumber,
                 })
             .Skip(query.Page.Skip)
             .Take(query.Page.Take)
@@ -74,7 +82,11 @@ internal sealed class GetProjectsQueryHandler(IApplicationDbContext db) : IQuery
                 p.ModelCount,
                 root?.Id,
                 root is null ? 0 : tree!.Depth() + 1,
-                root is null ? 0 : tree!.Children(root.Id).Count);
+                root is null ? 0 : tree!.Children(root.Id).Count,
+                p.Kind,
+                p.SourceProjectId,
+                p.SourceCode,
+                p.CopyNumber);
         }).ToList();
 
         return new PagedList<ProjectListItem>(items, Math.Max(query.Page.Page, 1), query.Page.Take, total);

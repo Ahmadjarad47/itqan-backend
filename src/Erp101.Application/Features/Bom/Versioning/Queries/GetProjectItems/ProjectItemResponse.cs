@@ -12,5 +12,6 @@ public sealed record ProjectItemResponse(
     InfluenceRole? InfluenceRole,
     IReadOnlyList<VariabilityCriterion> Criteria,
     IReadOnlyList<string> Versions,
+    string? CurrentVersion,
     int ImpactCount,
     uint Version);

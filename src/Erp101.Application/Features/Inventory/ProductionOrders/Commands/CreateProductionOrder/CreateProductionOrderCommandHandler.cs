@@ -20,10 +20,15 @@ internal sealed class CreateProductionOrderCommandHandler(
 
     private async Task<Result<ProductionOrderResponse>> RunAsync(CreateProductionOrderCommand command, CancellationToken cancellationToken)
     {
-        var project = await db.Projects.AsNoTracking().Where(p => p.Id == command.ProjectId).Select(p => new { p.Code }).SingleOrDefaultAsync(cancellationToken);
+        var project = await db.Projects.AsNoTracking().Where(p => p.Id == command.ProjectId).Select(p => new { p.Code, p.Kind }).SingleOrDefaultAsync(cancellationToken);
         if (project is null)
         {
             return ProjectErrors.NotFound;
+        }
+
+        if (project.Kind != ProjectKind.Production)
+        {
+            return ProjectErrors.ContractOnTemplate; // spec 19, T9
         }
 
         var versioning = await ProjectVersioning.LoadAsync(db, command.ProjectId, cancellationToken);

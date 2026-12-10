@@ -19,4 +19,8 @@ public sealed record ProjectListItem(
     int ModelCount,
     Guid? RootNodeId,
     int Levels,
-    int MainComponents);
+    int MainComponents,
+    ProjectKind Kind = ProjectKind.Template,
+    Guid? SourceProjectId = null,
+    string? SourceCode = null,
+    int? CopyNumber = null);

@@ -135,6 +135,12 @@ public sealed class RoutingOperation : AuditableEntity, ICustomizable
     /// <summary>Spec 05b, P3: the consumables were deducted (or, in the demo seed, are taken as already deducted).</summary>
     public void MarkConsumablesPosted() => ConsumablesPosted = true;
 
+    /// <summary>Spec 19, T4: the planning data, to make the same plan on a copy of the route.</summary>
+    public OperationPlan ToPlan() => new(
+        Sequence, Name, Description, Location, WorkstationId, DepartmentId, CompanyHourlyRate, Subcontractor, ExternalUnitCost,
+        EarliestStart, LatestFinish, PlannedHours, SetupMinutes, RunMinutesPerUnit, Instructions, CostMode, LumpUnitCost,
+        MachineHourlyRate, WorkerHourlyRate);
+
     /// <summary>R14: not completed and past its latest finish.</summary>
     public bool IsLateOn(DateOnly today) => !Completed && LatestFinish < today;
 

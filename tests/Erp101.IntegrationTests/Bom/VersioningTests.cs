@@ -2,9 +2,15 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Erp101.Domain.People;
+using Erp101.Infrastructure.Persistence;
+using Erp101.Infrastructure.Persistence.Auditing;
 using Erp101.IntegrationTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using static Erp101.IntegrationTests.Bom.BomApi;
 using static Erp101.IntegrationTests.Organization.OrganizationApi;
+using static Erp101.IntegrationTests.Tasks.TasksApi;
 
 namespace Erp101.IntegrationTests.Bom;
 
@@ -304,5 +310,146 @@ public sealed class VersioningTests(ApiFactory factory)
         var versions = await response.JsonAsync();
         var version = versions.EnumerateArray().Single(v => v.GetProperty("id").GetGuid() == versionId).GetProperty("version").GetUInt32();
         return new EntityTagHeaderValue($"\"{version}\"");
+    }
+
+    private static Task<HttpResponseMessage> SetCurrentAsync(HttpClient client, Guid nodeId, EntityTagHeaderValue? etag, Guid versionId) =>
+        SendAsync(client, HttpMethod.Put, $"/api/v1/nodes/{nodeId}/current-version", etag, new { versionId });
+
+    private static async Task<Guid> NewVersionAsync(HttpClient client, Guid nodeId) =>
+        (await (await AddVersionAsync(client, nodeId)).JsonAsync()).GetProperty("id").GetGuid();
+
+    private static async Task<HttpResponseMessage> RetireVersionAsync(HttpClient client, Guid nodeId, Guid versionId) =>
+        await SendAsync(client, HttpMethod.Put, $"/api/v1/versions/{versionId}", await VersionTagAsync(client, nodeId, versionId),
+            new { description = "", materialId = (Guid?)null, retired = true });
+
+    private static async Task<JsonElement> NodeBodyAsync(HttpClient client, Guid id) => await (await client.GetAsync(U($"/api/v1/nodes/{id}"))).JsonAsync();
+
+    [Fact]
+    public async Task K1_a_variable_component_starts_with_v1_current_and_the_current_version_is_chosen_among_its_active_ones()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var (projectId, rootId, _, _) = await CreateProjectAsync(admin);
+        var node = await VariableAsync(admin, rootId, "influencer");
+        var other = await VariableAsync(admin, rootId, "affected");
+
+        var detail = await NodeBodyAsync(admin, node.Id);
+        Assert.Equal(node.V1, detail.GetProperty("currentVersionId").GetGuid());
+        Assert.Equal($"{node.Code}_v1", detail.GetProperty("currentVersionCode").GetString());
+        Assert.Equal(1, detail.GetProperty("activeVersionCount").GetInt32());
+
+        var v2 = await NewVersionAsync(admin, node.Id);
+        var v3 = await NewVersionAsync(admin, node.Id);
+        Assert.Equal(node.V1, (await NodeBodyAsync(admin, node.Id)).GetProperty("currentVersionId").GetGuid()); // adding does not move it
+        Assert.Equal(HttpStatusCode.OK, (await RetireVersionAsync(admin, node.Id, v3)).StatusCode);
+
+        var tag = await ETagOfAsync(admin, $"/api/v1/nodes/{node.Id}");
+        Assert.Equal((HttpStatusCode)428, (await SetCurrentAsync(admin, node.Id, null, v2)).StatusCode);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, (await SetCurrentAsync(admin, node.Id, new EntityTagHeaderValue("\"1\""), v2)).StatusCode);
+
+        var set = await SetCurrentAsync(admin, node.Id, tag, v2);
+        Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+        Assert.NotNull(set.Headers.ETag);
+        Assert.NotEqual(tag, set.Headers.ETag); // K3: the node's version moves
+        var body = await set.JsonAsync();
+        Assert.Equal(v2, body.GetProperty("currentVersionId").GetGuid());
+        Assert.Equal($"{node.Code}_v2", body.GetProperty("currentVersionCode").GetString());
+        Assert.Equal(2, body.GetProperty("activeVersionCount").GetInt32());
+        Assert.Equal(v2, (await NodeBodyAsync(admin, node.Id)).GetProperty("currentVersionId").GetGuid()); // persisted
+
+        var versions = await (await admin.GetAsync(U($"/api/v1/nodes/{node.Id}/versions"))).JsonAsync();
+        Assert.Equal([false, true, false], versions.EnumerateArray().Select(v => v.GetProperty("current").GetBoolean()));
+        var tree = await TreeAsync(admin, projectId);
+        var treeNode = NodeByCode(tree, node.Code);
+        Assert.Equal("variable", treeNode.GetProperty("variability").GetString());
+        Assert.Equal(2, treeNode.GetProperty("activeVersionCount").GetInt32());
+        Assert.Equal($"{node.Code}_v2", treeNode.GetProperty("currentVersionCode").GetString());
+        Assert.Equal(JsonValueKind.Null, tree.GetProperty("nodes").EnumerateArray().First().GetProperty("currentVersionCode").ValueKind);
+        var items = await (await admin.GetAsync(U($"/api/v1/projects/{projectId}/items"))).JsonAsync();
+        Assert.Equal($"{node.Code}_v2", items.EnumerateArray().Single(i => i.GetProperty("code").GetString() == node.Code).GetProperty("currentVersion").GetString());
+
+        // Refused: a retired version, another component's version, an unknown one, a fixed component.
+        var fresh = await ETagOfAsync(admin, $"/api/v1/nodes/{node.Id}");
+        var retired = await SetCurrentAsync(admin, node.Id, fresh, v3);
+        Assert.Equal(HttpStatusCode.BadRequest, retired.StatusCode);
+        Assert.Equal("NodeVersion.NotCurrentCandidate", await retired.ProblemCodeAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, (await SetCurrentAsync(admin, node.Id, fresh, other.V1)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SetCurrentAsync(admin, node.Id, fresh, Guid.NewGuid())).StatusCode);
+        var (fixedId, _, fixedTag) = await AddAsync(admin, rootId);
+        var notVariable = await SetCurrentAsync(admin, fixedId, fixedTag, node.V1);
+        Assert.Equal("BomNode.NotVariable", await notVariable.ProblemCodeAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await SetCurrentAsync(admin, Guid.NewGuid(), fresh, v2)).StatusCode);
+
+        // Permission (bom.edit) and sign-in; the change is audited (K3).
+        using var viewer = await PersonAsync(factory, admin, Permissions.ProjectsView);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SetCurrentAsync(viewer.Client, node.Id, fresh, node.V1)).StatusCode);
+        using var anonymous = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SetCurrentAsync(anonymous, node.Id, fresh, node.V1)).StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var updates = await db.Set<AuditLogEntry>().Where(e => e.EntityId == node.Id && e.Entity == "bom.nodes" && e.Action == AuditAction.Update).Select(e => e.After).ToListAsync();
+        Assert.Contains(updates, after => after!.Contains(v2.ToString(), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task K1_retiring_or_deleting_the_current_version_moves_it_and_going_back_to_fixed_clears_it()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var (_, rootId, _, _) = await CreateProjectAsync(admin);
+        var node = await VariableAsync(admin, rootId, "influencer");
+        var v2 = await NewVersionAsync(admin, node.Id);
+        var v3 = await NewVersionAsync(admin, node.Id);
+
+        // v1 is current; retiring it makes the highest remaining active version (v3) current.
+        Assert.Equal(HttpStatusCode.OK, (await RetireVersionAsync(admin, node.Id, node.V1)).StatusCode);
+        Assert.Equal(v3, (await NodeBodyAsync(admin, node.Id)).GetProperty("currentVersionId").GetGuid());
+
+        // Deleting v3 (never used) moves it to v2.
+        var deleted = await SendAsync(admin, HttpMethod.Delete, $"/api/v1/versions/{v3}", await VersionTagAsync(admin, node.Id, v3));
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        var afterDelete = await NodeBodyAsync(admin, node.Id);
+        Assert.Equal(v2, afterDelete.GetProperty("currentVersionId").GetGuid());
+        Assert.Equal(1, afterDelete.GetProperty("activeVersionCount").GetInt32());
+
+        // Restoring v1 does not take the place of the current one.
+        var restored = await SendAsync(admin, HttpMethod.Put, $"/api/v1/versions/{node.V1}", await VersionTagAsync(admin, node.Id, node.V1),
+            new { description = "", materialId = (Guid?)null, retired = false });
+        Assert.Equal(HttpStatusCode.OK, restored.StatusCode);
+        Assert.Equal(v2, (await NodeBodyAsync(admin, node.Id)).GetProperty("currentVersionId").GetGuid());
+
+        // Back to fixed (one version left active): no current version any more. First retire v1 again so one version is active.
+        Assert.Equal(HttpStatusCode.OK, (await RetireVersionAsync(admin, node.Id, node.V1)).StatusCode);
+        var fixedAgain = await ClassifyAsync(admin, node.Id, await ETagOfAsync(admin, $"/api/v1/nodes/{node.Id}"), "fixed", "influencer");
+        Assert.Equal(HttpStatusCode.OK, fixedAgain.StatusCode);
+        var body = await fixedAgain.JsonAsync();
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("currentVersionId").ValueKind);
+        Assert.Equal(0, body.GetProperty("activeVersionCount").GetInt32());
+
+        // Becoming variable again makes the highest version current once more.
+        var variable = await ClassifyAsync(admin, node.Id, await ETagOfAsync(admin, $"/api/v1/nodes/{node.Id}"), "variable", "influencer");
+        Assert.Equal(HttpStatusCode.OK, variable.StatusCode);
+        Assert.NotEqual(JsonValueKind.Null, (await variable.JsonAsync()).GetProperty("currentVersionId").ValueKind);
+    }
+
+    [Fact]
+    public async Task K2_the_wizard_suggests_the_current_version_when_it_fits_else_the_newest()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var (projectId, rootId, _, _) = await CreateProjectAsync(admin);
+        var node = await VariableAsync(admin, rootId, "influencer");
+        var v2 = await NewVersionAsync(admin, node.Id);
+
+        async Task<Guid?> SuggestedAsync()
+        {
+            var resolved = await (await admin.PostAsJsonAsync(U($"/api/v1/projects/{projectId}/configurations/resolve"),
+                new { selections = Array.Empty<object>(), quantity = 1 })).JsonAsync();
+            var component = resolved.GetProperty("components").EnumerateArray().Single(c => c.GetProperty("nodeId").GetGuid() == node.Id);
+            return component.GetProperty("suggestedVersionId").GetGuid();
+        }
+
+        Assert.Equal(node.V1, await SuggestedAsync()); // v1 is current from the start, newer v2 is not suggested over it
+        Assert.Equal(HttpStatusCode.OK, (await SetCurrentAsync(admin, node.Id, await ETagOfAsync(admin, $"/api/v1/nodes/{node.Id}"), v2)).StatusCode);
+        Assert.Equal(v2, await SuggestedAsync());
+        Assert.Equal(HttpStatusCode.OK, (await SetCurrentAsync(admin, node.Id, await ETagOfAsync(admin, $"/api/v1/nodes/{node.Id}"), node.V1)).StatusCode);
+        Assert.Equal(node.V1, await SuggestedAsync());
     }
 }

@@ -5,7 +5,7 @@ namespace Erp101.Application.Features.Bom.Nodes.Common;
 internal static class BomNodeMapping
 {
     /// <summary><paramref name="tree"/> is the node's whole project tree (level, path and children come from it).</summary>
-    public static BomNodeResponse ToResponse(this BomNode node, BomTree tree, IReadOnlyList<NodeMaterialResponse> materials, string? ownerName)
+    public static BomNodeResponse ToResponse(this BomNode node, BomTree tree, IReadOnlyList<NodeMaterialResponse> materials, string? ownerName, NodeVersionInfo versions)
     {
         var level = tree.Level(node.Id);
         return new BomNodeResponse(
@@ -36,6 +36,9 @@ internal static class BomNodeMapping
             Variability: node.Variability,
             Criteria: node.Criteria,
             VariabilityNote: node.VariabilityNote,
-            InfluenceRole: node.InfluenceRole);
+            InfluenceRole: node.InfluenceRole,
+            CurrentVersionId: node.CurrentVersionId,
+            CurrentVersionCode: versions.CurrentVersionCode,
+            ActiveVersionCount: versions.ActiveVersionCount);
     }
 }

@@ -51,4 +51,8 @@ public static class VersioningErrors
     /// <summary>C6, C7, C8: <paramref name="missing"/> are the codes of the versions left without a partner.</summary>
     public static Error Incomplete(IEnumerable<string> missing) => Error.Failure(
         "Compatibility.Incomplete", $"المواءمة ناقصة: كل إصدار فعّال لازم يتوافق مع إصدار واحد على الأقل من الطرف الثاني. الناقص: {string.Join("، ", missing)}.");
+
+    /// <summary>Spec 19, K1: the current version is one of the component's own active versions.</summary>
+    public static readonly Error NotCurrentCandidate = Error.Validation(
+        "NodeVersion.NotCurrentCandidate", "الإصدار الحالي لازم يكون إصداراً فعّالاً من إصدارات هذا المكوّن.");
 }

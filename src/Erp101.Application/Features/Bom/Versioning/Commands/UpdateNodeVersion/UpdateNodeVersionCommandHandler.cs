@@ -44,6 +44,7 @@ internal sealed class UpdateNodeVersionCommandHandler(IApplicationDbContext db, 
             version.Restore();
         }
 
+        versioning.Node(version.NodeId)!.EnsureCurrentVersion(versioning.Versions); // spec 19, K1
         var impacts = versioning.ImpactsOf(version.NodeId).ToList();
         var verified = versioning.Verify(impacts); // C8: retiring or restoring must not break the coverage
         if (verified.IsFailure)
@@ -54,6 +55,6 @@ internal sealed class UpdateNodeVersionCommandHandler(IApplicationDbContext db, 
         impacts.ForEach(i => i.TouchMatrix());
         await unitOfWork.SaveChangesAsync(cancellationToken);
         var used = await NodeVersionUsage.UsedAsync(db, [version.Id], cancellationToken);
-        return version.ToResponse(versioning.Nodes[version.NodeId].Code, used.Contains(version.Id));
+        return version.ToResponse(versioning.Nodes[version.NodeId].Code, used.Contains(version.Id), versioning.Nodes[version.NodeId].CurrentVersionId == version.Id);
     }
 }

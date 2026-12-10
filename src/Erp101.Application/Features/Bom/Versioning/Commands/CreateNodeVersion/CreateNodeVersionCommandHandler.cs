@@ -37,6 +37,7 @@ internal sealed class CreateNodeVersionCommandHandler(IApplicationDbContext db, 
             return linked.Error;
         }
 
+        node.EnsureCurrentVersion(versioning.Versions); // spec 19, K1
         var verified = versioning.Verify(versioning.ImpactsOf(node.Id)); // C7
         if (verified.IsFailure)
         {
@@ -44,6 +45,6 @@ internal sealed class CreateNodeVersionCommandHandler(IApplicationDbContext db, 
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return version.ToResponse(node.Code, used: false);
+        return version.ToResponse(node.Code, used: false, current: node.CurrentVersionId == version.Id);
     }
 }

@@ -112,6 +112,51 @@ public sealed class BomNode : AuditableEntity, ICustomizable
 
     public bool IsVariable => Variability == NodeVariability.Variable;
 
+    /// <summary>Spec 19, K1: the version the component is built with by default. Null for a fixed or unclassified component.</summary>
+    public Guid? CurrentVersionId { get; private set; }
+
+    /// <summary>K1: the caller has loaded the version; it must be an active version of this variable component.</summary>
+    public Result SetCurrentVersion(NodeVersion version)
+    {
+        if (!IsVariable)
+        {
+            return VersioningErrors.NotVariable;
+        }
+
+        if (version.NodeId != Id || version.Retired)
+        {
+            return VersioningErrors.NotCurrentCandidate;
+        }
+
+        CurrentVersionId = version.Id;
+        return Result.Success();
+    }
+
+    /// <summary>K1: going back to fixed clears it.</summary>
+    public void ClearCurrentVersion() => CurrentVersionId = null;
+
+    /// <summary>
+    /// K1: brings the current version in line with the component's classification and versions. A fixed component has none; a variable one
+    /// keeps its current version while that is still one of its active versions, otherwise the highest-numbered active version takes over
+    /// (becoming variable, retiring or deleting the current one). Call it after the versions were changed in memory.
+    /// </summary>
+    public void EnsureCurrentVersion(IEnumerable<NodeVersion> versions)
+    {
+        if (!IsVariable)
+        {
+            CurrentVersionId = null;
+            return;
+        }
+
+        var active = versions.Where(v => v.NodeId == Id && !v.Retired).ToList();
+        if (CurrentVersionId is { } current && active.Exists(v => v.Id == current))
+        {
+            return;
+        }
+
+        CurrentVersionId = active.OrderByDescending(v => v.Number).FirstOrDefault()?.Id;
+    }
+
     public bool IsRoot => ParentId is null;
 
     /// <summary>
@@ -143,6 +188,27 @@ public sealed class BomNode : AuditableEntity, ICustomizable
         node.ProjectId = parent.ProjectId;
         node.ParentId = parent.Id;
         node.Update(code, name, description, discipline, ownerId, quantity, unit);
+        return node;
+    }
+
+    /// <summary>
+    /// Spec 19, T4: a copy of <paramref name="source"/> in another project, under <paramref name="parentId"/> (null for the root). Fields, materials,
+    /// custom fields and classification are copied; the make or buy decision is set without its event (a copy opens no purchase request, T5).
+    /// The picture and the current version point at copied rows and are set by the caller once those exist.
+    /// </summary>
+    public static BomNode CopyOf(BomNode source, Guid projectId, Guid? parentId, string code, string name)
+    {
+        var node = new BomNode { ProjectId = projectId, ParentId = parentId };
+        node.Update(code, name, source.Description, source.Discipline, source.OwnerId, source.Quantity, source.Unit);
+        node.Decision = source.Decision;
+        node.PurchaseUnitPrice = source.PurchaseUnitPrice;
+        node.CustomFields = source.CustomFields;
+        node.Classify(source.Variability, source.Criteria, source.VariabilityNote, source.InfluenceRole);
+        if (source._materials.Count > 0)
+        {
+            node.SetMaterials(source._materials.Select(m => (m.MaterialId, m.Quantity)));
+        }
+
         return node;
     }
 

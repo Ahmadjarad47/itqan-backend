@@ -27,4 +27,8 @@ public static class BomNodeErrors
     /// <summary>The units per end product (the quantities along the path multiplied) are bounded.</summary>
     public static readonly Error QuantityTooLarge = Error.Failure(
         "BomNode.QuantityTooLarge", "الكمية لكل منتج نهائي تتجاوز الحد المسموح.");
+
+    /// <summary>Spec 19, T3: the codes the copy would give that already exist.</summary>
+    public static Error CodesTaken(IEnumerable<string> codes) => Error.Conflict(
+        "BomNode.CodesTaken", $"رموز المكوّنات التالية مستخدمة مسبقاً: {string.Join("، ", codes)}. غيّر رمز المشروع.");
 }

@@ -72,6 +72,8 @@ internal sealed class SetNodeClassificationCommandHandler(IApplicationDbContext 
             }
         }
 
+        node.EnsureCurrentVersion(versioning.Versions); // spec 19, K1
+
         var verified = versioning.Verify(versioning.ImpactsOf(node.Id));
         if (verified.IsFailure)
         {
@@ -81,6 +83,6 @@ internal sealed class SetNodeClassificationCommandHandler(IApplicationDbContext 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         var (loaded, tree) = await BomNodeLoader.LoadWithTreeAsync(db, node.Id, forChange: false, cancellationToken);
         var saved = loaded!;
-        return saved.ToResponse(tree, await NodeMaterials.LoadAsync(db, saved, cancellationToken), await BomNodeOwners.NameAsync(db, saved, cancellationToken));
+        return saved.ToResponse(tree, await NodeMaterials.LoadAsync(db, saved, cancellationToken), await BomNodeOwners.NameAsync(db, saved, cancellationToken), await NodeVersionInfos.LoadAsync(db, saved, cancellationToken));
     }
 }
