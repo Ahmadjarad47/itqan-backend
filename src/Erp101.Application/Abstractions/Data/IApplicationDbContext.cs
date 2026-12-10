@@ -86,4 +86,6 @@ public interface IApplicationDbContext
 
     // Part 09 — file metadata. The bytes live in object storage (IFileStorage).
     DbSet<Attachment> Attachments { get; }
+
+    DbSet<FileTypeRule> FileTypeRules { get; }
 }

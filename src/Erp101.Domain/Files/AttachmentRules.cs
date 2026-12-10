@@ -66,6 +66,9 @@ public static class AttachmentRules
         return head.Length >= ImageHeadLength && head.StartsWith("RIFF"u8) && head[8..ImageHeadLength].SequenceEqual("WEBP"u8) ? "image/webp" : null;
     }
 
+    /// <summary>The built-in list of a kind: seeds the stored lists (spec 17) and is the fallback when a kind has none. The picture's list is always this one.</summary>
+    public static IReadOnlyList<string> DefaultExtensions(AttachmentKind kind) => Extensions[kind];
+
     public static IReadOnlyList<string> AllowedExtensions(AttachmentKind kind) => Extensions[kind];
 
     /// <summary>I2: the size limit of a kind; pictures are capped at <see cref="MaxImageBytes"/> and never exceed the general limit.</summary>
@@ -91,4 +94,8 @@ public static class AttachmentRules
     }
 
     public static bool IsAllowed(AttachmentKind kind, string fileName) => Extensions[kind].Contains(ExtensionOf(fileName));
+
+    /// <summary>F3: <paramref name="allowed"/> (the stored list of the kind) replaces the built-in one; null uses the built-in one. A picture always uses its fixed list.</summary>
+    public static bool IsAllowed(AttachmentKind kind, string fileName, IReadOnlyCollection<string>? allowed) =>
+        kind == AttachmentKind.Image || allowed is null ? IsAllowed(kind, fileName) : allowed.Contains(ExtensionOf(fileName));
 }

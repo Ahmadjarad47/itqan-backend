@@ -669,6 +669,71 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Erp101.Domain.Files.FileTypeRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string[]>("Extensions")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("extensions");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_file_type_rules");
+
+                    b.HasIndex("Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_file_type_rules_kind")
+                        .HasFilter("is_deleted = false");
+
+                    b.ToTable("file_type_rules", "files", t =>
+                        {
+                            t.HasCheckConstraint("ck_file_type_rules_kind", "kind IN ('drawing2d', 'model3d', 'quality', 'document')");
+                        });
+                });
+
             modelBuilder.Entity("Erp101.Domain.Inventory.CatalogOption", b =>
                 {
                     b.Property<Guid>("Id")

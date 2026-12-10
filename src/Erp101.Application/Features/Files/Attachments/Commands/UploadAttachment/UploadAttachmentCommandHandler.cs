@@ -31,8 +31,11 @@ internal sealed class UploadAttachmentCommandHandler(
             return FileErrors.OwnerNotFound; // A3
         }
 
+        // F3: the allowed extensions of the kind are the stored ones; no row falls back to the built-in list.
+        var allowed = await db.FileTypeRules.AsNoTracking().Where(r => r.Kind == command.Kind).Select(r => r.Extensions).SingleOrDefaultAsync(cancellationToken);
+
         var created = Attachment.Create(
-            command.OwnerType, command.OwnerId, command.SubKey, command.Kind, command.FileName, command.ContentType, command.Size, limits.MaxBytes, caller.Value, subId: command.SubId);
+            command.OwnerType, command.OwnerId, command.SubKey, command.Kind, command.FileName, command.ContentType, command.Size, limits.MaxBytes, caller.Value, subId: command.SubId, allowedExtensions: allowed);
         if (created.IsFailure)
         {
             return created.Error; // A1, A2, A3

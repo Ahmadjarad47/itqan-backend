@@ -49,6 +49,6 @@ internal sealed class UploadAttachmentEndpoint : IEndpoint
             .WithDescription("multipart/form-data: file, ownerType (bom-node | material | purchase | stock-movement | task), ownerId, subKey (the purchase stage, only for purchase), subId (a contact under rfq-sent, a quote under options-presented, or an award under po-created | delivered | quality-control), "
                 + "kind (drawing2d | model3d | quality | document, default document; the first three only for components). "
                 + "Needs the owner's edit permission (component bom.edit, card and stock movement inventory.manage, purchase procurement.manage, task: its assignee or tasks.manage). "
-                + "Allowed extensions by kind: drawing2d pdf/dxf/dwg, model3d step/stp/iges/igs/sldprt, quality pdf/docx/xlsx, document pdf/docx/xlsx/png/jpg/zip. "
+                + "The allowed extensions of each kind are set by an administrator (see GET files/types); an extension outside the list is 400 File.ExtensionNotAllowed. "
                 + "The component picture (kind image) is not uploaded here: use PUT nodes/{id}/image (400 File.UseImageEndpoint). Up to 50 MB (413 File.TooLarge) and 100 files per owner (409 File.TooMany). The owner's version does not change.");
 }

@@ -54,7 +54,8 @@ public sealed class Attachment : AuditableEntity
         long maxBytes,
         Guid? uploadedBy,
         Guid? id = null,
-        Guid? subId = null)
+        Guid? subId = null,
+        IReadOnlyCollection<string>? allowedExtensions = null)
     {
         var name = AttachmentRules.CleanName(fileName);
         if (name.IsFailure)
@@ -77,9 +78,9 @@ public sealed class Attachment : AuditableEntity
             return FileErrors.KindNotAllowed;
         }
 
-        if (!AttachmentRules.IsAllowed(kind, name.Value))
+        if (!AttachmentRules.IsAllowed(kind, name.Value, allowedExtensions)) // A1, spec 17 F3
         {
-            return FileErrors.ExtensionNotAllowed(kind, AttachmentRules.AllowedExtensions(kind));
+            return FileErrors.ExtensionNotAllowed(kind, kind == AttachmentKind.Image || allowedExtensions is null ? AttachmentRules.AllowedExtensions(kind) : allowedExtensions);
         }
 
         if (kind == AttachmentKind.Image && !AttachmentRules.IsImageContentType(contentType)) // I1
