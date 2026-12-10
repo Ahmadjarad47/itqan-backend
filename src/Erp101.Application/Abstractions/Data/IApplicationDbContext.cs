@@ -88,4 +88,7 @@ public interface IApplicationDbContext
     DbSet<Attachment> Attachments { get; }
 
     DbSet<FileTypeRule> FileTypeRules { get; }
+
+    // Part 18 — the folders of a component's files.
+    DbSet<Folder> Folders { get; }
 }

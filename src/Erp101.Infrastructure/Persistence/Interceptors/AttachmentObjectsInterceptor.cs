@@ -14,7 +14,7 @@ public sealed class AttachmentObjectsInterceptor(IFileStorage storage, ILogger<A
     : AfterCommitInterceptor<string>
 {
     protected override IEnumerable<string> Collect(DbContext context) =>
-        context.ChangeTracker.Entries<Attachment>().Where(IsBeingDeleted).Select(e => e.Entity.StorageKey);
+        context.ChangeTracker.Entries<Attachment>().Where(IsBeingDeleted).SelectMany(e => e.Entity.PreviewKey is { } preview ? new[] { e.Entity.StorageKey, preview } : [e.Entity.StorageKey]);
 
     // SoftDeleteInterceptor runs first, so a removed row arrives here as an update that sets IsDeleted. The row stays (the
     // record of who uploaded what), the bytes go.

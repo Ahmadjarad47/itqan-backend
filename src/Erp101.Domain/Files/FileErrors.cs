@@ -14,6 +14,10 @@ public static class FileErrors
     public static Error ExtensionNotAllowed(AttachmentKind kind, IEnumerable<string> allowed) => Error.Validation(
         "File.ExtensionNotAllowed", $"امتداد الملف غير مسموح لهذا النوع. المسموح: {string.Join("، ", allowed)}.");
 
+    /// <summary>D5: no kind's list holds the extension.</summary>
+    public static Error ExtensionNotAllowedAnywhere(IEnumerable<string> allowed) => Error.Validation(
+        "File.ExtensionNotAllowed", $"امتداد الملف غير مسموح. المسموح: {string.Join("، ", allowed)}.");
+
     /// <summary>A1: kinds other than document belong to components.</summary>
     public static readonly Error KindNotAllowed = Error.Validation("File.KindNotAllowed", "هذا النوع من الملفات للمكوّنات فقط.");
 

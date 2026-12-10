@@ -17,4 +17,6 @@ public sealed record AttachmentResponse(
     string? UploadedByName,
     DateTimeOffset UploadedAt,
     uint Version,
-    Guid? SubId);
+    Guid? SubId,
+    Guid? FolderId,
+    PreviewStatus PreviewStatus);

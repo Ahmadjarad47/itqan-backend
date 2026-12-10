@@ -39,6 +39,27 @@ public sealed class Attachment : AuditableEntity
 
     public Guid? UploadedBy { get; private set; }
 
+    /// <summary>The folder of a component file (spec 18, D2); null is the component's top level and every other owner's only place.</summary>
+    public Guid? FolderId { get; private set; }
+
+    /// <summary>V1: a DWG starts <see cref="Files.PreviewStatus.Pending"/>; every other file is <see cref="Files.PreviewStatus.None"/>.</summary>
+    public PreviewStatus PreviewStatus { get; private set; }
+
+    /// <summary>The object key of the viewable copy (the DXF of a DWG) once <see cref="PreviewStatus"/> is ready.</summary>
+    public string? PreviewKey { get; private set; }
+
+    /// <summary>D2, D3: the caller has checked that the folder exists and is the same component's. Only component files have folders.</summary>
+    public Result MoveTo(Guid? folderId)
+    {
+        if (folderId is not null && (OwnerType != AttachmentOwnerType.BomNode || Kind == AttachmentKind.Image))
+        {
+            return FolderErrors.OwnerNotSupported;
+        }
+
+        FolderId = folderId;
+        return Result.Success();
+    }
+
     /// <summary>A picture is served as what its bytes are, even when the upload claimed another picture type.</summary>
     public void UseDetectedImageType(string detected) => ContentType = detected;
 
@@ -55,7 +76,8 @@ public sealed class Attachment : AuditableEntity
         Guid? uploadedBy,
         Guid? id = null,
         Guid? subId = null,
-        IReadOnlyCollection<string>? allowedExtensions = null)
+        IReadOnlyCollection<string>? allowedExtensions = null,
+        Guid? folderId = null)
     {
         var name = AttachmentRules.CleanName(fileName);
         if (name.IsFailure)
@@ -76,6 +98,11 @@ public sealed class Attachment : AuditableEntity
         if (kind != AttachmentKind.Document && ownerType != AttachmentOwnerType.BomNode)
         {
             return FileErrors.KindNotAllowed;
+        }
+
+        if (folderId is not null && (ownerType != AttachmentOwnerType.BomNode || kind == AttachmentKind.Image)) // D2
+        {
+            return FolderErrors.OwnerNotSupported;
         }
 
         if (!AttachmentRules.IsAllowed(kind, name.Value, allowedExtensions)) // A1, spec 17 F3
@@ -112,6 +139,8 @@ public sealed class Attachment : AuditableEntity
             : AttachmentRules.ContentTypeFor(name.Value);
         attachment.Size = size;
         attachment.UploadedBy = uploadedBy;
+        attachment.FolderId = folderId;
+        attachment.PreviewStatus = AttachmentRules.ExtensionOf(name.Value) == "dwg" ? PreviewStatus.Pending : PreviewStatus.None; // V1
         attachment.StorageKey = $"{JsonNamingPolicy.KebabCaseLower.ConvertName(ownerType.ToString())}/{ownerId}/{attachment.Id}";
         return attachment;
     }

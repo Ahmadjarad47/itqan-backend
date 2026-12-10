@@ -31,11 +31,39 @@ internal sealed class UploadAttachmentCommandHandler(
             return FileErrors.OwnerNotFound; // A3
         }
 
-        // F3: the allowed extensions of the kind are the stored ones; no row falls back to the built-in list.
-        var allowed = await db.FileTypeRules.AsNoTracking().Where(r => r.Kind == command.Kind).Select(r => r.Extensions).SingleOrDefaultAsync(cancellationToken);
+        if (command.FolderId is not null && command.OwnerType != AttachmentOwnerType.BomNode)
+        {
+            return FolderErrors.OwnerNotSupported; // D2
+        }
+
+        // F3: the allowed extensions of each kind are the stored ones; no row falls back to the built-in list.
+        var rules = await db.FileTypeRules.AsNoTracking().ToDictionaryAsync(r => r.Kind, r => (IReadOnlyCollection<string>)r.Extensions, cancellationToken);
+        var kind = command.Kind;
+        if (kind is null)
+        {
+            if (command.OwnerType != AttachmentOwnerType.BomNode)
+            {
+                kind = AttachmentKind.Document;
+            }
+            else
+            {
+                var name = AttachmentRules.CleanName(command.FileName);
+                if (name.IsFailure)
+                {
+                    return name.Error;
+                }
+
+                kind = AttachmentRules.InferKind(name.Value, rules);
+                if (kind is null)
+                {
+                    return FileErrors.ExtensionNotAllowedAnywhere(AttachmentRules.AllowedForInference(rules)); // D5
+                }
+            }
+        }
 
         var created = Attachment.Create(
-            command.OwnerType, command.OwnerId, command.SubKey, command.Kind, command.FileName, command.ContentType, command.Size, limits.MaxBytes, caller.Value, subId: command.SubId, allowedExtensions: allowed);
+            command.OwnerType, command.OwnerId, command.SubKey, kind.Value, command.FileName, command.ContentType, command.Size, limits.MaxBytes, caller.Value,
+            subId: command.SubId, allowedExtensions: rules.GetValueOrDefault(kind.Value), folderId: command.FolderId);
         if (created.IsFailure)
         {
             return created.Error; // A1, A2, A3
@@ -61,12 +89,31 @@ internal sealed class UploadAttachmentCommandHandler(
             {
                 // Uploads to one record take turns, so two of them cannot both see room for one more file.
                 await locks.LockAsync("files:owner", command.OwnerId, token);
-                var count = await db.Attachments.CountAsync(
-                    a => a.OwnerType == command.OwnerType && a.OwnerId == command.OwnerId && a.SubKey == command.SubKey && a.SubId == command.SubId && a.Kind != AttachmentKind.Image,
-                    token); // spec 10, I7
-                if (count >= AttachmentRules.MaxPerOwner)
+                if (command.OwnerType == AttachmentOwnerType.BomNode)
                 {
-                    return Result.Failure(FileErrors.TooMany); // A2
+                    // Spec 18, D2: a component's files are counted per folder; the folder must still exist and be this component's.
+                    if (command.FolderId is { } folderId
+                        && !await db.Folders.AnyAsync(f => f.Id == folderId && f.OwnerType == command.OwnerType && f.OwnerId == command.OwnerId, token))
+                    {
+                        return Result.Failure(FolderErrors.NotFound);
+                    }
+
+                    var inFolder = await db.Attachments.CountAsync(
+                        a => a.OwnerType == command.OwnerType && a.OwnerId == command.OwnerId && a.FolderId == command.FolderId && a.Kind != AttachmentKind.Image, token);
+                    if (inFolder >= AttachmentRules.MaxPerFolder)
+                    {
+                        return Result.Failure(FileErrors.TooMany);
+                    }
+                }
+                else
+                {
+                    var count = await db.Attachments.CountAsync(
+                        a => a.OwnerType == command.OwnerType && a.OwnerId == command.OwnerId && a.SubKey == command.SubKey && a.SubId == command.SubId && a.Kind != AttachmentKind.Image,
+                        token); // spec 10, I7
+                    if (count >= AttachmentRules.MaxPerOwner)
+                    {
+                        return Result.Failure(FileErrors.TooMany); // A2
+                    }
                 }
 
                 db.Attachments.Add(attachment);

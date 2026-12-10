@@ -206,7 +206,7 @@ public sealed class PicturesTests(ApiFactory factory)
         using var admin = await factory.AdminClientAsync();
         var (_, root, _, _) = await CreateProjectAsync(admin);
         var (node, _, etag) = await AddAsync(admin, root);
-        var doc = (await UploadedAsync(admin, "bom-node", node, "spec.pdf")).Id;
+        var doc = (await UploadedAsync(admin, "bom-node", node, "spec.pdf", kind: "document")).Id;
         var put = await PutImageAsync(admin, node, etag);
         var imageId = (await put.JsonAsync()).GetProperty("imageId").GetGuid();
 

@@ -64,6 +64,7 @@ public sealed class LiveChangesInterceptor(IHubContext<LiveHub> hub, ILogger<Liv
                 [LiveGroups.Tasks, LiveGroups.TaskAssignee(e.AssigneeId), .. e.CreatedById is { } creator ? new[] { LiveGroups.TaskCreator(creator) } : []]),
             TaskMessage e => new LiveChange(LiveGroups.Tasks, "task-message", e.Id, action, [LiveGroups.Tasks], e.TaskId),
             Attachment e => AttachmentChange(e, action),
+            Folder e => Of("folder", e.Id, LiveGroups.Projects, LiveGroups.Projects), // spec 18, D9
             FieldDefinition e => Of("field-definition", e.Id, LiveGroups.CustomFields, LiveGroups.CustomFields),
             Employee e => Of("employee", e.Id, LiveGroups.Directory, LiveGroups.Directory),
             Department e => Of("department", e.Id, LiveGroups.Directory, LiveGroups.Directory),

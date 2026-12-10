@@ -4,4 +4,7 @@ namespace Erp101.Api.Endpoints.Files;
 internal static class FilesTags
 {
     public const string Files = "Files";
+
+    /// <summary>Part 18: the folders of a component's files.</summary>
+    public const string Folders = "Folders";
 }

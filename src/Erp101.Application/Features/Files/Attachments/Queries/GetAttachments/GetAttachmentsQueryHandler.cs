@@ -23,6 +23,7 @@ internal sealed class GetAttachmentsQueryHandler(IApplicationDbContext db, IUser
             .Where(a => a.OwnerType == query.OwnerType && a.OwnerId == query.OwnerId
                 && (query.SubKey == null || a.SubKey == query.SubKey)
                 && (query.SubId == null || a.SubId == query.SubId)
+                && (query.OwnerType != AttachmentOwnerType.BomNode || query.All || a.FolderId == query.FolderId) // spec 18: one folder at a time (null = top level)
                 && (query.Kind == null ? a.Kind != AttachmentKind.Image : a.Kind == query.Kind)) // spec 10, I7: pictures only when asked for
             .OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
             .ToListAsync(cancellationToken);

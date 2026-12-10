@@ -109,6 +109,22 @@ public sealed class LiveTests(ApiFactory factory)
         Assert.NotNull(await live.WaitForAsync(m => m.Entity == "bom-node" && m.Id == node && m.Action == "updated"));
     }
 
+
+    [Fact]
+    public async Task S8_folder_changes_are_sent_with_ids_only_spec_18_D9()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var (_, root, _, _) = await CreateProjectAsync(admin);
+        var (node, _, _) = await AddAsync(admin, root);
+        await using var live = await ConnectAsync(admin);
+
+        var (folder, etag) = await FoldersApi.FolderAsync(admin, node, "حي");
+
+        var created = await live.WaitForAsync(m => m.Entity == "folder" && m.Id == folder && m.Action == "created");
+        Assert.Equal("projects", created.Topic);
+        Assert.Equal(System.Net.HttpStatusCode.NoContent, (await SendAsync(admin, HttpMethod.Delete, $"/api/v1/folders/{folder}", etag)).StatusCode);
+        Assert.NotNull(await live.WaitForAsync(m => m.Entity == "folder" && m.Id == folder && m.Action == "deleted"));
+    }
     [Fact]
     public async Task S7_models_and_catalog_lists_tell_clients_too()
     {

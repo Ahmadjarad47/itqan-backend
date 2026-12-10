@@ -583,6 +583,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("file_name");
 
+                    b.Property<Guid?>("FolderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("folder_id");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
@@ -602,6 +606,19 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("owner_type");
+
+                    b.Property<string>("PreviewKey")
+                        .HasMaxLength(220)
+                        .HasColumnType("character varying(220)")
+                        .HasColumnName("preview_key");
+
+                    b.Property<string>("PreviewStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("none")
+                        .HasColumnName("preview_status");
 
                     b.Property<long>("Size")
                         .HasColumnType("bigint")
@@ -643,21 +660,31 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_attachments");
 
+                    b.HasIndex("FolderId")
+                        .HasDatabaseName("ix_attachments_folder_id");
+
                     b.HasIndex("StorageKey")
                         .IsUnique()
                         .HasDatabaseName("ix_attachments_storage_key")
                         .HasFilter("is_deleted = false");
+
+                    b.HasIndex("OwnerId", "FolderId")
+                        .HasDatabaseName("ix_attachments_owner_id_folder_id");
 
                     b.HasIndex("OwnerType", "OwnerId", "SubKey", "SubId")
                         .HasDatabaseName("ix_attachments_owner_type_owner_id_sub_key_sub_id");
 
                     b.ToTable("attachments", "files", t =>
                         {
+                            t.HasCheckConstraint("ck_attachments_folder_only_on_nodes", "folder_id IS NULL OR owner_type = 'bom-node'");
+
                             t.HasCheckConstraint("ck_attachments_image_only_on_nodes", "kind <> 'image' OR owner_type = 'bom-node'");
 
                             t.HasCheckConstraint("ck_attachments_kind", "kind IN ('drawing2d', 'model3d', 'quality', 'document', 'image')");
 
                             t.HasCheckConstraint("ck_attachments_owner_type", "owner_type IN ('bom-node', 'material', 'purchase', 'stock-movement', 'task')");
+
+                            t.HasCheckConstraint("ck_attachments_preview_status", "preview_status IN ('none', 'pending', 'ready', 'failed')");
 
                             t.HasCheckConstraint("ck_attachments_size", "size > 0");
 
@@ -731,6 +758,95 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                     b.ToTable("file_type_rules", "files", t =>
                         {
                             t.HasCheckConstraint("ck_file_type_rules_kind", "kind IN ('drawing2d', 'model3d', 'quality', 'document')");
+                        });
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Files.Folder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameKey")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name_key")
+                        .HasComputedColumnSql("lower(name)", true);
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("OwnerType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("owner_type");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_folders");
+
+                    b.HasIndex("ParentId")
+                        .HasDatabaseName("ix_folders_parent_id");
+
+                    b.HasIndex("OwnerType", "OwnerId")
+                        .HasDatabaseName("ix_folders_owner_type_owner_id");
+
+                    b.HasIndex("OwnerId", "ParentId", "NameKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_folders_siblings")
+                        .HasFilter("is_deleted = false");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("OwnerId", "ParentId", "NameKey"), false);
+
+                    b.ToTable("folders", "files", t =>
+                        {
+                            t.HasCheckConstraint("ck_folders_owner_type", "owner_type = 'bom-node'");
                         });
                 });
 
@@ -4537,6 +4653,24 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_version_compatibility_node_versions_influencer_version_id");
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Files.Attachment", b =>
+                {
+                    b.HasOne("Erp101.Domain.Files.Folder", null)
+                        .WithMany()
+                        .HasForeignKey("FolderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_attachments_folders_folder_id");
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Files.Folder", b =>
+                {
+                    b.HasOne("Erp101.Domain.Files.Folder", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_folders_folders_parent_id");
                 });
 
             modelBuilder.Entity("Erp101.Domain.Inventory.Material", b =>

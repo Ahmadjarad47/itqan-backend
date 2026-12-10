@@ -1,0 +1,131 @@
+### Part 18: Component folders (backend half; the viewers, DWG conversion and Office editing come in later steps)
+### Run the requests in order. Logging in saves the token in {{token}}.
+### A component's files live in a tree of folders the user makes (or at its top level). Only bom-node owners have folders.
+### Permission: projects.view lists; bom.edit creates, renames, moves, deletes and uploads. Folder version = ETag; PATCH, move and DELETE need If-Match (428 missing, 412 stale).
+### Names: 1 to 120 characters, no / \ : * ? " < > |, unique among siblings ignoring case (409 Folder.NameTaken). Depth at most 10 (400 Folder.TooDeep), 300 folders per component (409 Folder.TooMany).
+### Never into itself or a sub-folder (409 Folder.Cycle); only inside one component (400 Folder.WrongOwner). 100 files per folder or top level (409 File.TooMany).
+### Deleting a folder removes its sub-folders and all their files. Deleting the component removes its folders too.
+### Live: topic "projects", entity "folder" (created | updated | deleted), ids only.
+
+@host = http://localhost:8080
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@factory.example", "password": "Admin12345" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### ─── Pick a component ───────────────────────────────────────
+### Put the id of any component (BOM node) here.
+@nodeId = 00000000-0000-0000-0000-000000000000
+
+### ─── Create a folder (201 + ETag + Location) ────────────────
+
+# @name drawings
+POST {{api}}/folders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "ownerType": "bom-node", "ownerId": "{{nodeId}}", "name": "رسومات" }
+
+###
+@folderId = {{drawings.response.body.id}}
+@folderETag = {{drawings.response.headers.ETag}}
+
+### A sub-folder: parentId
+
+# @name revisions
+POST {{api}}/folders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "ownerType": "bom-node", "ownerId": "{{nodeId}}", "parentId": "{{folderId}}", "name": "مراجعات" }
+
+###
+@subId = {{revisions.response.body.id}}
+@subETag = {{revisions.response.headers.ETag}}
+
+### ─── The folders of a component (flat list, by name; counts are direct children) ─
+
+GET {{api}}/folders?ownerType=bom-node&ownerId={{nodeId}}
+Authorization: Bearer {{token}}
+
+### ─── Rename (If-Match) ──────────────────────────────────────
+
+PATCH {{api}}/folders/{{folderId}}
+Authorization: Bearer {{token}}
+If-Match: {{folderETag}}
+Content-Type: application/json
+
+{ "name": "الرسومات" }
+
+### ─── Move a folder (If-Match); no parentId = top level ──────
+### Into itself or a sub-folder: 409 Folder.Cycle. Into another component's folder: 400 Folder.WrongOwner.
+
+POST {{api}}/folders/{{subId}}/move
+Authorization: Bearer {{token}}
+If-Match: {{subETag}}
+Content-Type: application/json
+
+{ }
+
+### ─── Upload into a folder (multipart) ───────────────────────
+### folderId is optional (none = top level). kind may be left out: the server takes the first of drawing2d, model3d, quality, document
+### whose list (GET files/types) holds the extension; none does -> 400 File.ExtensionNotAllowed. A .dwg starts with previewStatus "pending".
+
+# @name upload
+POST {{api}}/files
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=X
+
+--X
+Content-Disposition: form-data; name="ownerType"
+
+bom-node
+--X
+Content-Disposition: form-data; name="ownerId"
+
+{{nodeId}}
+--X
+Content-Disposition: form-data; name="folderId"
+
+{{folderId}}
+--X
+Content-Disposition: form-data; name="file"; filename="plan.dxf"
+Content-Type: application/octet-stream
+
+0
+--X--
+
+###
+@fileId = {{upload.response.body.id}}
+@fileETag = {{upload.response.headers.ETag}}
+
+### ─── List files: one folder at a time (none = top level), or all=true for every file of the component ─
+
+GET {{api}}/files?ownerType=bom-node&ownerId={{nodeId}}&folderId={{folderId}}
+Authorization: Bearer {{token}}
+
+###
+GET {{api}}/files?ownerType=bom-node&ownerId={{nodeId}}&all=true
+Authorization: Bearer {{token}}
+
+### ─── Move a file (If-Match); no folderId = top level ────────
+### Same component only (400 Folder.WrongOwner); a full target folder is 409 File.TooMany.
+
+POST {{api}}/files/{{fileId}}/move
+Authorization: Bearer {{token}}
+If-Match: {{fileETag}}
+Content-Type: application/json
+
+{ "folderId": "{{subId}}" }
+
+### ─── Delete a folder with everything inside (204) ───────────
+
+DELETE {{api}}/folders/{{folderId}}
+Authorization: Bearer {{token}}
+If-Match: {{folderETag}}

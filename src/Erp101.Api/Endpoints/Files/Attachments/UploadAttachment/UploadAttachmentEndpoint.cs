@@ -17,6 +17,7 @@ internal sealed class UploadAttachmentEndpoint : IEndpoint
                     [FromForm] string? subKey,
                     [FromForm] string? kind,
                     [FromForm] Guid? subId,
+                    [FromForm] Guid? folderId,
                     ISender sender,
                     HttpResponse response,
                     CancellationToken ct) =>
@@ -39,7 +40,7 @@ internal sealed class UploadAttachmentEndpoint : IEndpoint
                 }
 
                 await using var content = file.OpenReadStream();
-                var command = new UploadAttachmentCommand(owner, ownerId, stage, parsedKind ?? AttachmentKind.Document, file.FileName, file.ContentType, file.Length, content, subId);
+                var command = new UploadAttachmentCommand(owner, ownerId, stage, parsedKind, file.FileName, file.ContentType, file.Length, content, subId, folderId);
                 return (await sender.Send(command, ct)).ToCreatedETagResult(response, a => a.Version, a => $"/api/v1/files/{a.Id}");
             })
             .DisableAntiforgery()
@@ -47,8 +48,8 @@ internal sealed class UploadAttachmentEndpoint : IEndpoint
             .WithTags(FilesTags.Files)
             .WithSummary("Upload a file")
             .WithDescription("multipart/form-data: file, ownerType (bom-node | material | purchase | stock-movement | task), ownerId, subKey (the purchase stage, only for purchase), subId (a contact under rfq-sent, a quote under options-presented, or an award under po-created | delivered | quality-control), "
-                + "kind (drawing2d | model3d | quality | document, default document; the first three only for components). "
+                + "kind (drawing2d / model3d / quality / document; the first three only for components; left out: a component file takes the first of drawing2d, model3d, quality, document whose list holds its extension, 400 File.ExtensionNotAllowed when none does; any other owner's file is a document), folderId (a folder of the same component, omit for its top level; 404 Folder.NotFound). "
                 + "Needs the owner's edit permission (component bom.edit, card and stock movement inventory.manage, purchase procurement.manage, task: its assignee or tasks.manage). "
                 + "The allowed extensions of each kind are set by an administrator (see GET files/types); an extension outside the list is 400 File.ExtensionNotAllowed. "
-                + "The component picture (kind image) is not uploaded here: use PUT nodes/{id}/image (400 File.UseImageEndpoint). Up to 50 MB (413 File.TooLarge) and 100 files per owner (409 File.TooMany). The owner's version does not change.");
+                + "The component picture (kind image) is not uploaded here: use PUT nodes/{id}/image (400 File.UseImageEndpoint). Up to 50 MB (413 File.TooLarge) and 100 files per owner (a component: per folder or the top level; 409 File.TooMany). A DWG starts with previewStatus pending. The owner's version does not change.");
 }

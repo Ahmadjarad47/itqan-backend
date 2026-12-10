@@ -86,6 +86,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<FileTypeRule> FileTypeRules => Set<FileTypeRule>();
 
+    public DbSet<Folder> Folders => Set<Folder>();
+
     private readonly List<Func<Task>> _afterCommit = [];
 
     /// <summary>Queues a side effect of the running transaction (see <c>AfterCommitInterceptor</c>).</summary>

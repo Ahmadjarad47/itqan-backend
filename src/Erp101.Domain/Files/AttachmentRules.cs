@@ -7,6 +7,9 @@ public static class AttachmentRules
 {
     public const int NameMaxLength = 200;
     public const int MaxPerOwner = 100;
+
+    /// <summary>D2: a component's folder (or its top level) holds at most this many files.</summary>
+    public const int MaxPerFolder = 100;
     public const long DefaultMaxBytes = 50L * 1024 * 1024;
 
     /// <summary>I2: a component's picture is at most 2 MB.</summary>
@@ -98,4 +101,29 @@ public static class AttachmentRules
     /// <summary>F3: <paramref name="allowed"/> (the stored list of the kind) replaces the built-in one; null uses the built-in one. A picture always uses its fixed list.</summary>
     public static bool IsAllowed(AttachmentKind kind, string fileName, IReadOnlyCollection<string>? allowed) =>
         kind == AttachmentKind.Image || allowed is null ? IsAllowed(kind, fileName) : allowed.Contains(ExtensionOf(fileName));
+
+    /// <summary>D5: the order in which the kinds of a component file are tried.</summary>
+    public static readonly IReadOnlyList<AttachmentKind> InferenceOrder = [AttachmentKind.Drawing2d, AttachmentKind.Model3d, AttachmentKind.Quality, AttachmentKind.Document];
+
+    private static IReadOnlyCollection<string> ListOf(AttachmentKind kind, IReadOnlyDictionary<AttachmentKind, IReadOnlyCollection<string>>? stored) =>
+        stored is not null && stored.TryGetValue(kind, out var list) ? list : Extensions[kind];
+
+    /// <summary>D5: the first kind (drawing2d, model3d, quality, document) whose stored list (the built-in one when none is stored) holds the file's extension, or null.</summary>
+    public static AttachmentKind? InferKind(string fileName, IReadOnlyDictionary<AttachmentKind, IReadOnlyCollection<string>>? stored)
+    {
+        var extension = ExtensionOf(fileName);
+        foreach (var kind in InferenceOrder)
+        {
+            if (ListOf(kind, stored).Contains(extension))
+            {
+                return kind;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>D5: every extension a component file may have, whatever its kind.</summary>
+    public static IReadOnlyList<string> AllowedForInference(IReadOnlyDictionary<AttachmentKind, IReadOnlyCollection<string>>? stored) =>
+        [.. InferenceOrder.SelectMany(k => ListOf(k, stored)).Distinct()];
 }
