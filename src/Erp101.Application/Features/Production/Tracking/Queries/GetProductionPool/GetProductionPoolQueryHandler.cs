@@ -1,7 +1,9 @@
+using Erp101.Application.Abstractions.Authentication;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Domain.Bom;
 using Erp101.Domain.Common;
+using Erp101.Domain.People;
 using Erp101.Domain.Production;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,7 +13,7 @@ namespace Erp101.Application.Features.Production.Tracking.Queries.GetProductionP
 /// The components are filtered, counted and paged in the database: there are far more of them than operations. Only the
 /// routes (to tell their states), and the trees of the projects on the page (for levels and lot sizes), are read.
 /// </summary>
-internal sealed class GetProductionPoolQueryHandler(IApplicationDbContext db, TimeProvider time)
+internal sealed class GetProductionPoolQueryHandler(IApplicationDbContext db, TimeProvider time, IUserContext user, IAccessService access)
     : IQueryHandler<GetProductionPoolQuery, ProductionPoolResponse>
 {
     public async ValueTask<Result<ProductionPoolResponse>> Handle(GetProductionPoolQuery query, CancellationToken cancellationToken)
@@ -55,6 +57,8 @@ internal sealed class GetProductionPoolQueryHandler(IApplicationDbContext db, Ti
         var trees = (await db.BomNodes.AsNoTracking().Where(n => projectIds.Contains(n.ProjectId)).ToListAsync(cancellationToken))
             .GroupBy(n => n.ProjectId)
             .ToDictionary(g => g.Key, g => new BomTree(g));
+        // Costs are for costing.view only, as on the costing screen: production sees the route, not what it costs.
+        var seesCost = user.UserId is { } userId && ((await access.GetAsync(userId, cancellationToken))?.Has(Permissions.CostingView) ?? false);
         var groupCosts = await db.OperationGroups.AsNoTracking().ToDictionaryAsync(g => g.Id, g => g.UnitCost, cancellationToken);
         var consumed = page.SelectMany(n => routes[n.Id]).SelectMany(o => o.Consumables.Select(c => c.MaterialId)).Distinct().ToList();
         var materialCosts = await db.Materials.AsNoTracking().Where(m => consumed.Contains(m.Id))
@@ -82,7 +86,7 @@ internal sealed class GetProductionPoolQueryHandler(IApplicationDbContext db, Ti
                 Routing.StateOf(route, today),
                 lot,
                 node.Discipline,
-                Math.Round(OperationCosting.RouteUnitCost(route, groupCosts, materialCosts, lot), 2));
+                seesCost ? Math.Round(OperationCosting.RouteUnitCost(route, groupCosts, materialCosts, lot), 2) : null);
         }).ToList();
 
         var totals = new PoolTotals(

@@ -37,6 +37,25 @@ public sealed class ProcurementTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task S0b_no_stage_completes_while_a_required_field_is_empty_F6()
+    {
+        using var admin = await factory.AdminClientAsync();
+        // Created as a buy decision does it: without custom values (the demo makes «مركز التكلفة» required).
+        var created = await admin.PostAsJsonAsync(U("/api/v1/purchases"), new { title = Unique("طلب شراء"), quantity = 1, unit = "pcs", priority = "normal" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = (await created.JsonAsync()).GetProperty("id").GetGuid();
+
+        var refused = await SendAsync(admin, HttpMethod.Put, $"/api/v1/purchases/{id}/stages/technical-info", created.Headers.ETag, new { done = true });
+        var skipped = await SendAsync(admin, HttpMethod.Put, $"/api/v1/purchases/{id}/stages/technical-info", created.Headers.ETag, new { done = true, skip = true });
+        Assert.Equal("CustomField.Required", await refused.ProblemCodeAsync());
+        Assert.Contains("مركز التكلفة", await refused.Content.ReadAsStringAsync());
+        Assert.Equal("CustomField.Required", await skipped.ProblemCodeAsync());
+
+        var etag = await FillRequiredAsync(admin, id, created.Headers.ETag!);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(admin, HttpMethod.Put, $"/api/v1/purchases/{id}/stages/technical-info", etag, new { done = true })).StatusCode);
+    }
+
+    [Fact]
     public async Task S1_viewers_read_and_each_permission_writes_its_own_part()
     {
         using var admin = await factory.AdminClientAsync();

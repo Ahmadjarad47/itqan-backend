@@ -31,7 +31,7 @@ internal sealed class GetNodeImageEndpoint : IEndpoint
                     ? Results.File(content, result.Value.ContentType)
                     : Results.StatusCode(StatusCodes.Status304NotModified);
             })
-            .RequireAuthorization(Permissions.ProjectsView)
+            .RequireAuthorization($"{Permissions.ProjectsView}|{Permissions.ProductionView}") // production reads the product it routes
             .WithTags(BomTags.Nodes)
             .WithSummary("The component's picture (ETag = the picture id, 304 on If-None-Match)")
             .WithDescription("The bytes with the stored content type, shown inline. Cache-Control: private, max-age=86400; X-Content-Type-Options: nosniff. "

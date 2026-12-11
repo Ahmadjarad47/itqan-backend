@@ -36,6 +36,14 @@ public static class ProblemDetailsSetup
                 problem.Title = title;
             }
 
+            // A body that does not bind (an empty date, text in a number) ends as a bare 400: say what to check instead of the title alone.
+            if (problem.Status == StatusCodes.Status400BadRequest && string.IsNullOrEmpty(problem.Detail)
+                && problem is not HttpValidationProblemDetails { Errors.Count: > 0 })
+            {
+                problem.Detail = "تعذّرت قراءة الطلب: أحد الحقول فارغ أو بصيغة غير صحيحة (مثل التاريخ أو الرقم).";
+                problem.Extensions.TryAdd("code", "Request.Malformed");
+            }
+
             problem.Type = null;
             problem.Instance = $"{context.HttpContext.Request.Method} {context.HttpContext.Request.Path}";
             problem.Extensions["traceId"] = Activity.Current?.Id ?? context.HttpContext.TraceIdentifier;

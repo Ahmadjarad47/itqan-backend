@@ -10,7 +10,7 @@ internal sealed class GetProjectTreeEndpoint : IEndpoint
     public void MapEndpoint(IEndpointRouteBuilder app) =>
         app.MapGet("projects/{projectId:guid}/tree", async (Guid projectId, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new GetProjectTreeQuery(projectId), ct)).ToHttpResult())
-            .RequireAuthorization(Permissions.ProjectsView)
+            .RequireAuthorization($"{Permissions.ProjectsView}|{Permissions.ProductionView}") // production reads the product it routes
             .WithTags(BomTags.Nodes)
             .WithSummary("شجرة المنتج كاملة لمشروع")
             .WithDescription("قائمة مسطّحة مرتّبة عمقاً أولاً (الإخوة بالرمز). كل عنصر فيه parentId وlevel وchildCount وquantityPerEndProduct. "

@@ -1,4 +1,5 @@
 using Erp101.Application.Abstractions.Authentication;
+using Erp101.Application.Common;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Procurement.Purchases.Queries.GetPurchases;
@@ -130,7 +131,7 @@ internal sealed class GetNotificationsQueryHandler(IApplicationDbContext db, Tim
         [
             .. first.Select(p => new Notification(
                 NotificationKind.PurchaseLate, p.Id, p.Id, $"تأخر توريد {p.Number}",
-                $"{p.Title} — موعد التوريد {p.RevisedEta ?? p.Eta:yyyy-MM-dd}")),
+                $"{p.Title} — موعد التوريد {((p.RevisedEta ?? p.Eta) is { } eta ? ArabicDates.Format(eta) : "—")}")),
         ]);
     }
 

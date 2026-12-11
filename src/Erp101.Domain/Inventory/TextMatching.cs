@@ -25,17 +25,20 @@ public static partial class TextMatching
         return NonWord().Replace(builder.ToString(), " ").Trim();
     }
 
-    /// <summary>Shared word tokens (longer than one letter) over the smaller set, in [0, 1].</summary>
-    public static decimal Similarity(string a, string b)
+    /// <summary>
+    /// The share of the probe's tokens found in the other text, in [0, 1]. Numbers count even when one digit long: "صاج 3" is a
+    /// 3 mm sheet, so a 2 mm sheet matches half of it, not all of it (dividing by the smaller set made every "صاج" a 100% match).
+    /// </summary>
+    public static decimal Similarity(string probe, string text)
     {
-        var left = Tokens(a);
-        var right = Tokens(b);
-        if (left.Count == 0 || right.Count == 0)
+        var wanted = Tokens(probe);
+        var found = Tokens(text);
+        if (wanted.Count == 0 || found.Count == 0)
         {
             return 0;
         }
 
-        return (decimal)left.Count(right.Contains) / Math.Min(left.Count, right.Count);
+        return (decimal)wanted.Count(found.Contains) / wanted.Count;
     }
 
     /// <summary>How close a card is to the probe text: 1 when its name contains the probe, else the word similarity.</summary>
@@ -48,7 +51,7 @@ public static partial class TextMatching
     }
 
     private static HashSet<string> Tokens(string text) =>
-        [.. Normalize(text).Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(t => t.Length > 1)];
+        [.. Normalize(text).Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(t => t.Length > 1 || char.IsDigit(t[0]))];
 
     [GeneratedRegex("[ً-ْـ]")]
     private static partial Regex DiacriticsOrTatweel();

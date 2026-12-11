@@ -45,7 +45,8 @@ internal static class ProcurementApi
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var body = await response.JsonAsync();
-        return new PurchaseFlow(client, body.GetProperty("id").GetGuid(), response.Headers.ETag!);
+        var id = body.GetProperty("id").GetGuid();
+        return new PurchaseFlow(client, id, await FillRequiredAsync(client, id, response.Headers.ETag!));
     }
 
     /// <summary>The request a buy decision opened (component), read back by its id.</summary>
@@ -53,7 +54,18 @@ internal static class ProcurementApi
     {
         var response = await client.GetAsync(U($"/api/v1/purchases/{purchaseId}"));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return new PurchaseFlow(client, purchaseId, response.Headers.ETag!);
+        return new PurchaseFlow(client, purchaseId, await FillRequiredAsync(client, purchaseId, response.Headers.ETag!));
+    }
+
+    /// <summary>
+    /// The demo seed makes «مركز التكلفة» required on purchase requests, and no stage completes while a required field is empty (F6), so a
+    /// request under test gets one. Returns the new ETag, or the same one when the caller may not set values (the test is about that).
+    /// </summary>
+    public static async Task<EntityTagHeaderValue> FillRequiredAsync(HttpClient client, Guid purchaseId, EntityTagHeaderValue etag)
+    {
+        var saved = await CustomFields.CustomFieldsApi.SaveValuesAsync(
+            client, "purchase", purchaseId, etag, new() { [CustomFields.CustomFieldsApi.SeedCostCenter] = "CC-TEST" });
+        return saved.IsSuccessStatusCode && saved.Headers.ETag is { } next ? next : etag;
     }
 
     public static readonly string[] StageKeys =

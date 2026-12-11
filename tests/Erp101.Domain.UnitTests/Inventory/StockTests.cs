@@ -137,6 +137,15 @@ public sealed class StockTests
     }
 
     [Fact]
+    public void A_shared_word_alone_is_not_a_full_match_and_one_digit_numbers_count_M2()
+    {
+        // "صاج 3": the 3 mm sheet matches all of it, a 2 mm stainless sheet only the word "صاج".
+        Assert.Equal(1, TextMatching.Score("صاج 3", "صاج فولاذي ST37 سماكة 3 مم", ""));
+        Assert.Equal(0.5m, TextMatching.Score("صاج 3", "صاج ستانلس 304 سماكة 2 مم", ""));
+        Assert.Equal(0m, TextMatching.Score("قرص قص", "كابل نحاسي 2.5 مم²", ""));
+    }
+
+    [Fact]
     public void Shelves_in_a_range_skip_used_codes_W5()
     {
         var warehouse = Warehouse.Create("WH-MET", "مستودع المعادن", "", "", null, null);

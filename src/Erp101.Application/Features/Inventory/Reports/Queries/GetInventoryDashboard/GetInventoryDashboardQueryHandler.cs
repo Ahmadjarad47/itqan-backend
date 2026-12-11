@@ -1,5 +1,6 @@
 using Erp101.Application.Abstractions.Caching;
 using Erp101.Application.Abstractions.Data;
+using Erp101.Application.Common;
 using Erp101.Application.Abstractions.Messaging;
 using Erp101.Application.Features.Inventory.Reports.Common;
 using Erp101.Application.Features.Inventory.Supply.Queries.GetSupplyRequests;
@@ -138,7 +139,7 @@ internal sealed class GetInventoryDashboardQueryHandler(IApplicationDbContext db
         foreach (var r in open.Where(r => r.DueDate < today).OrderBy(r => r.DueDate))
         {
             alerts.Add(new InventoryAlert(
-                AlertKind.RequisitionOverdue, AlertTone.Danger, $"طلب احتياج متأخر {r.Number}", $"موعد التسليم {r.DueDate:yyyy-MM-dd}", null, r.Id));
+                AlertKind.RequisitionOverdue, AlertTone.Danger, $"طلب احتياج متأخر {r.Number}", $"موعد التسليم {ArabicDates.Format(r.DueDate)}", null, r.Id));
         }
 
         var totals = new DashboardTotals(

@@ -5,7 +5,7 @@ namespace Erp101.Application.Features.Production.Tracking.Queries.GetProductionP
 
 /// <summary>
 /// One make component: its route's size, window, progress and state, its lot size (R11) and what its own operations cost per
-/// unit.
+/// unit (null without costing.view).
 /// </summary>
 public sealed record PoolItem(
     Guid NodeId,
@@ -23,4 +23,4 @@ public sealed record PoolItem(
     PoolState State,
     decimal LotSize,
     Discipline Discipline,
-    decimal OperationCost);
+    decimal? OperationCost);

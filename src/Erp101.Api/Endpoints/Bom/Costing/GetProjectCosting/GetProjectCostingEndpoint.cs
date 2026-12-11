@@ -10,7 +10,7 @@ internal sealed class GetProjectCostingEndpoint : IEndpoint
     public void MapEndpoint(IEndpointRouteBuilder app) =>
         app.MapGet("projects/{projectId:guid}/costing", async (Guid projectId, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new GetProjectCostingQuery(projectId, []), ct)).ToHttpResult())
-            .RequireAuthorization(Permissions.ProjectsView)
+            .RequireAuthorization($"{Permissions.ProjectsView}|{Permissions.ProductionView}") // production reads the product it routes
             .WithTags(CostingTags.Costing)
             .WithSummary("التكلفة التراكمية والتقدم لكل مكونات المشروع")
             .WithDescription("الشجرة كاملة بالترتيب، مع تكلفة وتقدم كل مكون وكل عملية. القيم المالية null بدون costing.view. "

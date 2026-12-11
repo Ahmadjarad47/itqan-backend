@@ -63,6 +63,12 @@ internal static class AttachmentAccess
             return id;
         }
 
+        // Production works from the component's drawings: production.view reads (never edits) a component's files, like its route.
+        if (!edit && type == AttachmentOwnerType.BomNode && current?.Has(Permissions.ProductionView) == true)
+        {
+            return id;
+        }
+
         // Spec 11, T3: whoever may see purchases may read the specification files of a component being bought.
         return !edit && type == AttachmentOwnerType.BomNode && current?.Has(Permissions.ProcurementView) == true
             && await db.PurchaseRequests.AnyAsync(p => p.NodeId == ownerId, cancellationToken)

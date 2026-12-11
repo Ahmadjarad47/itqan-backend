@@ -30,11 +30,12 @@ internal sealed class GetFolderSummaryQueryHandler(IApplicationDbContext db, IUs
             return Error.Unauthorized("Auth.Required", "سجّل الدخول أولاً.");
         }
 
-        // D8: projects.view sees every component; procurement.view only the components being bought (spec 11, T3).
-        // A caller with neither gets 403 like GetFolders; ids the caller may not see, or that do not exist, are left out.
+        // D8: projects.view (and production.view, which reads the drawings it builds from) sees every component; procurement.view
+        // only the components being bought (spec 11, T3). A caller with none gets 403 like GetFolders; ids the caller may not see,
+        // or that do not exist, are left out.
         var current = await access.GetAsync(userId, cancellationToken);
         var visible = db.BomNodes.AsNoTracking().Where(n => ids.Contains(n.Id));
-        if (current?.Has(Permissions.ProjectsView) != true)
+        if (current?.Has(Permissions.ProjectsView) != true && current?.Has(Permissions.ProductionView) != true)
         {
             if (current?.Has(Permissions.ProcurementView) != true)
             {

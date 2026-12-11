@@ -62,6 +62,32 @@ public sealed class ProductionTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task S1b_production_view_opens_the_route_page_but_sees_no_costs()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var (projectId, _, nodeId) = await MakeComponentAsync(admin);
+        await AddOpAsync(admin, nodeId);
+        var (roleId, _) = await CreateRoleAsync(admin, Permissions.ProductionView);
+        var (_, email, _) = await CreateEmployeeAsync(admin, roleId);
+        using var viewer = await factory.SignedInClientAsync(email, "First12345");
+
+        // The route page reads the component, its project, tree, figures and drawings (the operator saw "component not found").
+        Assert.Equal(HttpStatusCode.OK, (await viewer.GetAsync(U($"/api/v1/nodes/{nodeId}"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await viewer.GetAsync(U($"/api/v1/projects/{projectId}"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await viewer.GetAsync(U($"/api/v1/projects/{projectId}/tree"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await viewer.GetAsync(U($"/api/v1/projects/{projectId}/costing"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await viewer.GetAsync(U($"/api/v1/files?ownerType=bom-node&ownerId={nodeId}"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await viewer.GetAsync(U($"/api/v1/folders?ownerType=bom-node&ownerId={nodeId}"))).StatusCode);
+        // ...but still not the project lists, nor anything to change.
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync(U("/api/v1/projects"))).StatusCode);
+
+        var seen = (await PoolAsync(viewer, projectId)).GetProperty("items").EnumerateArray().Single(i => i.GetProperty("nodeId").GetGuid() == nodeId);
+        var full = (await PoolAsync(admin, projectId)).GetProperty("items").EnumerateArray().Single(i => i.GetProperty("nodeId").GetGuid() == nodeId);
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, seen.GetProperty("operationCost").ValueKind);
+        Assert.Equal(System.Text.Json.JsonValueKind.Number, full.GetProperty("operationCost").ValueKind);
+    }
+
+    [Fact]
     public async Task S2_new_operations_follow_the_last_one_R2_R6()
     {
         using var admin = await factory.AdminClientAsync();
