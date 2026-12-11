@@ -211,14 +211,16 @@ const scenarios = {
 
   // R10: double click on «create»: the same request sent twice within milliseconds.
   async R10() {
+    // A double click sends the same POST twice with the same Idempotency-Key (the web app gives each POST one; a joined repeat shares it).
     const b = pick('buyer', 1)[0]; const title = unique('نقرة مزدوجة ');
     const body = { title, quantity: 3, unit: 'pcs', priority: 'normal', materialId: null, warehouseId: null };
-    const results = await together([() => api(b, 'POST', '/purchases', body), () => api(b, 'POST', '/purchases', body)]);
+    const key = crypto.randomUUID();
+    const results = await together([0, 1, 2].map(() => () => api(b, 'POST', '/purchases', body, { headers: { 'Idempotency-Key': key } })));
+    const late = await api(b, 'POST', '/purchases', body, { headers: { 'Idempotency-Key': key } });
     const copies = Number(sql(`select count(*) from procurement.purchase_requests where title='${title}' and not is_deleted`)[0][0]);
-    // The server cannot tell a double click from two real requests: the web app's duplicatePostInterceptor joins an identical POST
-    // that is still on its way. Here (no web app) two records are expected; the point is no 500 and no clash of numbers.
-    record('R10', 'نقرة مزدوجة على «إنشاء طلب شراء» على مستوى الخادم (الحماية بالواجهة)', !has500(results) && results.every((r) => r.status === 201), { statuses: tally(results), copiesInDb: copies },
-      'الخادم يحفظ الطلبين بأرقام مختلفة بلا تعارض. منع النقرة المزدوجة صار بالواجهة: طلب POST مطابق وهو لسا بالطريق ينضم للأول ويأخذ نفس الرد.');
+    record('R10', 'نقرة مزدوجة/ثلاثية على «إنشاء طلب شراء» بنفس مفتاح Idempotency-Key', !has500(results) && copies === 1 && late.status === 201,
+      { statuses: tally(results), lateRepeat: late.status, copiesInDb: copies },
+      'المتوقع: طلب واحد بقاعدة البيانات؛ النسخ المتزامنة تاخد 409 «قيد التنفيذ» أو نفس الرد، والتكرار المتأخر ياخد نفس الرد (201).');
   },
 
   // R11: the warehouse is deleted while receipts are posted into it.

@@ -135,6 +135,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.UseBodyLimits(maxBodyBytes);
+// After sign-in (keys are per employee) and the body limit (it reads the body): see IdempotencyMiddleware.
+app.UseIdempotency();
 
 if (app.Configuration.GetValue<bool>("OpenApi:Enabled"))
 {

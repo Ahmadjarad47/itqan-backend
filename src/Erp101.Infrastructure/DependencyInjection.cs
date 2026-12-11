@@ -49,6 +49,7 @@ public static class DependencyInjection
         });
         services.AddSingleton<ICacheService, RedisCacheService>();
         services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(cache));
+        services.AddSingleton<Erp101.Application.Abstractions.Idempotency.IIdempotencyStore, RedisIdempotencyStore>();
         services.AddSingleton<LiveConnections>();
         services.AddSingleton<IAccessChangeNotifier>(sp => sp.GetRequiredService<LiveConnections>());
         services.AddSingleton<InFlightRequests>();

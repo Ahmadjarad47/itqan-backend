@@ -43,8 +43,8 @@ function log(entry) {
  * One API call. Never throws on an HTTP error: returns { status, body, etag, ms, code }. A network failure becomes status 0
  * with the error message, so a scenario can count it like any other outcome.
  */
-export async function api(session, method, path, body, { etag, raw } = {}) {
-  const headers = {};
+export async function api(session, method, path, body, { etag, raw, headers: extra } = {}) {
+  const headers = { ...(extra ?? {}) };
   if (session?.token) headers.Authorization = `Bearer ${session.token}`;
   if (etag) headers['If-Match'] = etag;
   let payload;
