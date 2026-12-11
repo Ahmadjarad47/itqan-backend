@@ -7,9 +7,14 @@ using Erp101.Domain.Common;
 
 namespace Erp101.Application.Features.Inventory.Materials.Queries.GetMaterialsFull;
 
-internal sealed class GetMaterialsFullQueryHandler(IApplicationDbContext db) : IQueryHandler<GetMaterialsFullQuery, PagedList<MaterialResponse>>
+internal sealed class GetMaterialsFullQueryHandler(IApplicationDbContext db, IUnitOfWork unitOfWork) : IQueryHandler<GetMaterialsFullQuery, PagedList<MaterialResponse>>
 {
-    public async ValueTask<Result<PagedList<MaterialResponse>>> Handle(GetMaterialsFullQuery query, CancellationToken cancellationToken)
+    // One snapshot for the whole read: the page and the children loaded by split queries (and the total) come from the same data,
+    // even while rows are added (a parent once came back without its children, a 500 under load).
+    public async ValueTask<Result<PagedList<MaterialResponse>>> Handle(GetMaterialsFullQuery query, CancellationToken cancellationToken) =>
+        await unitOfWork.InSnapshotAsync(token => RunAsync(query, token), cancellationToken);
+
+    private async Task<Result<PagedList<MaterialResponse>>> RunAsync(GetMaterialsFullQuery query, CancellationToken cancellationToken)
     {
         var page = query.Filter.Page;
         var (rows, total, _) = await MaterialFilter.LoadPageAsync(db, query.Filter, cancellationToken); // with their locations

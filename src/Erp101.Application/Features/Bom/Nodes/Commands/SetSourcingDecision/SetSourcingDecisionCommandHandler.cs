@@ -7,7 +7,7 @@ using Erp101.Domain.Common;
 
 namespace Erp101.Application.Features.Bom.Nodes.Commands.SetSourcingDecision;
 
-internal sealed class SetSourcingDecisionCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, TimeProvider time)
+internal sealed class SetSourcingDecisionCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, INumberSequence sequence, TimeProvider time)
     : ICommandHandler<SetSourcingDecisionCommand, BomNodeResponse>
 {
     public async ValueTask<Result<BomNodeResponse>> Handle(SetSourcingDecisionCommand command, CancellationToken cancellationToken)
@@ -24,7 +24,7 @@ internal sealed class SetSourcingDecisionCommandHandler(IApplicationDbContext db
         }
 
         node.Decide(command.Decision, command.PurchaseUnitPrice);
-        var purchaseId = await ComponentPurchases.SyncAsync(db, node, tree, command.Decision, time, cancellationToken); // spec 06, R2: same transaction
+        var purchaseId = await ComponentPurchases.SyncAsync(db, sequence, node, tree, command.Decision, time, cancellationToken); // spec 06, R2: same transaction
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return node.ToResponse(tree, await NodeMaterials.LoadAsync(db, node, cancellationToken), await BomNodeOwners.NameAsync(db, node, cancellationToken), await NodeVersionInfos.LoadAsync(db, node, cancellationToken)) with { PurchaseId = purchaseId };
     }

@@ -137,6 +137,23 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         return outcome;
     }
 
+    public async Task<T> InSnapshotAsync<T>(Func<CancellationToken, Task<T>> read, CancellationToken cancellationToken = default)
+    {
+        if (Database.CurrentTransaction is not null)
+        {
+            return await read(cancellationToken); // already inside one transaction: it is the snapshot
+        }
+
+        // The retrying execution strategy only allows a transaction it can re-run as a whole; a read is safe to re-run.
+        return await Database.CreateExecutionStrategy().ExecuteAsync(async token =>
+        {
+            await using var transaction = await Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
+            var result = await read(token);
+            await transaction.CommitAsync(token);
+            return result;
+        }, cancellationToken);
+    }
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         // Identity's own mapping first, then ours (which renames its tables into the people schema).

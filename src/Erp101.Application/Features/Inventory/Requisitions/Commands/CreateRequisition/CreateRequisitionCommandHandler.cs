@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Inventory.Requisitions.Commands.CreateRequisition;
 
-internal sealed class CreateRequisitionCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks, TimeProvider time)
+internal sealed class CreateRequisitionCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks, INumberSequence sequence, TimeProvider time)
     : ICommandHandler<CreateRequisitionCommand, RequisitionResponse>
 {
     // One transaction: what is checked here stays true until the change is saved (see IDbLocks).
@@ -28,7 +28,7 @@ internal sealed class CreateRequisitionCommandHandler(IApplicationDbContext db, 
         var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
         var number = command.Origin == RequisitionOrigin.Paper
             ? command.Number!.Trim()
-            : await RequisitionChecks.NextNumberAsync(db, command.RequestDate.Year, cancellationToken);
+            : await RequisitionChecks.NextNumberAsync(db, sequence, command.RequestDate.Year, cancellationToken);
         if (await db.Requisitions.AnyAsync(r => r.Number == number, cancellationToken))
         {
             return RequisitionErrors.NumberTaken; // Q1

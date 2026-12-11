@@ -99,9 +99,13 @@ export function subscriber() {
         if (!state.ready && message.type === undefined && !message.error) {
           state.ready = true; // handshake accepted: {}
           connectTime.add(Date.now() - startedAt);
-          timers.ping = setInterval(() => ws.send(JSON.stringify({ type: 6 }) + RS), 15000);
+          // Pings stop before the socket closes: sending on a closed socket raised InvalidStateError (a script error, not the hub's).
+          timers.ping = setInterval(() => {
+            if (!state.closing) ws.send(JSON.stringify({ type: 6 }) + RS);
+          }, 15000);
           timers.session = setTimeout(() => {
             state.closing = true;
+            clearInterval(timers.ping);
             ws.close();
           }, SESSION_MS);
         } else if (message.type === 1 && message.target === 'changed') {

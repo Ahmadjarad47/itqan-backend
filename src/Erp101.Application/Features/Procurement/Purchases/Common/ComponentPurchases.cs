@@ -18,7 +18,7 @@ internal static class ComponentPurchases
     /// while the component has one.
     /// </summary>
     public static async Task<Guid?> SyncAsync(
-        IApplicationDbContext db, BomNode node, BomTree tree, SourcingDecision? decision, TimeProvider time, CancellationToken cancellationToken)
+        IApplicationDbContext db, INumberSequence sequence, BomNode node, BomTree tree, SourcingDecision? decision, TimeProvider time, CancellationToken cancellationToken)
     {
         var existing = await db.PurchaseRequests.Include(p => p.Stages).Include(p => p.Awards).SingleOrDefaultAsync(p => p.NodeId == node.Id, cancellationToken);
         if (decision == SourcingDecision.Buy)
@@ -30,7 +30,7 @@ internal static class ComponentPurchases
 
             var lotSize = await LotSizeAsync(db, node, tree, cancellationToken);
             var year = time.GetUtcNow().UtcDateTime.Year;
-            var number = await PurchaseChecks.NextNumberAsync(db, year, cancellationToken);
+            var number = await PurchaseChecks.NextNumberAsync(db, sequence, year, cancellationToken);
             var opened = PurchaseRequest.Open(
                 number, node.ProjectId, node.Id, null, new PurchaseData(node.Name, lotSize, node.Unit, PurchasePriority.Normal, null, null, null));
             db.PurchaseRequests.Add(opened);

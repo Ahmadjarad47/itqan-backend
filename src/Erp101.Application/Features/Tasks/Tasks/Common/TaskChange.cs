@@ -21,6 +21,20 @@ internal static class TaskChange
         uint expectedVersion,
         TaskActor actor,
         Func<WorkTask, TaskCaller, DateOnly, DateTimeOffset, ValueTask<Result>> change,
+        CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync<Result<TaskResponse>>(token => RunAsync(db, unitOfWork, time, user, access, id, expectedVersion, actor, change, token), cancellationToken);
+
+    // In a transaction: completing an operation's task consumes stock, which takes the cards' locks (StockLoader).
+    private static async Task<Result<TaskResponse>> RunAsync(
+        IApplicationDbContext db,
+        IUnitOfWork unitOfWork,
+        TimeProvider time,
+        IUserContext user,
+        IAccessService access,
+        Guid id,
+        uint expectedVersion,
+        TaskActor actor,
+        Func<WorkTask, TaskCaller, DateOnly, DateTimeOffset, ValueTask<Result>> change,
         CancellationToken cancellationToken)
     {
         var caller = await TaskCaller.ResolveAsync(user, access, cancellationToken);

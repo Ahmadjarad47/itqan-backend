@@ -31,7 +31,7 @@ internal static class PurchaseReceiving
         IReadOnlyList<StockMovement> history;
         if (purchase.MaterialId is { } cardId)
         {
-            (material, history) = await StockLoader.LoadAsync(db, cardId, cancellationToken);
+            (material, history) = await StockLoader.LoadAsync(db, locks, cardId, cancellationToken);
             if (material is null)
             {
                 return PurchaseErrors.MaterialNotFound;
@@ -48,7 +48,7 @@ internal static class PurchaseReceiving
 
             if (found is not null)
             {
-                (material, history) = await StockLoader.LoadAsync(db, found.Id, cancellationToken);
+                (material, history) = await StockLoader.LoadAsync(db, locks, found.Id, cancellationToken);
             }
             else
             {

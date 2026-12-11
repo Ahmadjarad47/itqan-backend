@@ -9,12 +9,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Inventory.Supply.Queries.GetSupplyRequests;
 
-internal sealed class GetSupplyRequestsQueryHandler(IApplicationDbContext db, IVersionedCache cache, TimeProvider time)
+internal sealed class GetSupplyRequestsQueryHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IVersionedCache cache, TimeProvider time)
     : IQueryHandler<GetSupplyRequestsQuery, SupplyRequestPage>
 {
     private static readonly TimeSpan CountsLifetime = TimeSpan.FromMinutes(1);
 
-    public async ValueTask<Result<SupplyRequestPage>> Handle(GetSupplyRequestsQuery query, CancellationToken cancellationToken)
+    // One snapshot for the whole read: the page and the children loaded by split queries (and the total) come from the same data,
+    // even while rows are added (a parent once came back without its children, a 500 under load).
+    public async ValueTask<Result<SupplyRequestPage>> Handle(GetSupplyRequestsQuery query, CancellationToken cancellationToken) =>
+        await unitOfWork.InSnapshotAsync(token => RunAsync(query, token), cancellationToken);
+
+    private async Task<Result<SupplyRequestPage>> RunAsync(GetSupplyRequestsQuery query, CancellationToken cancellationToken)
     {
         var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
         var all = db.PurchaseRequests.AsNoTracking().Where(p => p.NodeId == null && p.MaterialId != null);

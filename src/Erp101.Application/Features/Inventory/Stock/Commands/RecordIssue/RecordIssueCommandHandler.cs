@@ -8,12 +8,16 @@ using Erp101.Domain.Inventory;
 
 namespace Erp101.Application.Features.Inventory.Stock.Commands.RecordIssue;
 
-internal sealed class RecordIssueCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, TimeProvider time)
+internal sealed class RecordIssueCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks, TimeProvider time)
     : ICommandHandler<RecordIssueCommand, StockPostedResponse>
 {
-    public async ValueTask<Result<StockPostedResponse>> Handle(RecordIssueCommand command, CancellationToken cancellationToken)
+    // One transaction holding the card's lock (StockLoader): concurrent issues of one card queue up instead of failing.
+    public async ValueTask<Result<StockPostedResponse>> Handle(RecordIssueCommand command, CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+
+    private async Task<Result<StockPostedResponse>> RunAsync(RecordIssueCommand command, CancellationToken cancellationToken)
     {
-        var (material, history) = await StockLoader.LoadAsync(db, command.MaterialId, cancellationToken);
+        var (material, history) = await StockLoader.LoadAsync(db, locks, command.MaterialId, cancellationToken);
         if (material is null)
         {
             return MaterialErrors.NotFound;

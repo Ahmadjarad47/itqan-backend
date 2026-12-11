@@ -9,16 +9,23 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Inventory.Requisitions.Commands.IssueRequisition;
 
-internal sealed class IssueRequisitionCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, TimeProvider time)
+internal sealed class IssueRequisitionCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks, TimeProvider time)
     : ICommandHandler<IssueRequisitionCommand, RequisitionResponse>
 {
-    public async ValueTask<Result<RequisitionResponse>> Handle(IssueRequisitionCommand command, CancellationToken cancellationToken)
+    // One transaction holding the locks of every card issued (in id order, so two issues over the same cards cannot deadlock).
+    public async ValueTask<Result<RequisitionResponse>> Handle(IssueRequisitionCommand command, CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+
+    private async Task<Result<RequisitionResponse>> RunAsync(IssueRequisitionCommand command, CancellationToken cancellationToken)
     {
         var requisition = await db.Requisitions.Include(r => r.Lines).SingleOrDefaultAsync(r => r.Id == command.Id, cancellationToken);
         if (requisition is null)
         {
             return RequisitionErrors.NotFound;
         }
+
+        var issued = command.Lines.Where(l => l.Quantity > 0).Select(l => l.LineId).ToHashSet();
+        await StockLoader.LockAllAsync(locks, requisition.Lines.Where(l => issued.Contains(l.Id)).Select(l => l.MaterialId), cancellationToken);
 
         if (!requisition.HasVersion(command.ExpectedVersion))
         {
@@ -53,7 +60,7 @@ internal sealed class IssueRequisitionCommandHandler(IApplicationDbContext db, I
 
             if (!cards.TryGetValue(line.MaterialId, out var card))
             {
-                var (material, history) = await StockLoader.LoadAsync(db, line.MaterialId, cancellationToken);
+                var (material, history) = await StockLoader.LoadAsync(db, locks, line.MaterialId, cancellationToken);
                 if (material is null)
                 {
                     return RequisitionErrors.MaterialNotFound;

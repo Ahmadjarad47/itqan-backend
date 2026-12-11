@@ -21,7 +21,7 @@ internal static class OperationCompletion
     /// </summary>
     /// <remarks><c>showAmounts</c>: the caller may see stock figures (inventory.view); otherwise a shortage names no numbers.</remarks>
     public static async Task<Result> SetCompletedAsync(
-        IApplicationDbContext db, RoutingOperation operation, decimal lotSize, bool completed, DateOnly? actualFinish, DateTimeOffset now,
+        IApplicationDbContext db, IDbLocks locks, RoutingOperation operation, decimal lotSize, bool completed, DateOnly? actualFinish, DateTimeOffset now,
         bool showAmounts, CancellationToken cancellationToken)
     {
         if (completed && actualFinish > StockDates.LatestToday(now))
@@ -35,7 +35,7 @@ internal static class OperationCompletion
             return Result.Success();
         }
 
-        var posted = await ConsumeAsync(db, operation, lotSize, now, showAmounts, cancellationToken);
+        var posted = await ConsumeAsync(db, locks, operation, lotSize, now, showAmounts, cancellationToken);
         if (posted.IsFailure)
         {
             return posted;
@@ -46,15 +46,16 @@ internal static class OperationCompletion
     }
 
     private static async Task<Result> ConsumeAsync(
-        IApplicationDbContext db, RoutingOperation operation, decimal lotSize, DateTimeOffset now, bool showAmounts,
+        IApplicationDbContext db, IDbLocks locks, RoutingOperation operation, decimal lotSize, DateTimeOffset now, bool showAmounts,
         CancellationToken cancellationToken)
     {
         var date = operation.ActualFinish ?? DateOnly.FromDateTime(now.UtcDateTime);
         var reference = $"عملية {operation.Sequence} - {operation.Name}";
         var projectId = await db.BomNodes.Where(n => n.Id == operation.NodeId).Select(n => (Guid?)n.ProjectId).SingleOrDefaultAsync(cancellationToken);
+        await StockLoader.LockAllAsync(locks, operation.Consumables.Select(c => c.MaterialId), cancellationToken);
         foreach (var consumable in operation.Consumables)
         {
-            var (material, history) = await StockLoader.LoadAsync(db, consumable.MaterialId, cancellationToken);
+            var (material, history) = await StockLoader.LoadAsync(db, locks, consumable.MaterialId, cancellationToken);
             if (material is null)
             {
                 return MaterialErrors.NotFound;

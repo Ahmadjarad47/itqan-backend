@@ -13,10 +13,14 @@ namespace Erp101.Application.Features.Production.Operations.Commands.SetOperatio
 /// If one card is short, nothing is saved (P4).
 /// </summary>
 internal sealed class SetOperationCompletionCommandHandler(
-    IApplicationDbContext db, IUnitOfWork unitOfWork, TimeProvider time, IUserContext user, IAccessService access)
+    IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks, TimeProvider time, IUserContext user, IAccessService access)
     : ICommandHandler<SetOperationCompletionCommand, OperationResponse>
 {
-    public async ValueTask<Result<OperationResponse>> Handle(SetOperationCompletionCommand command, CancellationToken cancellationToken)
+    // A transaction: completing may consume stock, which takes the cards' locks (StockLoader).
+    public async ValueTask<Result<OperationResponse>> Handle(SetOperationCompletionCommand command, CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+
+    private async Task<Result<OperationResponse>> RunAsync(SetOperationCompletionCommand command, CancellationToken cancellationToken)
     {
         var (operation, route) = await RouteLoader.ForOperationAsync(db, command.Id, forChange: true, cancellationToken);
         if (operation is null || route is null)
@@ -32,7 +36,7 @@ internal sealed class SetOperationCompletionCommandHandler(
         var showAmounts = user.UserId is { } caller
             && (await access.GetAsync(caller, cancellationToken))?.Has(Permissions.InventoryView) == true;
         var completed = await OperationCompletion.SetCompletedAsync(
-            db, operation, route.LotSize, command.Completed, command.ActualFinish, time.GetUtcNow(), showAmounts, cancellationToken);
+            db, locks, operation, route.LotSize, command.Completed, command.ActualFinish, time.GetUtcNow(), showAmounts, cancellationToken);
         if (completed.IsFailure)
         {
             return completed.Error; // P4: the operation stays not completed (nothing is saved)

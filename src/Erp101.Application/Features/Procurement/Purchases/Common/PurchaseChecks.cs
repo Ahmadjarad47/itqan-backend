@@ -23,10 +23,16 @@ internal static class PurchaseChecks
             : PurchaseErrors.MaterialNotFound;
 
     /// <summary>R1: PR-&lt;year&gt;-&lt;NNN&gt;, one after the year's highest.</summary>
-    public static async Task<string> NextNumberAsync(IApplicationDbContext db, int year, CancellationToken cancellationToken)
+    /// <summary>
+    /// R1: PR-&lt;year&gt;-&lt;NNN&gt; from the year's counter (number_counters), which stays locked until the save ends: two requests made at
+    /// the same moment no longer compute the same "highest + 1" (only a few of 60 used to be saved, the others failed as duplicates).
+    /// The highest number already in the table is the counter's floor, so it continues after existing data.
+    /// </summary>
+    public static async Task<string> NextNumberAsync(IApplicationDbContext db, INumberSequence sequence, int year, CancellationToken cancellationToken)
     {
         var prefix = PurchaseNumbers.Prefix(year);
-        var numbers = await db.PurchaseRequests.Where(p => p.Number.StartsWith(prefix)).Select(p => p.Number).ToListAsync(cancellationToken);
-        return PurchaseNumbers.Next(year, numbers);
+        var numbers = await db.PurchaseRequests.IgnoreQueryFilters().Where(p => p.Number.StartsWith(prefix)).Select(p => p.Number).ToListAsync(cancellationToken);
+        var next = await sequence.NextAsync(prefix.TrimEnd('-'), PurchaseNumbers.Highest(year, numbers), cancellationToken);
+        return PurchaseNumbers.Format(year, next);
     }
 }

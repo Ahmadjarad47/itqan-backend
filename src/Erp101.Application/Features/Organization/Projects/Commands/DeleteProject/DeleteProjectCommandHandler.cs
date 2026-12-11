@@ -4,6 +4,7 @@ using Erp101.Domain.Files;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Features.Bom.Versioning.Common;
 using Erp101.Application.Abstractions.Messaging;
+using Erp101.Application.Features.Bom.Nodes.Common;
 using Erp101.Application.Features.Procurement.Purchases.Common;
 using Erp101.Application.Features.Production.Operations.Common;
 using Erp101.Application.Features.Tasks.Tasks.Common;
@@ -18,10 +19,16 @@ namespace Erp101.Application.Features.Organization.Projects.Commands.DeleteProje
 /// Models, units, the product tree (spec 03, B11) and its routes (spec 04, R12) are loaded and removed explicitly
 /// (not left to the database cascade) so every deleted row is written to audit_log. Later parts add their own data.
 /// </summary>
-internal sealed class DeleteProjectCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork) : ICommandHandler<DeleteProjectCommand>
+/// <remarks>Takes the project's tree lock (BomTreeLock) first, so a component being added meanwhile is either deleted with the rest or
+/// refused, never left behind under a deleted project.</remarks>
+internal sealed class DeleteProjectCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks) : ICommandHandler<DeleteProjectCommand>
 {
-    public async ValueTask<Result> Handle(DeleteProjectCommand command, CancellationToken cancellationToken)
+    public async ValueTask<Result> Handle(DeleteProjectCommand command, CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+
+    private async Task<Result> RunAsync(DeleteProjectCommand command, CancellationToken cancellationToken)
     {
+        await BomTreeLock.LockProjectAsync(locks, command.Id, cancellationToken);
         var project = await db.Projects.SingleOrDefaultAsync(p => p.Id == command.Id, cancellationToken);
         if (project is null)
         {

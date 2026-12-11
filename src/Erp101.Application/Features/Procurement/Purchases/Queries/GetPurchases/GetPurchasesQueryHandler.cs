@@ -8,9 +8,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Procurement.Purchases.Queries.GetPurchases;
 
-internal sealed class GetPurchasesQueryHandler(IApplicationDbContext db, TimeProvider time) : IQueryHandler<GetPurchasesQuery, PagedList<PurchaseListItem>>
+internal sealed class GetPurchasesQueryHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, TimeProvider time) : IQueryHandler<GetPurchasesQuery, PagedList<PurchaseListItem>>
 {
-    public async ValueTask<Result<PagedList<PurchaseListItem>>> Handle(GetPurchasesQuery query, CancellationToken cancellationToken)
+    // One snapshot for the whole read: the page and the children loaded by split queries (and the total) come from the same data,
+    // even while rows are added (a parent once came back without its children, a 500 under load).
+    public async ValueTask<Result<PagedList<PurchaseListItem>>> Handle(GetPurchasesQuery query, CancellationToken cancellationToken) =>
+        await unitOfWork.InSnapshotAsync(token => RunAsync(query, token), cancellationToken);
+
+    private async Task<Result<PagedList<PurchaseListItem>>> RunAsync(GetPurchasesQuery query, CancellationToken cancellationToken)
     {
         var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
         var requests = PurchaseFilter.Apply(db.PurchaseRequests.AsNoTracking(), query, today);

@@ -23,7 +23,7 @@ internal sealed class RecordReceiptCommandHandler(IApplicationDbContext db, IUni
             return held.Error;
         }
 
-        var (material, history) = await StockLoader.LoadAsync(db, command.MaterialId, cancellationToken);
+        var (material, history) = await StockLoader.LoadAsync(db, locks, command.MaterialId, cancellationToken);
         if (material is null)
         {
             return MaterialErrors.NotFound;

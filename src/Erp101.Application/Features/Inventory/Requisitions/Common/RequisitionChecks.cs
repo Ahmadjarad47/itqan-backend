@@ -41,7 +41,9 @@ internal static class RequisitionChecks
     }
 
     /// <summary>Q1: MR-&lt;year&gt;-&lt;NNN&gt;, one after the year's highest system number.</summary>
-    public static async Task<string> NextNumberAsync(IApplicationDbContext db, int year, CancellationToken cancellationToken)
+    /// <remarks>From the year's counter (number_counters), floored at the highest number in the table: system requisitions raised at the
+    /// same moment get different numbers instead of failing as duplicates. A number a paper form already took is skipped.</remarks>
+    public static async Task<string> NextNumberAsync(IApplicationDbContext db, INumberSequence sequence, int year, CancellationToken cancellationToken)
     {
         var prefix = $"MR-{year}-";
         var numbers = await db.Requisitions.Where(r => r.Number.StartsWith(prefix)).Select(r => r.Number).ToListAsync(cancellationToken);
@@ -51,12 +53,15 @@ internal static class RequisitionChecks
         var next = numbers
             .Select(n => n[prefix.Length..] is { Length: <= MaxSequenceDigits } suffix && long.TryParse(suffix, out var value) && value > 0 ? value : 0)
             .DefaultIfEmpty(0)
-            .Max() + 1;
-        while (taken.Contains($"{prefix}{next:000}"))
+            .Max();
+        var floor = (int)Math.Min(next, int.MaxValue - 1);
+        string number;
+        do
         {
-            next++;
+            floor = await sequence.NextAsync(prefix.TrimEnd('-'), floor, cancellationToken);
+            number = $"{prefix}{floor:000}";
         }
-
-        return $"{prefix}{next:000}";
+        while (taken.Contains(number));
+        return number;
     }
 }

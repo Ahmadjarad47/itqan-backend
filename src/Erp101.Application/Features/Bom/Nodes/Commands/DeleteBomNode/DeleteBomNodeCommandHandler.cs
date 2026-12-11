@@ -17,11 +17,21 @@ namespace Erp101.Application.Features.Bom.Nodes.Commands.DeleteBomNode;
 /// The subtree and its routes (spec 04, R12) are removed row by row (not left to the database cascade) so every
 /// deleted row is written to audit_log. Later parts add their own data to this (tasks, purchase requests).
 /// </summary>
-internal sealed class DeleteBomNodeCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork)
+/// <remarks>The project's tree lock (<see cref="BomTreeLock"/>) is taken before the subtree is read, so a component being added under it
+/// either is already saved (and deleted with the rest) or waits and then finds its parent gone.</remarks>
+internal sealed class DeleteBomNodeCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks)
     : ICommandHandler<DeleteBomNodeCommand, DeleteBomNodeResponse>
 {
-    public async ValueTask<Result<DeleteBomNodeResponse>> Handle(DeleteBomNodeCommand command, CancellationToken cancellationToken)
+    public async ValueTask<Result<DeleteBomNodeResponse>> Handle(DeleteBomNodeCommand command, CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+
+    private async Task<Result<DeleteBomNodeResponse>> RunAsync(DeleteBomNodeCommand command, CancellationToken cancellationToken)
     {
+        if (!await BomTreeLock.LockForNodeAsync(db, locks, command.Id, cancellationToken))
+        {
+            return BomNodeErrors.NotFound;
+        }
+
         var (node, tree) = await BomNodeLoader.LoadWithTreeAsync(db, command.Id, forChange: true, cancellationToken);
         if (node is null)
         {

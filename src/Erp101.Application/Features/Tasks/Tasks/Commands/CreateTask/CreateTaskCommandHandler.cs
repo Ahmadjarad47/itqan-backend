@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Tasks.Tasks.Commands.CreateTask;
 
-internal sealed class CreateTaskCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, TimeProvider time, IUserContext user, IAccessService access)
+internal sealed class CreateTaskCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, INumberSequence sequence, TimeProvider time, IUserContext user, IAccessService access)
     : ICommandHandler<CreateTaskCommand, TaskResponse>
 {
     public async ValueTask<Result<TaskResponse>> Handle(CreateTaskCommand command, CancellationToken cancellationToken)
@@ -34,7 +34,7 @@ internal sealed class CreateTaskCommandHandler(IApplicationDbContext db, IUnitOf
         }
 
         var now = time.GetUtcNow();
-        var number = await TaskChecks.NextNumberAsync(db, now.UtcDateTime.Year, cancellationToken);
+        var number = await TaskChecks.NextNumberAsync(db, sequence, now.UtcDateTime.Year, cancellationToken);
         var (projectId, nodeId, operationId, purchaseId, stage, target) = links.Value;
         var plan = new TaskPlan(
             command.Kind, projectId, nodeId, operationId, purchaseId, stage, command.Title, command.Description, command.DepartmentId, command.AssigneeId,

@@ -9,10 +9,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Erp101.Application.Features.Tasks.Tasks.Queries.GetMyCompletedTasks;
 
-internal sealed class GetMyCompletedTasksQueryHandler(IApplicationDbContext db, TimeProvider time, IUserContext user, IAccessService access)
+internal sealed class GetMyCompletedTasksQueryHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, TimeProvider time, IUserContext user, IAccessService access)
     : IQueryHandler<GetMyCompletedTasksQuery, PagedList<TaskResponse>>
 {
-    public async ValueTask<Result<PagedList<TaskResponse>>> Handle(GetMyCompletedTasksQuery query, CancellationToken cancellationToken)
+    // One snapshot for the whole read: the page and the children loaded by split queries (and the total) come from the same data,
+    // even while rows are added (a parent once came back without its children, a 500 under load).
+    public async ValueTask<Result<PagedList<TaskResponse>>> Handle(GetMyCompletedTasksQuery query, CancellationToken cancellationToken) =>
+        await unitOfWork.InSnapshotAsync(token => RunAsync(query, token), cancellationToken);
+
+    private async Task<Result<PagedList<TaskResponse>>> RunAsync(GetMyCompletedTasksQuery query, CancellationToken cancellationToken)
     {
         var caller = await TaskCaller.ResolveAsync(user, access, cancellationToken);
         if (caller.IsFailure)

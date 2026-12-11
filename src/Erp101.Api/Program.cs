@@ -127,9 +127,10 @@ app.Use((context, next) =>
     });
     return next(context);
 });
+// Request logging wraps the exception handler, so it logs the status the client got (see RequestLogging).
+app.UseRequestLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-app.UseSerilogRequestLogging();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();

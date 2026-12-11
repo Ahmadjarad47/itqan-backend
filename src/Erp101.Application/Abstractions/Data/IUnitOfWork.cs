@@ -17,4 +17,12 @@ public interface IUnitOfWork
     /// </summary>
     Task<TResult> InTransactionAsync<TResult>(Func<CancellationToken, Task<TResult>> work, CancellationToken cancellationToken = default)
         where TResult : Result;
+
+    /// <summary>
+    /// Runs a read in one snapshot of the database (a REPEATABLE READ transaction: no locks, nothing written). Every query inside sees
+    /// the same data. Needed by paged lists that load child collections: with split queries the children are read by a second query
+    /// that pages again, and a row added between the two moved the page, so one parent came back without its children (a 500 under load).
+    /// Also keeps a list's total and its page in agreement.
+    /// </summary>
+    Task<T> InSnapshotAsync<T>(Func<CancellationToken, Task<T>> read, CancellationToken cancellationToken = default);
 }

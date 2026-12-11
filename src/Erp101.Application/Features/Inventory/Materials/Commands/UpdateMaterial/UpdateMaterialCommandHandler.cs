@@ -6,12 +6,16 @@ using Erp101.Domain.Inventory;
 
 namespace Erp101.Application.Features.Inventory.Materials.Commands.UpdateMaterial;
 
-internal sealed class UpdateMaterialCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork)
+internal sealed class UpdateMaterialCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks)
     : ICommandHandler<UpdateMaterialCommand, MaterialResponse>
 {
-    public async ValueTask<Result<MaterialResponse>> Handle(UpdateMaterialCommand command, CancellationToken cancellationToken)
+    // A transaction holding the card's lock: it reads the stock, like a movement does (StockLoader).
+    public async ValueTask<Result<MaterialResponse>> Handle(UpdateMaterialCommand command, CancellationToken cancellationToken) =>
+        await unitOfWork.InTransactionAsync(token => RunAsync(command, token), cancellationToken);
+
+    private async Task<Result<MaterialResponse>> RunAsync(UpdateMaterialCommand command, CancellationToken cancellationToken)
     {
-        var (material, history) = await StockLoader.LoadAsync(db, command.Id, cancellationToken);
+        var (material, history) = await StockLoader.LoadAsync(db, locks, command.Id, cancellationToken);
         if (material is null)
         {
             return MaterialErrors.NotFound;

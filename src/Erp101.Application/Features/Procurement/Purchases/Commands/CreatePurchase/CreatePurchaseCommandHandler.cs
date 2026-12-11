@@ -6,7 +6,7 @@ using Erp101.Domain.Procurement;
 
 namespace Erp101.Application.Features.Procurement.Purchases.Commands.CreatePurchase;
 
-internal sealed class CreatePurchaseCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks, TimeProvider time)
+internal sealed class CreatePurchaseCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks, INumberSequence sequence, TimeProvider time)
     : ICommandHandler<CreatePurchaseCommand, PurchaseResponse>
 {
     // One transaction: what is checked here stays true until the change is saved (see IDbLocks).
@@ -41,7 +41,7 @@ internal sealed class CreatePurchaseCommandHandler(IApplicationDbContext db, IUn
             (projectId, data) = component.Value;
         }
 
-        var number = await PurchaseChecks.NextNumberAsync(db, today.Year, cancellationToken);
+        var number = await PurchaseChecks.NextNumberAsync(db, sequence, today.Year, cancellationToken);
         var purchase = PurchaseRequest.Open(number, projectId, command.NodeId, command.MaterialId, data);
         if (!string.IsNullOrWhiteSpace(command.Note))
         {

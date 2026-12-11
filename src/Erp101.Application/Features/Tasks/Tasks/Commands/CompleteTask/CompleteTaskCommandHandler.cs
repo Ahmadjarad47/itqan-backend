@@ -9,7 +9,7 @@ using Erp101.Domain.Tasks;
 
 namespace Erp101.Application.Features.Tasks.Tasks.Commands.CompleteTask;
 
-internal sealed class CompleteTaskCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, TimeProvider time, IUserContext user, IAccessService access)
+internal sealed class CompleteTaskCommandHandler(IApplicationDbContext db, IUnitOfWork unitOfWork, IDbLocks locks, TimeProvider time, IUserContext user, IAccessService access)
     : ICommandHandler<CompleteTaskCommand, TaskResponse>
 {
     public ValueTask<Result<TaskResponse>> Handle(CompleteTaskCommand command, CancellationToken cancellationToken) =>
@@ -30,6 +30,6 @@ internal sealed class CompleteTaskCommandHandler(IApplicationDbContext db, IUnit
 
             var showAmounts = (await access.GetAsync(caller.Id, cancellationToken))?.Has(Permissions.InventoryView) == true;
             return await OperationCompletion.SetCompletedAsync(
-                db, operation, route.LotSize, completed: true, actualFinish: null, now, showAmounts, cancellationToken);
+                db, locks, operation, route.LotSize, completed: true, actualFinish: null, now, showAmounts, cancellationToken);
         }, cancellationToken);
 }

@@ -25,10 +25,13 @@ internal static class TaskChecks
     }
 
     /// <summary>T1: TSK-&lt;year&gt;-&lt;NNN&gt;, one after the year's highest.</summary>
-    public static async Task<string> NextNumberAsync(IApplicationDbContext db, int year, CancellationToken cancellationToken)
+    /// <remarks>From the year's counter (number_counters), floored at the highest number in the table: tasks made at the same moment get
+    /// different numbers instead of failing as duplicates.</remarks>
+    public static async Task<string> NextNumberAsync(IApplicationDbContext db, INumberSequence sequence, int year, CancellationToken cancellationToken)
     {
         var prefix = TaskNumbers.Prefix(year);
-        var numbers = await db.Tasks.Where(t => t.Number.StartsWith(prefix)).Select(t => t.Number).ToListAsync(cancellationToken);
-        return TaskNumbers.Next(year, numbers);
+        var numbers = await db.Tasks.IgnoreQueryFilters().Where(t => t.Number.StartsWith(prefix)).Select(t => t.Number).ToListAsync(cancellationToken);
+        var next = await sequence.NextAsync(prefix.TrimEnd('-'), TaskNumbers.Highest(year, numbers), cancellationToken);
+        return TaskNumbers.Format(year, next);
     }
 }
