@@ -38,6 +38,10 @@ export RateLimiting__AuthPerMinute="${AUTH_PER_MINUTE:-10}"
 export Seed__Demo="${SEED_DEMO}"
 export Seed__DemoPassword="${DEMO_PASSWORD}"
 export OpenApi__Enabled="${OPENAPI_ENABLED}"
+
+# Spec 20: backups from the admin screen. The tools are the ones of the PostgreSQL server installed in this image (Dockerfile.allinone sets PG_MAJOR).
+export Backups__Directory="/data/backups"
+export Backups__ToolsDirectory="/usr/lib/postgresql/${PG_MAJOR:-16}/bin"
 # Structured logs always go to the console (docker logs). With SEQ_URL set (docker-compose.allinone.yml starts a Seq service),
 # they also go to Seq; without it the Seq sink is pointed at a closed port, so it only drops what it cannot deliver.
 export Serilog__WriteTo__1__Args__serverUrl="${SEQ_URL:-http://127.0.0.1:1}"

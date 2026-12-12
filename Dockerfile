@@ -37,6 +37,24 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app .
 COPY --from=libredwg /src/programs/dwg2dxf /usr/local/bin/dwg2dxf
+
+# Spec 20: pg_dump and pg_restore for the backups, the version of the database server in docker-compose (postgres:17), from the PostgreSQL apt
+# repository (Ubuntu 24.04 "noble" ships 16). The tools run as the API's user and write to /data/backups, a volume (mounted by the compose files).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl \
+ && install -d /usr/share/postgresql-common/pgdg \
+ && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+ && . /etc/os-release \
+ && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $VERSION_CODENAME-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends postgresql-client-17 \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /data/backups \
+ && chown $APP_UID:$APP_UID /data/backups \
+ && chmod 700 /data/backups
+ENV Backups__Directory=/data/backups \
+    Backups__ToolsDirectory=/usr/lib/postgresql/17/bin
+
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Erp101.Api.dll"]

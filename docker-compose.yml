@@ -85,6 +85,8 @@ services:
       OnlyOffice__DocServerInternalUrl: http://office
       OnlyOffice__ApiInternalUrl: http://api:8080
     ports: ["127.0.0.1:8080:8080"]
+    # Spec 20: the backups made from the admin screen.
+    volumes: [backups:/data/backups]
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -97,5 +99,6 @@ volumes:
   redisdata:
   seqdata:
   storagedata:
+  backups:
   officedata:
   officelogs:

@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Erp101.Application.Abstractions.Authentication;
+using Erp101.Application.Abstractions.Backups;
 using Erp101.Application.Abstractions.Caching;
 using Erp101.Application.Abstractions.Data;
 using Erp101.Application.Abstractions.Office;
@@ -61,6 +62,7 @@ public static class DependencyInjection
         services.AddSingleton<IBranchReportWorkbook, Reports.BranchReportWorkbook>();
         services.AddSingleton(new FileLimits { MaxBytes = configuration.GetValue("Files:MaxBytes", Domain.Files.AttachmentRules.DefaultMaxBytes) });
         AddFilePreviewAndOffice(services, configuration);
+        AddBackups(services, configuration);
 
         services.AddSignalR().AddStackExchangeRedis(cache, options => options.Configuration.ChannelPrefix = RedisChannel.Literal("erp101:live"));
 
@@ -69,6 +71,25 @@ public static class DependencyInjection
             .AddRedis(cache, name: "redis");
 
         return services;
+    }
+
+    /// <summary>Spec 20: backups kept in a folder, made with pg_dump, restored from the admin screen; the one background worker that runs them.</summary>
+    private static void AddBackups(IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<Backups.BackupOptions>(configuration.GetSection(Backups.BackupOptions.Section));
+        services.AddSingleton<Backups.BackupStore>();
+        services.AddSingleton<Backups.PostgresTools>();
+        services.AddSingleton<Backups.BackupLock>();
+        services.AddSingleton<Backups.MaintenanceState>();
+        services.AddSingleton<IMaintenanceState>(sp => sp.GetRequiredService<Backups.MaintenanceState>());
+        services.AddSingleton<Backups.DownloadLinks>();
+        services.AddSingleton<Backups.BackupAudit>();
+        services.AddSingleton<Backups.BackupRecovery>();
+        services.AddSingleton<Backups.BackupQueue>();
+        services.AddSingleton<Backups.BackupRunner>();
+        services.AddSingleton<Backups.RestoreRunner>();
+        services.AddSingleton<IBackupService, Backups.BackupService>();
+        services.AddHostedService<Backups.BackupWorker>();
     }
 
     /// <summary>Spec 18: the DWG to DXF worker (V1) and the OnlyOffice integration (O1 to O3, validated at start when enabled).</summary>

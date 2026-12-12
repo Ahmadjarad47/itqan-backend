@@ -27,7 +27,7 @@ namespace Erp101.IntegrationTests.Infrastructure;
 /// seeded with the demo organization (spec 01 §7). The foundation part adds a test-only "probe" table and
 /// endpoints (see <see cref="ProbeItem"/>) to exercise audit, ETag and error handling.
 /// </summary>
-public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string AdminEmail = "admin@factory.example";
     public const string AdminPassword = "Admin12345";
@@ -79,7 +79,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // The probe table is not part of the migrations, so the test database is created from the model.
         await using (var scope = Services.CreateAsyncScope())
         {
-            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.EnsureCreatedAsync();
+            var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database;
+            if (UsesMigrations)
+            {
+                await database.MigrateAsync();
+            }
+            else
+            {
+                await database.EnsureCreatedAsync();
+            }
         }
 
         await Services.SeedDatabaseAsync(Services.GetRequiredService<IConfiguration>());
@@ -106,9 +114,23 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         throw new InvalidOperationException("The object store did not become ready.");
     }
 
+    /// <summary>The backups of spec 20 restore a database, so they get one built by the migrations (with a migration history) and no probe table.</summary>
+    protected virtual bool UsesMigrations => false;
+
+    /// <summary>The folder of the archives; one per factory.</summary>
+    public string BackupsDirectory { get; } = Path.Combine(Path.GetTempPath(), "erp101-tests-backups-" + Guid.NewGuid().ToString("N"));
+
+    /// <summary>How long a download link lives in the tests.</summary>
+    protected virtual int DownloadLinkSeconds => 60;
+
     public new async Task DisposeAsync()
     {
         await base.DisposeAsync();
+        if (Directory.Exists(BackupsDirectory))
+        {
+            Directory.Delete(BackupsDirectory, recursive: true);
+        }
+
         await Task.WhenAll(_postgres.DisposeAsync().AsTask(), _redis.DisposeAsync().AsTask(), _storage.DisposeAsync().AsTask());
     }
 
@@ -157,6 +179,30 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public Task<HttpClient> AdminClientAsync() => SignedInClientAsync(AdminEmail, AdminPassword);
 
+    /// <summary>
+    /// The folder with pg_dump and pg_restore for the backup tests: <c>ERP101_PG_TOOLS</c>, else the newest <c>PostgreSQL\NN\bin</c> under Program Files,
+    /// else empty (the tools are on the PATH). A newer client can dump and restore an older server.
+    /// </summary>
+    public static string PostgresToolsDirectory()
+    {
+        if (Environment.GetEnvironmentVariable("ERP101_PG_TOOLS") is { Length: > 0 } fromEnvironment)
+        {
+            return fromEnvironment;
+        }
+
+        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PostgreSQL");
+        if (!OperatingSystem.IsWindows() || !Directory.Exists(root))
+        {
+            return string.Empty;
+        }
+
+        return Directory.GetDirectories(root)
+            .Where(d => int.TryParse(Path.GetFileName(d), out _) && File.Exists(Path.Combine(d, "bin", "pg_dump.exe")))
+            .OrderByDescending(d => int.Parse(Path.GetFileName(d), System.Globalization.CultureInfo.InvariantCulture))
+            .Select(d => Path.Combine(d, "bin"))
+            .FirstOrDefault() ?? string.Empty;
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -166,6 +212,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Storage:AccessKey", StorageUser);
         builder.UseSetting("Storage:SecretKey", StoragePassword);
         builder.UseSetting("Storage:Bucket", "erp101-tests");
+        builder.UseSetting("Backups:Directory", BackupsDirectory);
+        builder.UseSetting("Backups:ToolsDirectory", PostgresToolsDirectory());
+        builder.UseSetting("Backups:DownloadLinkSeconds", DownloadLinkSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
         builder.UseSetting("Files:DwgPreviewEnabled", "false");
         builder.UseSetting("OnlyOffice:Enabled", "true");
         builder.UseSetting("OnlyOffice:JwtSecret", OfficeSecret);
@@ -189,8 +238,18 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.ConfigureServices(services =>
         {
             services.ConfigureDbContext<ApplicationDbContext>(options =>
-                options.ReplaceService<IModelCustomizer, ProbeModelCustomizer>().AddInterceptors(Queries));
-            services.AddTransient<IEndpoint, ProbeEndpoints>();
+            {
+                if (!UsesMigrations)
+                {
+                    options.ReplaceService<IModelCustomizer, ProbeModelCustomizer>();
+                }
+
+                options.AddInterceptors(Queries);
+            });
+            if (!UsesMigrations)
+            {
+                services.AddTransient<IEndpoint, ProbeEndpoints>();
+            }
             services.RemoveAll<IDwgConverter>();
             services.AddSingleton<IDwgConverter>(Dwg);
             services.AddHttpClient(OfficeDocumentDownloader.ClientName).ConfigurePrimaryHttpMessageHandler(() => DocServer);

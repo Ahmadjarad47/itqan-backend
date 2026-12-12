@@ -1,0 +1,68 @@
+### Part 20: Backups from the admin screen
+### Run the requests in order. Logging in saves the token in {{token}}. Log in as the ADMINISTRATOR role: every other employee gets 403 Backup.AdministratorOnly,
+### even a role holding every permission (it is not a catalog permission).
+### A backup is one archive (database + every uploaded file) kept on the server in Backups:Directory (all-in-one image: /data/backups).
+### Only one backup or restore runs at a time (409 Backup.Busy); not enough disk space is 507 Backup.DiskFull.
+### Live: while a restore runs every request but GET /system/maintenance and /health gets 503 System.Maintenance with Retry-After; hub clients get a "maintenance" message and are disconnected.
+
+@host = http://localhost:8080
+@api = {{host}}/api/v1
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@factory.example", "password": "Admin12345" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### ─── The list: items newest first, freeBytes (free disk space), busy (the operation running now, or null) ───
+
+GET {{api}}/system/backups
+Authorization: Bearer {{token}}
+
+### ─── Create: 202 with the manifest (status running); the work continues in the background ───
+
+# @name created
+POST {{api}}/system/backups
+Authorization: Bearer {{token}}
+
+###
+@backupId = {{created.response.body.id}}
+@backupName = {{created.response.body.name}}
+
+### Poll until status is ready (or failed, with the reason in error). The screen polls every 3 seconds.
+
+GET {{api}}/system/backups/{{backupId}}
+Authorization: Bearer {{token}}
+
+### ─── Download: ask for a one-time link (valid 60 seconds), then open it. The link needs no Authorization header. ───
+
+# @name link
+POST {{api}}/system/backups/{{backupId}}/download-link
+Authorization: Bearer {{token}}
+
+###
+### url is a path on this server. The first GET sends the .tar as an attachment; a second one is 404 Backup.LinkInvalid.
+GET {{host}}{{link.response.body.url}}
+
+### ─── Restore: confirmName must equal the backup's name (400 Backup.ConfirmationMismatch). ───
+### 202 { restoreBackupId }: the before-restore safety backup made first. Then the system is in maintenance, the database and files are restored,
+### every refresh token is revoked and everyone (you too) signs in again. 409 Backup.NotReady | Backup.Busy | Backup.NewerVersion.
+
+POST {{api}}/system/backups/{{backupId}}/restore
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "confirmName": "{{backupName}}" }
+
+### ─── Maintenance status: anonymous, answered even during a restore ───
+### { active, operation, startedAt, outcome: { status (succeeded | failed), finishedAt, backupId, backupName, safetyBackupId, message } | null }
+
+GET {{api}}/system/maintenance
+
+### ─── Delete: 204, both files removed (409 Backup.Running while it is being made) ───
+
+DELETE {{api}}/system/backups/{{backupId}}
+Authorization: Bearer {{token}}

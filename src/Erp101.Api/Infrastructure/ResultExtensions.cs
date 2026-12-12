@@ -30,6 +30,7 @@ public static class ResultExtensions
             ErrorType.TooLarge => StatusCodes.Status413PayloadTooLarge,
             ErrorType.Unavailable => StatusCodes.Status503ServiceUnavailable,
             ErrorType.TooManyRequests => StatusCodes.Status429TooManyRequests,
+            ErrorType.InsufficientStorage => StatusCodes.Status507InsufficientStorage,
             _ => StatusCodes.Status422UnprocessableEntity,
         };
 

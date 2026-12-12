@@ -16,6 +16,9 @@ public interface IFileStorage
     /// <summary>Spec 19, T4: a server-side copy of an object to another key; the bytes never pass through the API.</summary>
     Task<Result> CopyAsync(string sourceKey, string targetKey, CancellationToken cancellationToken);
 
+    /// <summary>Spec 20, B3: every object of the bucket, one page at a time (pass the previous page's <c>NextToken</c>; null for the first page), in key order.</summary>
+    Task<Result<StoredObjectPage>> ListKeysAsync(string? continuationToken, CancellationToken cancellationToken);
+
     /// <summary>Deleting an object that is already gone is a success.</summary>
     Task<Result> DeleteAsync(string key, CancellationToken cancellationToken);
 }

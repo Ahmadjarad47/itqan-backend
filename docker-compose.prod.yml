@@ -51,6 +51,8 @@ services:
       OnlyOffice__DocServerInternalUrl: http://office
       OnlyOffice__DocServerPublicUrl: https://${API_DOMAIN}/office
       OnlyOffice__ApiInternalUrl: http://api:8080
+    # Spec 20: the backups made from the admin screen (the image's /data/backups is owned by the API's user).
+    volumes: [backups:/data/backups]
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -203,6 +205,7 @@ volumes:
   redisdata:
   seqdata:
   storagedata:
+  backups:
   caddydata:
   caddyconfig:
   officedata:

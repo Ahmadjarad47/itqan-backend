@@ -49,6 +49,20 @@ public sealed class S3FileStorage(IOptions<StorageOptions> options, ILogger<S3Fi
                 cancellationToken);
         });
 
+    public async Task<Result<StoredObjectPage>> ListKeysAsync(string? continuationToken, CancellationToken cancellationToken)
+    {
+        StoredObjectPage? page = null;
+        var result = await RunAsync(async client =>
+        {
+            await EnsureBucketAsync(client, cancellationToken);
+            var response = await client.ListObjectsV2Async(
+                new ListObjectsV2Request { BucketName = _options.Bucket, ContinuationToken = continuationToken, MaxKeys = 1000 }, cancellationToken);
+            var items = (response.S3Objects ?? []).Select(o => new StoredObject(o.Key, o.Size ?? 0)).ToList();
+            page = new StoredObjectPage(items, response.IsTruncated == true ? response.NextContinuationToken : null);
+        });
+        return result.IsFailure ? result.Error : page!;
+    }
+
     public async Task<Result> DeleteAsync(string key, CancellationToken cancellationToken) =>
         await RunAsync(async client =>
         {

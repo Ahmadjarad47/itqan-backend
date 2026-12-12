@@ -25,6 +25,7 @@ public static class ProblemDetailsSetup
         [StatusCodes.Status429TooManyRequests] = "طلبات كثيرة، حاول لاحقاً",
         [StatusCodes.Status500InternalServerError] = "خطأ في الخادم",
         [StatusCodes.Status503ServiceUnavailable] = "الخدمة غير متاحة حالياً",
+        [StatusCodes.Status507InsufficientStorage] = "لا توجد مساحة كافية على الخادم",
     };
 
     public static IServiceCollection AddArabicProblemDetails(this IServiceCollection services) =>

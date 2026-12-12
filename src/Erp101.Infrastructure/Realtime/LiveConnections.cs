@@ -14,6 +14,8 @@ public sealed class LiveConnections(IConnectionMultiplexer redis) : IAccessChang
 {
     private static readonly RedisChannel Channel = RedisChannel.Literal("erp101:live:access-changed");
 
+    private const string CloseAll = "*";
+
     private readonly ConcurrentDictionary<Guid, ConcurrentDictionary<string, HubCallerContext>> _open = new();
     private readonly SemaphoreSlim _subscribing = new(1, 1);
     private bool _subscribed;
@@ -33,6 +35,9 @@ public sealed class LiveConnections(IConnectionMultiplexer redis) : IAccessChang
     }
 
     public Task AccessChangedAsync(Guid employeeId) => redis.GetSubscriber().PublishAsync(Channel, employeeId.ToString());
+
+    /// <summary>Spec 20, B9: ends every live connection of every instance (a restore is starting); clients come back when the system does.</summary>
+    public Task CloseAllAsync() => redis.GetSubscriber().PublishAsync(Channel, CloseAll);
 
     public void Dispose() => _subscribing.Dispose();
 
@@ -60,6 +65,16 @@ public sealed class LiveConnections(IConnectionMultiplexer redis) : IAccessChang
 
     private void Close(string? value)
     {
+        if (value == CloseAll)
+        {
+            foreach (var connected in _open.Keys.ToList())
+            {
+                Close(connected.ToString());
+            }
+
+            return;
+        }
+
         if (Guid.TryParse(value, out var employeeId) && _open.TryRemove(employeeId, out var connections))
         {
             foreach (var connection in connections.Values)

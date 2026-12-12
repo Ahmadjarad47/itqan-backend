@@ -35,6 +35,10 @@ chown redis:redis "$DATA/redis"
 chown -R weed:weed "$DATA/storage"
 chown -R caddy:caddy "$DATA/caddy" "$DATA/caddy-config"
 chmod 700 "$DATA/postgres"
+# Spec 20: the backups made from the admin screen live in the one data volume; only the API (user app) may read them.
+mkdir -p "$DATA/backups"
+chown app:app "$DATA/backups"
+chmod 700 "$DATA/backups"
 
 # Secrets nobody has to invent: created once, kept in the volume, never printed.
 SECRETS="$DATA/secrets.env"

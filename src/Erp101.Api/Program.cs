@@ -131,6 +131,8 @@ app.Use((context, next) =>
 app.UseRequestLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+// Spec 20, B9: during a restore everything but the status and /health answers 503. Before sign-in, so no request touches the database.
+app.UseMaintenance();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();

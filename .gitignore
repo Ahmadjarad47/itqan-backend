@@ -483,3 +483,8 @@ $RECYCLE.BIN/
 
 # The front end's build, copied here by deploy/deploy.ps1 -Frontend (not part of this repository)
 /web/
+
+# Part 20: source folders are named Backups (the "Backup*/" rule above is for Visual Studio conversion backups); the runtime folder stays ignored
+!src/**/Backups/
+!tests/**/Backups/
+src/Erp101.Api/backups/

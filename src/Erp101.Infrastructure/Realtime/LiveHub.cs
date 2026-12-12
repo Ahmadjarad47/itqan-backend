@@ -15,6 +15,9 @@ public sealed class LiveHub(IAccessService access, LiveConnections connections) 
 {
     public const string ChangedEvent = "changed";
 
+    /// <summary>Spec 20, B9: sent to every client just before a restore ends its connection.</summary>
+    public const string MaintenanceEvent = "maintenance";
+
     public override async Task OnConnectedAsync()
     {
         if (EmployeeId() is { } employeeId)
