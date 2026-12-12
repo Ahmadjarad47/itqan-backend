@@ -77,12 +77,13 @@ public sealed class OverviewAndCostingTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Costing_matches_the_card_and_flags_a_bought_part_without_a_price()
+    public async Task Costing_prices_a_bought_part_from_the_warehouse_and_flags_one_without_a_card()
     {
         using var admin = await factory.AdminClientAsync();
         var (project, root, _, _) = await CreateProjectAsync(admin);
         var (node, _, etag) = await AddAsync(admin, root, quantity: 3);
-        Assert.Equal(HttpStatusCode.OK, (await DecideAsync(admin, node, etag, "buy", 12)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await DecideAsync(admin, node, etag, "buy")).StatusCode);
+        await AssignPricedCardAsync(admin, node, 12);
 
         var costing = await GetAsync(admin, $"/api/v1/projects/{project}/costing");
 
@@ -95,7 +96,7 @@ public sealed class OverviewAndCostingTests(ApiFactory factory)
         Assert.Empty(costing.GetProperty("missingPrices").EnumerateArray());
 
         var (unpriced, _, otherTag) = await AddAsync(admin, root, quantity: 1);
-        Assert.Equal(HttpStatusCode.OK, (await DecideAsync(admin, unpriced, otherTag, "buy", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await DecideAsync(admin, unpriced, otherTag, "buy")).StatusCode);
         var flagged = await GetAsync(admin, $"/api/v1/projects/{project}/costing");
         Assert.Equal(unpriced, flagged.GetProperty("missingPrices").EnumerateArray().Single().GetGuid());
     }

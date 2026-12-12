@@ -7,6 +7,7 @@ namespace Erp101.Domain.UnitTests.Bom;
 public sealed class RollupTests
 {
     private static readonly Guid Steel = Guid.CreateVersion7();
+    private static readonly Guid BoltCard = Guid.CreateVersion7();
     private static readonly Guid Station = Guid.CreateVersion7();
     private static readonly DateOnly Day = new(2026, 11, 1);
 
@@ -30,7 +31,8 @@ public sealed class RollupTests
         var frame = Child(root, "R-1.1", 2);
         frame.SetMaterials([(Steel, 5)]);
         var bolt = Child(root, "R-1.2", 10);
-        bolt.Decide(SourcingDecision.Buy, 1.5m);
+        bolt.Decide(SourcingDecision.Buy);
+        bolt.SetMaterials([(BoltCard, 1)]); // B8: a bought part costs its warehouse card
         return (new BomTree([root, frame, bolt]), root, frame, new[] { Operation(frame.Id) }.ToLookup(o => o.NodeId));
     }
 
@@ -38,7 +40,7 @@ public sealed class RollupTests
     public void Material_and_operation_costs_add_up_from_the_bottom()
     {
         var (tree, root, frame, routes) = Product();
-        var materials = new Dictionary<Guid, decimal> { [Steel] = 2 };
+        var materials = new Dictionary<Guid, decimal> { [Steel] = 2, [BoltCard] = 1.5m };
 
         // frame: 5 × 2 = 10 material; its operation over a lot of 2: setup 30 + run 30 = 60.
         Assert.Equal(70m, CostRollup.UnitCost(tree, frame.Id, routes, materials, NoGroups, 1));
@@ -50,8 +52,8 @@ public sealed class RollupTests
     {
         var (tree, root, _, routes) = Product();
 
-        var before = CostRollup.UnitCost(tree, root.Id, routes, new Dictionary<Guid, decimal> { [Steel] = 2 }, NoGroups, 1);
-        var after = CostRollup.UnitCost(tree, root.Id, routes, new Dictionary<Guid, decimal> { [Steel] = 3 }, NoGroups, 1);
+        var before = CostRollup.UnitCost(tree, root.Id, routes, new Dictionary<Guid, decimal> { [Steel] = 2, [BoltCard] = 1.5m }, NoGroups, 1);
+        var after = CostRollup.UnitCost(tree, root.Id, routes, new Dictionary<Guid, decimal> { [Steel] = 3, [BoltCard] = 1.5m }, NoGroups, 1);
 
         Assert.Equal(10m, after - before);
     }
@@ -73,7 +75,7 @@ public sealed class RollupTests
         var root = Root();
         var made = Child(root, "R-1.1");
         var bought = Child(root, "R-1.2");
-        bought.Decide(SourcingDecision.Buy, 0);
+        bought.Decide(SourcingDecision.Buy);
         var operation = Operation(made.Id);
         operation.UpdateProgress(ProgressMode.Percent, 80, 0, 0, true, "");
         var tree = new BomTree([root, made, bought]);

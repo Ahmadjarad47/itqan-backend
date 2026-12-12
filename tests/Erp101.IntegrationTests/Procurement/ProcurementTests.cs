@@ -99,7 +99,7 @@ public sealed class ProcurementTests(ApiFactory factory)
         var (projectId, rootId, _, _) = await CreateProjectAsync(admin);
         var (node, _, etag) = await AddAsync(admin, rootId, quantity: 3);
 
-        var bought = await DecideAsync(admin, node, etag, "buy", 12);
+        var bought = await DecideAsync(admin, node, etag, "buy");
         var purchaseId = (await bought.JsonAsync()).GetProperty("purchaseId").GetGuid();
         var request = await (await admin.GetAsync(U($"/api/v1/purchases/{purchaseId}"))).JsonAsync();
 
@@ -113,7 +113,7 @@ public sealed class ProcurementTests(ApiFactory factory)
         Assert.Equal("technical-info", request.GetProperty("currentStage").GetString());
 
         // Deciding buy again keeps the same request.
-        var again = await DecideAsync(admin, node, bought.Headers.ETag!, "buy", 12);
+        var again = await DecideAsync(admin, node, bought.Headers.ETag!, "buy");
         Assert.Equal(purchaseId, (await again.JsonAsync()).GetProperty("purchaseId").GetGuid());
 
         // make with no stage done removes it.
@@ -308,7 +308,7 @@ public sealed class ProcurementTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task S8_a_component_request_opens_its_purchased_card_and_sets_the_purchase_price_R4_R9()
+    public async Task S8_a_component_request_opens_its_purchased_card_at_the_received_price_R4_R9()
     {
         using var admin = await factory.AdminClientAsync();
         var (_, rootId, _, _) = await CreateProjectAsync(admin);
@@ -344,8 +344,6 @@ public sealed class ProcurementTests(ApiFactory factory)
         var body = await MaterialBodyAsync(admin, purchased.GetProperty("id").GetGuid());
         Assert.Equal(quantity, body.GetProperty("stock").GetDecimal());
         Assert.Equal(12.5m, body.GetProperty("unitCost").GetDecimal());
-        var componentNode = await (await admin.GetAsync(U($"/api/v1/nodes/{node}"))).JsonAsync();
-        Assert.Equal(12.5m, componentNode.GetProperty("purchaseUnitPrice").GetDecimal());
     }
 
     [Fact]

@@ -17,7 +17,6 @@ internal sealed class BomNodeConfiguration : IEntityTypeConfiguration<BomNode>
         builder.ToTable("nodes", Schemas.Bom, t =>
         {
             t.HasCheckConstraint("ck_nodes_quantity", "quantity > 0"); // B6
-            t.HasCheckConstraint("ck_nodes_purchase_unit_price", "purchase_unit_price IS NULL OR purchase_unit_price >= 0"); // B8
             t.HasCheckConstraint("ck_nodes_discipline", $"discipline IN ({Texts<Discipline>()})");
             t.HasCheckConstraint("ck_nodes_unit", $"unit IN ({Texts<UnitOfMeasure>()})");
             t.HasCheckConstraint("ck_nodes_variability", $"variability IS NULL OR variability IN ({Texts<NodeVariability>()})");
@@ -32,7 +31,6 @@ internal sealed class BomNodeConfiguration : IEntityTypeConfiguration<BomNode>
         builder.Property(n => n.Name).HasMaxLength(BomNode.NameMaxLength);
         builder.Property(n => n.Description).HasMaxLength(BomNode.DescriptionMaxLength);
         builder.Property(n => n.Quantity).HasPrecision(18, 4);
-        builder.Property(n => n.PurchaseUnitPrice).HasPrecision(18, 4);
         builder.Property(n => n.Discipline).HasConversion<KebabCaseEnumConverter<Discipline>>().HasMaxLength(20);
         builder.Property(n => n.Unit).HasConversion<KebabCaseEnumConverter<UnitOfMeasure>>().HasMaxLength(10);
         builder.Property(n => n.Decision).HasConversion<KebabCaseEnumConverter<SourcingDecision>>().HasMaxLength(10);

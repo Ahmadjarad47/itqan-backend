@@ -76,7 +76,7 @@ public sealed class ProductionCopyTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, current.StatusCode);
 
         // Decisions, material, make route.
-        Assert.Equal(HttpStatusCode.OK, (await DecideAsync(admin, aSub, await ETagOfAsync(admin, $"/api/v1/nodes/{aSub}"), "buy", 12.5m)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await DecideAsync(admin, aSub, await ETagOfAsync(admin, $"/api/v1/nodes/{aSub}"), "buy")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await DecideAsync(admin, c, await ETagOfAsync(admin, $"/api/v1/nodes/{c}"), "make")).StatusCode);
         var (warehouse, shelves, _) = await WarehouseAsync(admin);
         var (material, _, _) = await MaterialAsync(admin, "fifo", (warehouse, shelves[0], 10, 5m));
@@ -195,10 +195,9 @@ public sealed class ProductionCopyTests(ApiFactory factory)
         Assert.Equal(2, a.GetProperty("activeVersionCount").GetInt32());
         Assert.Equal($"{Remap(t.ACode, t, prefix)}_v2", a.GetProperty("currentVersionCode").GetString());
 
-        // Fields of the component, custom values, decision and price.
+        // Fields of the component, custom values and decision.
         var aSubNode = await NodeAsync(admin, aSub.GetProperty("id").GetGuid());
         Assert.Equal("buy", aSubNode.GetProperty("decision").GetString());
-        Assert.Equal(12.5m, aSubNode.GetProperty("purchaseUnitPrice").GetDecimal());
         var ccId = await NodeIdByCodeAsync(admin, copyId, Remap(t.CCCode, t, prefix));
         var cc = await NodeAsync(admin, ccId);
         Assert.Equal(4m, cc.GetProperty("quantity").GetDecimal());

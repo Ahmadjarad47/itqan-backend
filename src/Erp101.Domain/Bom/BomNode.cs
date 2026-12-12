@@ -70,9 +70,6 @@ public sealed class BomNode : AuditableEntity, ICustomizable
     /// <summary>Null until someone decides make or buy.</summary>
     public SourcingDecision? Decision { get; private set; }
 
-    /// <summary>Price of one bought unit, used by the cost roll-up (B8).</summary>
-    public decimal? PurchaseUnitPrice { get; private set; }
-
     /// <summary>The component's picture: an <c>image</c> attachment of this node (spec 10). Null when it has none.</summary>
     public Guid? ImageId { get; private set; }
 
@@ -201,7 +198,6 @@ public sealed class BomNode : AuditableEntity, ICustomizable
         var node = new BomNode { ProjectId = projectId, ParentId = parentId };
         node.Update(code, name, source.Description, source.Discipline, source.OwnerId, source.Quantity, source.Unit);
         node.Decision = source.Decision;
-        node.PurchaseUnitPrice = source.PurchaseUnitPrice;
         node.CustomFields = source.CustomFields;
         node.Classify(source.Variability, source.Criteria, source.VariabilityNote, source.InfluenceRole);
         if (source._materials.Count > 0)
@@ -229,17 +225,14 @@ public sealed class BomNode : AuditableEntity, ICustomizable
         Unit = unit;
     }
 
-    /// <summary>Raises <see cref="SourcingDecided"/> when the decision actually changes.</summary>
-    public void Decide(SourcingDecision? decision, decimal? purchaseUnitPrice)
+    /// <summary>
+    /// Raises <see cref="SourcingDecided"/> when the decision actually changes. A bought component has no price of its own: it costs
+    /// the materials assigned to it from the warehouse, at the warehouse's price (B8).
+    /// </summary>
+    public void Decide(SourcingDecision? decision)
     {
-        if (purchaseUnitPrice < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(purchaseUnitPrice), "Purchase unit price cannot be negative.");
-        }
-
         var previous = Decision;
         Decision = decision;
-        PurchaseUnitPrice = purchaseUnitPrice;
         if (previous != decision)
         {
             RaiseDomainEvent(new SourcingDecided(Id, previous, decision));

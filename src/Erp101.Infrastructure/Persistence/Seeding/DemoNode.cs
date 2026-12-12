@@ -9,7 +9,6 @@ internal sealed record DemoNode(
     decimal Quantity = 1,
     UnitOfMeasure Unit = UnitOfMeasure.Pcs,
     SourcingDecision? Decision = null,
-    decimal? Price = null,
     string Description = "")
 {
     public IReadOnlyList<DemoNode> Children { get; init; } = [];

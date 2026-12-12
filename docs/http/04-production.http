@@ -70,7 +70,7 @@ Authorization: Bearer {{token}}
 If-Match: {{frame.response.headers.ETag}}
 Content-Type: application/json
 
-{ "decision": "make", "purchaseUnitPrice": null }
+{ "decision": "make" }
 
 ### عملية بدون بيانات: تسلسل 10، تبلّش اليوم لمدة 3 أيام
 # @name cut

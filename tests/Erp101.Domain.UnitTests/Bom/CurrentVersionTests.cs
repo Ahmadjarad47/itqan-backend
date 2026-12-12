@@ -100,7 +100,7 @@ public sealed class CurrentVersionTests
     {
         var source = Variable();
         source.Update("ATL-200", "خط تعبئة", "وصف", Discipline.Electrical, null, 2, UnitOfMeasure.Pcs);
-        source.Decide(SourcingDecision.Buy, 12.5m);
+        source.Decide(SourcingDecision.Buy);
         var projectId = Guid.CreateVersion7();
 
         var copy = BomNode.CopyOf(source, projectId, parentId: null, "PRD1-200", "اسم جديد");
@@ -111,7 +111,6 @@ public sealed class CurrentVersionTests
         Assert.Equal("اسم جديد", copy.Name);
         Assert.Equal(source.Quantity, copy.Quantity);
         Assert.Equal(SourcingDecision.Buy, copy.Decision);
-        Assert.Equal(12.5m, copy.PurchaseUnitPrice);
         Assert.True(copy.IsVariable);
         Assert.Null(copy.CurrentVersionId);
         Assert.Empty(copy.DomainEvents); // no purchase request for a copy (T5)

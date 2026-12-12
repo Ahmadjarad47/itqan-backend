@@ -14,5 +14,5 @@ internal sealed class GetProjectCostingEndpoint : IEndpoint
             .WithTags(CostingTags.Costing)
             .WithSummary("التكلفة التراكمية والتقدم لكل مكونات المشروع")
             .WithDescription("الشجرة كاملة بالترتيب، مع تكلفة وتقدم كل مكون وكل عملية. القيم المالية null بدون costing.view. "
-                + "missingPrices: مكونات الشراء بلا سعر، وطالما ليست فارغة فالتكلفة ناقصة.");
+                + "missingPrices: مكونات الشراء اللي ما إلها مواد معيّنة من المستودع أو إلها مادة بلا سعر، وطالما ليست فارغة فالتكلفة ناقصة.");
 }

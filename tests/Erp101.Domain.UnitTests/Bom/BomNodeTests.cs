@@ -54,20 +54,11 @@ public sealed class BomNodeTests
     {
         var child = BomNode.CreateChild(Root(), "ATL-1", "x", "", Discipline.Other, null, 1, UnitOfMeasure.Pcs);
 
-        child.Decide(SourcingDecision.Buy, 14m);
-        child.Decide(SourcingDecision.Buy, 15m); // same decision, new price: no event
+        child.Decide(SourcingDecision.Buy);
+        child.Decide(SourcingDecision.Buy); // same decision: no event
 
         var decided = Assert.IsType<SourcingDecided>(Assert.Single(child.DomainEvents));
         Assert.Null(decided.Previous);
         Assert.Equal(SourcingDecision.Buy, decided.Current);
-        Assert.Equal(15m, child.PurchaseUnitPrice);
-    }
-
-    [Fact]
-    public void Purchase_price_cannot_be_negative_B8()
-    {
-        var child = BomNode.CreateChild(Root(), "ATL-1", "x", "", Discipline.Other, null, 1, UnitOfMeasure.Pcs);
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => child.Decide(SourcingDecision.Buy, -1m));
     }
 }

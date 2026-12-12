@@ -22,7 +22,6 @@ public sealed record BomNodeResponse(
     decimal Quantity,
     UnitOfMeasure Unit,
     SourcingDecision? Decision,
-    decimal? PurchaseUnitPrice,
     Guid? ImageId,
     int Level,
     string LevelTitle,

@@ -254,7 +254,7 @@ Authorization: Bearer {{token}}
 If-Match: {{node.response.headers.ETag}}
 Content-Type: application/json
 
-{ "decision": "buy", "purchaseUnitPrice": 120 }
+{ "decision": "buy" }
 
 ### ─── Expected errors ────────────────────────────────────────
 

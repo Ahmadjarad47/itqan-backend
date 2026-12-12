@@ -20,7 +20,6 @@ internal static class BomNodeMapping
             node.Quantity,
             node.Unit,
             node.Decision,
-            node.PurchaseUnitPrice,
             node.ImageId,
             level,
             BomLevels.Title(level),

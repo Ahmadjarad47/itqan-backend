@@ -36,7 +36,7 @@
 |---|---|
 | قراءة الشجرة والمكوّنات | `projects.view` |
 | إضافة، تعديل البيانات، حذف | `bom.edit` |
-| قرار التوريد وسعر وحدة الشراء | `bom.decide` |
+| قرار التوريد | `bom.decide` |
 
 متل الواجهة: صفحة المكوّن بتقفل بيانات المكوّن بدون `bom.edit`، وقسم القرار والسعر بدون `bom.decide`.
 
@@ -50,7 +50,7 @@
 | B5 | إذا ما انبعت رمز، الخادم بيقترح: تحت الجذر `<بادئة الجذر>-<n>` (بادئة ATL-200 هي ATL)، وتحت غيره `<رمز الأب>.<n>`. و`n` أول رقم فاضي، مش بس عدد الأبناء + 1، حتى ما يتكرر بعد حذف | — |
 | B6 | الكمية > 0 | 400 |
 | B7 | المسؤول (`ownerId`) لازم يكون موظف موجود | 422 `BomNode.OwnerNotFound` |
-| B8 | سعر وحدة الشراء ≥ 0 أو `null` | 400 |
+| B8 | مكوّن الشراء ما إلو سعر يدوي: تكلفته = المواد المعيّنة له من المستودع × سعر كل مادة بالمستودع. مكوّن شراء بلا مواد أو بمادة بلا سعر بيطلع بـ `missingPrices` | — |
 | B9 | الأب والمكوّن لازم يكونوا بنفس المشروع (المكوّن الجديد بياخد مشروع أبوه) | — |
 | B10 | المكوّن ما بيتنقل لأب تاني (ما في هالشي بالواجهة) | — |
 | B11 | حذف المشروع (P6 من الجزء 02، بس وهو `planning`) بيحذف شجرته كلها | — |
@@ -63,7 +63,7 @@
 | `GET /nodes/{id}/suggested-code` | `bom.edit` | `{ code, level, levelTitle }`: الرمز المقترح لابن جديد (B5) ومستواه، لنموذج الإضافة |
 | `POST /nodes/{parentId}/children` | `bom.edit` | `{ name, code?, discipline, ownerId?, quantity, unit, description }`. الرد 201 مع ETag |
 | `PUT /nodes/{id}` | `bom.edit` | `{ code, name, description, discipline, ownerId, quantity, unit }`. If-Match |
-| `PUT /nodes/{id}/decision` | `bom.decide` | `{ decision, purchaseUnitPrice }`. القرار `make` أو `buy` أو `null`. If-Match |
+| `PUT /nodes/{id}/decision` | `bom.decide` | `{ decision }`. القرار `make` أو `buy` أو `null` (السعر من المستودع، B8). If-Match |
 | `DELETE /nodes/{id}` | `bom.edit` | If-Match، B2، B3. الرد `{ parentId, deletedCount }`: الأب (للرجوع إله) وعدد المكوّنات اللي انحذفت |
 
 **تغييرات على الجزء 02:**

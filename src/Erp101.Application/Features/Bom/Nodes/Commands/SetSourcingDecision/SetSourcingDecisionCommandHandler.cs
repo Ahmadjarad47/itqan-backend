@@ -23,7 +23,7 @@ internal sealed class SetSourcingDecisionCommandHandler(IApplicationDbContext db
             return Error.StaleVersion;
         }
 
-        node.Decide(command.Decision, command.PurchaseUnitPrice);
+        node.Decide(command.Decision);
         var purchaseId = await ComponentPurchases.SyncAsync(db, sequence, node, tree, command.Decision, time, cancellationToken); // spec 06, R2: same transaction
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return node.ToResponse(tree, await NodeMaterials.LoadAsync(db, node, cancellationToken), await BomNodeOwners.NameAsync(db, node, cancellationToken), await NodeVersionInfos.LoadAsync(db, node, cancellationToken)) with { PurchaseId = purchaseId };

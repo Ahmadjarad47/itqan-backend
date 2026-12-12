@@ -69,9 +69,9 @@ public static class BomSeeder
             var discipline = child.Discipline ?? parent.Discipline;
             var node = BomNode.CreateChild(
                 parent, code, child.Name, child.Description, discipline, Owner(owners, OwnerByDiscipline[discipline]), child.Quantity, child.Unit);
-            if (child.Decision is not null || child.Price is not null)
+            if (child.Decision is not null)
             {
-                node.Decide(child.Decision, child.Price);
+                node.Decide(child.Decision);
                 node.ClearDomainEvents();
             }
 

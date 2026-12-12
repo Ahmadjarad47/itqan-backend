@@ -15,7 +15,6 @@ public sealed record NodeCosting(
     decimal Quantity,
     decimal LotSize,
     SourcingDecision? Decision,
-    decimal? PurchaseUnitPrice,
     decimal Progress,
     decimal? OwnMaterial,
     decimal? ChildrenCost,

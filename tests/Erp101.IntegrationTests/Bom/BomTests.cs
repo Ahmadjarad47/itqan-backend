@@ -37,7 +37,6 @@ public sealed class BomTests(ApiFactory factory)
         Assert.Equal(4m, profile.GetProperty("quantityPerEndProduct").GetDecimal());
         Assert.Equal("buy", nozzleValve.GetProperty("decision").GetString());
         Assert.Equal("pneumatic", nozzleValve.GetProperty("discipline").GetString());
-        Assert.Equal(120m, nozzleValve.GetProperty("purchaseUnitPrice").GetDecimal());
         Assert.Equal(4, atl.GetProperty("levels").GetInt32());
         Assert.Equal(5, atl.GetProperty("mainComponents").GetInt32());
         Assert.Equal(tree.GetProperty("rootNodeId").GetGuid(), atl.GetProperty("rootNodeId").GetGuid());
@@ -195,7 +194,7 @@ public sealed class BomTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await DecideAsync(editor, nodeId, etag, "buy")).StatusCode);
 
         etag = await ETagOfAsync(decider, $"/api/v1/nodes/{nodeId}");
-        var decided = await DecideAsync(decider, nodeId, etag, "buy", 12.5m);
+        var decided = await DecideAsync(decider, nodeId, etag, "buy");
         Assert.Equal(HttpStatusCode.OK, decided.StatusCode);
         Assert.Equal("buy", (await decided.JsonAsync()).GetProperty("decision").GetString());
         Assert.Equal(HttpStatusCode.Forbidden, (await UpdateAsync(decider, nodeId, decided.Headers.ETag!, code)).StatusCode);

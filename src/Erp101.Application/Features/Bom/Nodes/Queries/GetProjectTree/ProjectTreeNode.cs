@@ -13,7 +13,6 @@ public sealed record ProjectTreeNode(
     decimal Quantity,
     UnitOfMeasure Unit,
     SourcingDecision? Decision,
-    decimal? PurchaseUnitPrice,
     Guid? ImageId,
     int Level,
     int ChildCount,

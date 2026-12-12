@@ -64,8 +64,18 @@ internal static class BomApi
             unit = "m2",
         });
 
-    public static async Task<HttpResponseMessage> DecideAsync(HttpClient client, Guid id, EntityTagHeaderValue etag, string? decision, decimal? price = null) =>
-        await SendAsync(client, HttpMethod.Put, $"/api/v1/nodes/{id}/decision", etag, new { decision, purchaseUnitPrice = price });
+    public static async Task<HttpResponseMessage> DecideAsync(HttpClient client, Guid id, EntityTagHeaderValue etag, string? decision) =>
+        await SendAsync(client, HttpMethod.Put, $"/api/v1/nodes/{id}/decision", etag, new { decision });
+
+    /// <summary>B8: a bought component costs the warehouse cards assigned to it. Assigns one fresh card priced <paramref name="unitCost"/>.</summary>
+    public static async Task AssignPricedCardAsync(HttpClient client, Guid nodeId, decimal unitCost)
+    {
+        var (warehouse, shelves, _) = await Inventory.InventoryApi.WarehouseAsync(client);
+        var (material, _, _) = await Inventory.InventoryApi.MaterialAsync(client, "fifo", (warehouse, shelves[0], 1, unitCost));
+        var assigned = await SendAsync(client, HttpMethod.Put, $"/api/v1/nodes/{nodeId}/materials", await ETagOfAsync(client, $"/api/v1/nodes/{nodeId}"),
+            new { materials = new[] { new { materialId = material, quantity = 1m } } });
+        Assert.Equal(HttpStatusCode.OK, assigned.StatusCode);
+    }
 
     public static async Task<JsonElement> TreeAsync(HttpClient client, Guid projectId)
     {

@@ -39,14 +39,15 @@ public sealed class ProjectCardAndPoolTests(ApiFactory factory)
         using var admin = await factory.AdminClientAsync();
         var (project, root, _, _) = await CreateProjectAsync(admin);
         var (node, _, etag) = await AddAsync(admin, root, quantity: 3);
-        Assert.Equal(HttpStatusCode.OK, (await DecideAsync(admin, node, etag, "buy", 12)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await DecideAsync(admin, node, etag, "buy")).StatusCode);
+        await AssignPricedCardAsync(admin, node, 12);
         var (role, _) = await CreateRoleAsync(admin, Permissions.ProjectsView);
         using var viewer = await factory.SignedInClientAsync((await CreateEmployeeAsync(admin, role)).Email, "First12345");
 
         var card = await CardAsync(admin, project);
         var seen = await CardAsync(viewer, project);
 
-        Assert.Equal(36m, card.GetProperty("unitCost").GetDecimal()); // 3 bought parts of 12
+        Assert.Equal(36m, card.GetProperty("unitCost").GetDecimal()); // 3 bought parts, each a warehouse card of 12
         Assert.Equal((2, 1), (card.GetProperty("levels").GetInt32(), card.GetProperty("mainComponents").GetInt32()));
         Assert.Equal(0m, card.GetProperty("progress").GetDecimal());
         Assert.Equal(root, card.GetProperty("rootNodeId").GetGuid());

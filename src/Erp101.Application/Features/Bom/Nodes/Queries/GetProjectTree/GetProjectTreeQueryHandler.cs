@@ -38,7 +38,6 @@ internal sealed class GetProjectTreeQueryHandler(IApplicationDbContext db) : IQu
                 item.Node.Quantity,
                 item.Node.Unit,
                 item.Node.Decision,
-                item.Node.PurchaseUnitPrice,
                 item.Node.ImageId,
                 item.Level,
                 tree.Children(item.Node.Id).Count,

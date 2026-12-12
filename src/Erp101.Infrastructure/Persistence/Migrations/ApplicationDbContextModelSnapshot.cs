@@ -19,7 +19,7 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasAnnotation("Npgsql:CollationDefinition:natural_text", "und-u-kn-true,und-u-kn-true,icu,True")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -121,11 +121,6 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("project_id");
 
-                    b.Property<decimal?>("PurchaseUnitPrice")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("numeric(18,4)")
-                        .HasColumnName("purchase_unit_price");
-
                     b.Property<decimal>("Quantity")
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)")
@@ -194,8 +189,6 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_nodes_discipline", "discipline IN ('mechanical', 'electrical', 'electronic', 'pneumatic', 'hydraulic', 'software', 'other')");
 
                             t.HasCheckConstraint("ck_nodes_influence_role", "influence_role IS NULL OR influence_role IN ('influencer', 'affected', 'both')");
-
-                            t.HasCheckConstraint("ck_nodes_purchase_unit_price", "purchase_unit_price IS NULL OR purchase_unit_price >= 0");
 
                             t.HasCheckConstraint("ck_nodes_quantity", "quantity > 0");
 

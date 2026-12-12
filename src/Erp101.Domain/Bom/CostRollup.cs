@@ -3,7 +3,8 @@ using Erp101.Domain.Production;
 namespace Erp101.Domain.Bom;
 
 /// <summary>
-/// The cost of one unit of a component, built from the bottom of the tree: what it buys and the raw materials it uses,
+/// The cost of one unit of a component, built from the bottom of the tree: the warehouse materials assigned to it (all a bought
+/// component costs, B8),
 /// its children times their quantities, and (when it is not bought) its routing, which counts a group of operations once at the
 /// group's price (<c>groupCosts</c>, spec 12). The tree's materials must be loaded.
 /// </summary>
@@ -46,7 +47,7 @@ public static class CostRollup
                 ? 0
                 : OperationCosting.RouteUnitCost(routes[node.Id], groupCosts, materialCosts, lot);
 
-            var line = new CostLine(node.Id, assigned + (bought ? node.PurchaseUnitPrice ?? 0 : 0), children, operations);
+            var line = new CostLine(node.Id, assigned, children, operations);
             lines[node.Id] = line;
             return line.UnitCost;
         }

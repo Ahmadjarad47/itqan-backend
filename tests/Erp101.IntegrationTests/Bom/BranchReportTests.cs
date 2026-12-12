@@ -20,7 +20,7 @@ public sealed class BranchReportTests(ApiFactory factory)
         var (_, rootId, _, _) = await CreateProjectAsync(admin);
         var (first, firstCode, _) = await AddAsync(admin, rootId);
         var (second, secondCode, secondETag) = await AddAsync(admin, rootId);
-        Assert.Equal(HttpStatusCode.OK, (await DecideAsync(admin, second, secondETag, "buy", 12.5m)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await DecideAsync(admin, second, secondETag, "buy")).StatusCode);
         var (_, grandChildCode, _) = await AddAsync(admin, first);
 
         var response = await admin.GetAsync(U($"/api/v1/nodes/{rootId}/report"));

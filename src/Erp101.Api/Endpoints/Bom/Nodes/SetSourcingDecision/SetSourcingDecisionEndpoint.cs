@@ -15,12 +15,12 @@ internal sealed class SetSourcingDecisionEndpoint : IEndpoint
                     return problem!;
                 }
 
-                return (await sender.Send(new SetSourcingDecisionCommand(id, r.Decision, r.PurchaseUnitPrice, version), ct))
+                return (await sender.Send(new SetSourcingDecisionCommand(id, r.Decision, version), ct))
                     .ToETagResult(http.Response, n => n.Version);
             })
             .RequireAuthorization(Permissions.BomDecide)
             .WithTags(BomTags.Nodes)
-            .WithSummary("قرار التوريد وسعر وحدة الشراء (If-Match)")
-            .WithDescription("decision: make | buy | null. purchaseUnitPrice ≥ 0 أو null. بنفس الحفظ: buy بيفتح طلب شراء للمكوّن (بالكمية = كمية الإنتاج × كمية المكوّن "
+            .WithSummary("قرار التوريد (If-Match)")
+            .WithDescription("decision: make | buy | null. سعر مكوّن الشراء من المواد المعيّنة له من المستودع (ما في سعر يدوي). بنفس الحفظ: buy بيفتح طلب شراء للمكوّن (بالكمية = كمية الإنتاج × كمية المكوّن "
                 + "للمنتج النهائي) إذا ما عنده، و make أو null بيحذفه إذا ما بدأت أي مرحلة (وإلا بيضل). رقم الطلب بيرجع بـ purchaseId.");
 }

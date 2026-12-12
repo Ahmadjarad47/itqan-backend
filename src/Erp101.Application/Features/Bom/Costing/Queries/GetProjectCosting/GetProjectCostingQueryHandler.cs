@@ -106,7 +106,6 @@ internal sealed class GetProjectCostingQueryHandler(IApplicationDbContext db, IU
                 quantity,
                 lot,
                 node.Decision,
-                seesCost ? node.PurchaseUnitPrice : null,
                 Round(ProgressRollup.Of(tree, node.Id, routes, bought, project.ProductionQuantity)),
                 line is null ? null : Round(line.OwnMaterial),
                 line is null ? null : Round(line.ChildrenCost),
@@ -117,8 +116,13 @@ internal sealed class GetProjectCostingQueryHandler(IApplicationDbContext db, IU
                 steps));
         }
 
+        // B8: a bought component is priced by the warehouse materials assigned to it; none, or one the warehouse has no price for, leaves it unpriced.
+        var simulated = query.MaterialPrices.Select(p => p.MaterialId).ToHashSet();
+        var unpriced = materials.Where(m => m.UnitCost is null && !simulated.Contains(m.MaterialId)).Select(m => m.MaterialId).ToHashSet();
         IReadOnlyList<Guid> missing = seesCost
-            ? [.. tree.Nodes.Where(n => n.Decision == SourcingDecision.Buy && n.PurchaseUnitPrice is null).Select(n => n.Id)]
+            ? [.. tree.Nodes
+                .Where(n => n.Decision == SourcingDecision.Buy && (n.Materials.Count == 0 || n.Materials.Any(m => unpriced.Contains(m.MaterialId))))
+                .Select(n => n.Id)]
             : [];
 
         return new ProjectCostingResponse(

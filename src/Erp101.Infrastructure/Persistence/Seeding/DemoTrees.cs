@@ -31,11 +31,11 @@ internal static class DemoTrees
                         [
                             new("بروفيل القاعدة 80×80", Quantity: 4, Decision: Make),
                             new("صفيحة تثبيت 10 مم", Quantity: 6, Decision: Make),
-                            new("رجل تسوية قابلة للتعديل M20", Quantity: 6, Decision: Buy, Price: 14),
+                            new("رجل تسوية قابلة للتعديل M20", Quantity: 6, Decision: Buy),
                         ],
                     },
                     new("ألواح التغطية الجانبية", Quantity: 4, Decision: Make),
-                    new("طقم عناصر الربط والتثبيت", Unit: UnitOfMeasure.Set, Decision: Buy, Price: 65),
+                    new("طقم عناصر الربط والتثبيت", Unit: UnitOfMeasure.Set, Decision: Buy),
                 ],
             },
             new("وحدة التعبئة", Decision: Make)
@@ -47,23 +47,23 @@ internal static class DemoTrees
                     {
                         Children =
                         [
-                            new("فوهة تعبئة ستانلس", Quantity: 6, Decision: Buy, Price: 85),
+                            new("فوهة تعبئة ستانلس", Quantity: 6, Decision: Buy),
                             new("حامل الفوهات", Decision: Make),
-                            new("صمام إغلاق بالتحكم الهوائي", Pneumatic, Quantity: 6, Decision: Buy, Price: 120),
+                            new("صمام إغلاق بالتحكم الهوائي", Pneumatic, Quantity: 6, Decision: Buy),
                         ],
                     },
-                    new("مضخة طرد مركزي صحية", Decision: Buy, Price: 1450),
-                    new("حساس مستوى سعوي", Electronic, Quantity: 2, Decision: Buy, Price: 210),
+                    new("مضخة طرد مركزي صحية", Decision: Buy),
+                    new("حساس مستوى سعوي", Electronic, Quantity: 2, Decision: Buy),
                 ],
             },
             new("لوحة التحكم الكهربائية", Electrical, Decision: Make)
             {
                 Children =
                 [
-                    new("خزانة كهربائية IP65", Electrical, Decision: Buy, Price: 380),
-                    new("وحدة تحكم منطقية PLC", Electronic, Decision: Buy, Price: 1250),
-                    new("شاشة تشغيل HMI لمسية 7 إنش", Electronic, Decision: Buy, Price: 640),
-                    new("طقم القواطع والمرحلات", Electrical, Unit: UnitOfMeasure.Set, Decision: Buy, Price: 290),
+                    new("خزانة كهربائية IP65", Electrical, Decision: Buy),
+                    new("وحدة تحكم منطقية PLC", Electronic, Decision: Buy),
+                    new("شاشة تشغيل HMI لمسية 7 إنش", Electronic, Decision: Buy),
+                    new("طقم القواطع والمرحلات", Electrical, Unit: UnitOfMeasure.Set, Decision: Buy),
                     new("كابلات التمديد الداخلي", Electrical, Decision: Make),
                 ],
             },
@@ -71,9 +71,9 @@ internal static class DemoTrees
             {
                 Children =
                 [
-                    new("اسطوانة هوائية Ø50", Pneumatic, Quantity: 4, Decision: Buy, Price: 95),
-                    new("وحدة معالجة الهواء FRL", Pneumatic, Decision: Buy, Price: 160),
-                    new("مجموعة الصمامات الكهروهوائية", Pneumatic, Unit: UnitOfMeasure.Set, Decision: Buy, Price: 420),
+                    new("اسطوانة هوائية Ø50", Pneumatic, Quantity: 4, Decision: Buy),
+                    new("وحدة معالجة الهواء FRL", Pneumatic, Decision: Buy),
+                    new("مجموعة الصمامات الكهروهوائية", Pneumatic, Unit: UnitOfMeasure.Set, Decision: Buy),
                 ],
             },
             new("برنامج التحكم والتشغيل", Software, Decision: Make),
@@ -108,16 +108,16 @@ internal static class DemoTrees
                 Children =
                 [
                     new("قميص الاسطوانة", Hydraulic, Decision: Make),
-                    new("ذراع المكبس المكروم", Hydraulic, Decision: Buy, Price: 680),
-                    new("طقم موانع التسرب", Hydraulic, Unit: UnitOfMeasure.Set, Decision: Buy, Price: 140),
+                    new("ذراع المكبس المكروم", Hydraulic, Decision: Buy),
+                    new("طقم موانع التسرب", Hydraulic, Unit: UnitOfMeasure.Set, Decision: Buy),
                 ],
             },
             new("وحدة القدرة الهيدروليكية", Hydraulic, Decision: Make)
             {
                 Children =
                 [
-                    new("مضخة مسننات 20 ل/د", Hydraulic, Decision: Buy, Price: 890),
-                    new("محرك كهربائي 7.5 كيلوواط", Electrical, Decision: Buy, Price: 720),
+                    new("مضخة مسننات 20 ل/د", Hydraulic, Decision: Buy),
+                    new("محرك كهربائي 7.5 كيلوواط", Electrical, Decision: Buy),
                     new("خزان الزيت 100 لتر", Decision: Make),
                     new("خراطيم وتوصيلات", Hydraulic, Unit: UnitOfMeasure.Set, Decision: Make),
                 ],
@@ -126,8 +126,8 @@ internal static class DemoTrees
             {
                 Children =
                 [
-                    new("ستارة ضوئية للأمان", Electronic, Decision: Buy, Price: 950),
-                    new("وحدة تحكم PLC مدمجة", Electronic, Decision: Buy, Price: 540),
+                    new("ستارة ضوئية للأمان", Electronic, Decision: Buy),
+                    new("وحدة تحكم PLC مدمجة", Electronic, Decision: Buy),
                 ],
             },
         ],
@@ -154,10 +154,10 @@ internal static class DemoTrees
                 [
                     new("درفيل القيادة", Decision: Make),
                     new("درفيل الشد"),
-                    new("محمل كروي UCP", Quantity: 8, Decision: Buy, Price: 35),
+                    new("محمل كروي UCP", Quantity: 8, Decision: Buy),
                 ],
             },
-            new("السير الناقل PVC", Decision: Buy, Price: 610),
+            new("السير الناقل PVC", Decision: Buy),
             new("وحدة الإدارة", Electrical)
             {
                 Children =

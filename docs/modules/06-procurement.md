@@ -60,7 +60,7 @@
 | R6 | A new quote marks that supplier's contact as replied | — |
 | R7 | **Choosing a quote** sets the request's supplier and unit price. Editing the chosen quote's price updates the request's price; removing it clears both | — |
 | R8 | MCDM: weights > 0 (normalised), scores 0–10 integers; score = Σ(weight × score/10) / Σweights × 100; rank by score. Default criteria: price 35, quality 30, delivery time 20, reliability 15 | 400 |
-| R9 | **Warehouse receipt** (completing the last stage): a receipt movement (source `supply`, document = request number, supplier, request) of the quantity at the chosen price into: **supply** → its card at the request's warehouse; **component/standalone** → the purchased card with the component code (created if missing, kind `purchased`) at the request's warehouse. A component's `purchaseUnitPrice` takes the chosen price | — |
+| R9 | **Warehouse receipt** (completing the last stage): a receipt movement (source `supply`, document = request number, supplier, request) of the quantity at the chosen price into: **supply** → its card at the request's warehouse; **component/standalone** → the purchased card with the component code (created if missing, kind `purchased`) at the request's warehouse. The card's cost follows the received price; the component is priced by the warehouse cards assigned to it (spec 03, B8) | — |
 | R10 | Reopening the warehouse receipt is refused once received (stock already moved; correct with a return/adjustment) | 422 `Purchase.Received` |
 | R11 | A request is deleted only while no stage is done | 409 `Purchase.Started` |
 | R12 | Deleting a component (part 03) or project (part 02): its unstarted requests are deleted, started ones are unlinked (component and project cleared) | — |

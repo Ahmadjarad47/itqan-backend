@@ -101,7 +101,7 @@ Authorization: Bearer {{token}}
 If-Match: {{cableUpdated.response.headers.ETag}}
 Content-Type: application/json
 
-{ "decision": "buy", "purchaseUnitPrice": 3.2 }
+{ "decision": "buy" }
 
 ### الشجرة: مستويين تحت الجذر، quantityPerEndProduct للكابل = 1 × 15
 GET {{api}}/projects/{{project.response.body.id}}/tree

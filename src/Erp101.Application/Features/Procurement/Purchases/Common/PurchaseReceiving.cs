@@ -14,7 +14,8 @@ internal static class PurchaseReceiving
 
     /// <summary>
     /// A supply request refills its card; any other request goes to the purchased card carrying the component's code (created when
-    /// missing). The movement is saved with the request, and a component's purchase price takes the received average (T23).
+    /// missing). The movement is saved with the request. The component itself keeps no price: it costs whatever warehouse materials are
+    /// assigned to it (B8), so assigning this card prices it at the card's cost.
     /// </summary>
     public static async Task<Result> ReceiveAsync(
         IApplicationDbContext db, IDbLocks locks, PurchaseRequest purchase, PurchaseAward award, DateTimeOffset now, CancellationToken cancellationToken)
@@ -26,7 +27,9 @@ internal static class PurchaseReceiving
         }
 
         var price = purchase.PriceOf(award);
-        var node = purchase.NodeId is { } nodeId ? await db.BomNodes.SingleOrDefaultAsync(n => n.Id == nodeId, cancellationToken) : null;
+        var nodeCode = purchase.NodeId is { } nodeId
+            ? await db.BomNodes.Where(n => n.Id == nodeId).Select(n => n.Code).SingleOrDefaultAsync(cancellationToken)
+            : null;
         Material? material;
         IReadOnlyList<StockMovement> history;
         if (purchase.MaterialId is { } cardId)
@@ -39,7 +42,7 @@ internal static class PurchaseReceiving
         }
         else
         {
-            var code = (node?.Code ?? purchase.Number).ToUpperInvariant();
+            var code = (nodeCode ?? purchase.Number).ToUpperInvariant();
             var found = await db.Materials.Where(m => m.Code == code).Select(m => new { m.Id, m.Kind }).SingleOrDefaultAsync(cancellationToken);
             if (found is not null && found.Kind != MaterialKind.Purchased)
             {
@@ -77,11 +80,6 @@ internal static class PurchaseReceiving
         }
 
         db.StockMovements.Add(receipt);
-        if (node is not null && purchase.ReceivedUnitPrice is { } average)
-        {
-            node.Decide(node.Decision, average);
-        }
-
         return Result.Success();
     }
 }
