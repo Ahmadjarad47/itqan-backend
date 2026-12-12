@@ -125,6 +125,28 @@ public sealed class LineRouteBuilderTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_station_may_have_no_department()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var code = Code("WS");
+        var created = await admin.PostAsJsonAsync(U("/api/v1/workstations"), new { code, name = "بلا قسم", hourlyRate = 5 });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var body = await created.JsonAsync();
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("departmentId").ValueKind);
+        var id = body.GetProperty("id").GetGuid();
+
+        // Listed with no department name; an edit can keep it empty or set one.
+        var listed = (await (await admin.GetAsync(U("/api/v1/workstations"))).JsonAsync()).EnumerateArray().Single(w => w.GetProperty("id").GetGuid() == id);
+        Assert.Equal(JsonValueKind.Null, listed.GetProperty("departmentName").ValueKind);
+        var department = await AnyDepartmentIdAsync(admin);
+        var edited = await SendAsync(admin, HttpMethod.Put, $"/api/v1/workstations/{id}", created.Headers.ETag!, new { code, name = "بقسم", departmentId = department });
+        Assert.Equal(department, (await edited.JsonAsync()).GetProperty("departmentId").GetGuid());
+        Assert.Equal(
+            "Workstation.DepartmentNotFound",
+            await (await admin.PostAsJsonAsync(U("/api/v1/workstations"), new { code = Code("WS"), name = "x", hourlyRate = 1, departmentId = Guid.NewGuid() })).ProblemCodeAsync());
+    }
+
+    [Fact]
     public async Task S12_operations_are_copied_from_another_station_and_the_originals_stay()
     {
         using var admin = await factory.AdminClientAsync();

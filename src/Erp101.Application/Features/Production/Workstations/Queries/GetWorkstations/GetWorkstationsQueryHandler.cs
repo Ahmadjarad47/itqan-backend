@@ -13,7 +13,8 @@ internal sealed class GetWorkstationsQueryHandler(IApplicationDbContext db, Time
         var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
         return await (
                 from w in db.Workstations.AsNoTracking()
-                join d in db.Departments on w.DepartmentId equals d.Id
+                join d in db.Departments on w.DepartmentId equals d.Id into departments
+                from department in departments.DefaultIfEmpty()
                 join l in db.Lines on w.LineId equals l.Id into lines
                 from line in lines.DefaultIfEmpty()
                 orderby w.Code
@@ -23,7 +24,7 @@ internal sealed class GetWorkstationsQueryHandler(IApplicationDbContext db, Time
                     w.Name,
                     w.Rates.Where(r => r.EffectiveFrom <= today).OrderByDescending(r => r.EffectiveFrom).Select(r => r.Rate).FirstOrDefault(), // L2
                     w.DepartmentId,
-                    d.Name,
+                    department == null ? null : department.Name,
                     db.Operations.Count(o => o.WorkstationId == w.Id),
                     db.StationOperations.Count(o => o.WorkstationId == w.Id),
                     w.LineId,

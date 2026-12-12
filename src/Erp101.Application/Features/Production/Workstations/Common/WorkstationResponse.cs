@@ -9,7 +9,7 @@ public sealed record WorkstationResponse(
     string Code,
     string Name,
     decimal HourlyRate,
-    Guid DepartmentId,
+    Guid? DepartmentId,
     Guid? LineId,
     IReadOnlyList<WorkstationRateResponse> Rates,
     uint Version);

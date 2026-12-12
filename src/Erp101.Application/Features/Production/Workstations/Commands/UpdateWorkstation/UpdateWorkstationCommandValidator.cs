@@ -9,6 +9,5 @@ internal sealed class UpdateWorkstationCommandValidator : AbstractValidator<Upda
     {
         RuleFor(c => c.Code).WorkstationCode();
         RuleFor(c => c.Name).WorkstationName();
-        RuleFor(c => c.DepartmentId).NotEmpty();
     }
 }

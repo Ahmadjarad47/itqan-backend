@@ -9,14 +9,14 @@ internal static class WorkstationChecks
 {
     /// <summary>R13 (code unique), and the department and the line (when given) must exist. <paramref name="exceptId"/> is the station being edited.</summary>
     public static async Task<Result> CanSaveAsync(
-        IApplicationDbContext db, string code, Guid departmentId, Guid? lineId, Guid? exceptId, CancellationToken cancellationToken)
+        IApplicationDbContext db, string code, Guid? departmentId, Guid? lineId, Guid? exceptId, CancellationToken cancellationToken)
     {
         if (await db.Workstations.AnyAsync(w => w.Code == code && w.Id != exceptId, cancellationToken))
         {
             return WorkstationErrors.CodeTaken;
         }
 
-        if (!await db.Departments.AnyAsync(d => d.Id == departmentId, cancellationToken))
+        if (departmentId is { } department && !await db.Departments.AnyAsync(d => d.Id == department, cancellationToken))
         {
             return WorkstationErrors.DepartmentNotFound;
         }

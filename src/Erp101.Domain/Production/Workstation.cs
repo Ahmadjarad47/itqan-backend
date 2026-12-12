@@ -26,7 +26,8 @@ public sealed class Workstation : AuditableEntity
 
     public string Name { get; private set; } = string.Empty;
 
-    public Guid DepartmentId { get; private set; }
+    /// <summary>Optional (2026-12-12, owner): null for a station under no department.</summary>
+    public Guid? DepartmentId { get; private set; }
 
     /// <summary>Null for a station that is not under any line (L1).</summary>
     public Guid? LineId { get; private set; }
@@ -37,7 +38,7 @@ public sealed class Workstation : AuditableEntity
     public IReadOnlyCollection<WorkstationRate> Rates => _rates.AsReadOnly();
 
     /// <summary>L2: a new station comes with its first price. <paramref name="id"/> is only given by the seed.</summary>
-    public static Workstation Create(string code, string name, decimal hourlyRate, Guid departmentId, Guid? lineId = null, Guid? id = null)
+    public static Workstation Create(string code, string name, decimal hourlyRate, Guid? departmentId, Guid? lineId = null, Guid? id = null)
     {
         var workstation = id is { } fixedId ? new Workstation(fixedId) : new Workstation();
         workstation.Update(code, name, departmentId, lineId);
@@ -45,7 +46,7 @@ public sealed class Workstation : AuditableEntity
         return workstation;
     }
 
-    public void Update(string code, string name, Guid departmentId, Guid? lineId)
+    public void Update(string code, string name, Guid? departmentId, Guid? lineId)
     {
         Code = code.Trim();
         Name = name.Trim();

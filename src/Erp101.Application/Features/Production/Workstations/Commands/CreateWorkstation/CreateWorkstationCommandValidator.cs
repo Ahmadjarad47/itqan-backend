@@ -10,6 +10,5 @@ internal sealed class CreateWorkstationCommandValidator : AbstractValidator<Crea
         RuleFor(c => c.Code).WorkstationCode();
         RuleFor(c => c.Name).WorkstationName();
         RuleFor(c => c.HourlyRate).HourlyRate();
-        RuleFor(c => c.DepartmentId).NotEmpty();
     }
 }
