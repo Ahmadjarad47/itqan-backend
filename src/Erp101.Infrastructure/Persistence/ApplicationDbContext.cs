@@ -52,6 +52,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<Workstation> Workstations => Set<Workstation>();
 
+    public DbSet<StationOperation> StationOperations => Set<StationOperation>();
+
     public DbSet<Line> Lines => Set<Line>();
 
     public DbSet<OperationGroup> OperationGroups => Set<OperationGroup>();

@@ -1,0 +1,125 @@
+### Part 21: building a component's route from a production line
+### Run the requests in order. Logging in saves the token in {{token}}.
+### Read: production.view. Write: routing.edit. Set @node to the id of a make component (the routing editor's URL has it).
+
+@host = http://localhost:8080
+@api = {{host}}/api/v1
+@node = 00000000-0000-0000-0000-000000000000
+
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@factory.example", "password": "Admin12345" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### ─── A line and two stations with their operations ───
+
+# @name line
+POST {{api}}/production/lines
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "code": "LINE-21", "name": "خط تجريبي 21" }
+
+###
+# @name department
+GET {{api}}/departments
+Authorization: Bearer {{token}}
+
+###
+# @name lathe
+POST {{api}}/workstations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "code": "WS-21-A", "name": "مخرطة 21", "hourlyRate": 40,
+  "departmentId": "{{department.response.body.items[0].id}}", "lineId": "{{line.response.body.id}}"
+}
+
+###
+# @name mill
+POST {{api}}/workstations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "code": "WS-21-B", "name": "فريزة 21", "hourlyRate": 55,
+  "departmentId": "{{department.response.body.items[0].id}}", "lineId": "{{line.response.body.id}}"
+}
+
+### ─── The stations' operations: their own table, row by row ───
+
+# @name rough
+POST {{api}}/station-operations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "workstationId": "{{lathe.response.body.id}}", "name": "خراطة خشنة", "setupMinutes": 20, "runMinutesPerUnit": 12 }
+
+###
+# @name fine
+POST {{api}}/station-operations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "workstationId": "{{lathe.response.body.id}}", "name": "خراطة ناعمة" }
+
+###
+POST {{api}}/station-operations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "workstationId": "{{mill.response.body.id}}", "name": "تفريز" }
+
+### Rename and change minutes (If-Match); another workstationId moves it to the end of that station.
+# @name fineEdited
+PUT {{api}}/station-operations/{{fine.response.body.id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+If-Match: {{fine.response.headers.ETag}}
+
+{ "workstationId": "{{lathe.response.body.id}}", "name": "خراطة ناعمة", "setupMinutes": 10, "runMinutesPerUnit": 8 }
+
+### One place up (swaps with the neighbour).
+PUT {{api}}/station-operations/{{fine.response.body.id}}/move
+Authorization: Bearer {{token}}
+Content-Type: application/json
+If-Match: {{fineEdited.response.headers.ETag}}
+
+{ "step": -1 }
+
+### All of them (the standard stations ST-FORM, ST-MACH, ST-HEAT, ST-SURF are there too), or one station's.
+GET {{api}}/station-operations?workstationId={{lathe.response.body.id}}
+Authorization: Bearer {{token}}
+
+### ─── The line's stations with their operations (by code) ───
+
+# @name stations
+GET {{api}}/production/lines/{{line.response.body.id}}/stations
+Authorization: Bearer {{token}}
+
+### ─── Add to the route: the lathe with one ticked operation, the mill with none ticked (= one operation "فريزة 21") ───
+
+POST {{api}}/nodes/{{node}}/operations/from-line
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{
+  "lineId": "{{line.response.body.id}}",
+  "stations": [
+    { "workstationId": "{{stations.response.body.$[0].id}}", "operationIds": [ "{{stations.response.body.$[0].operations[0].id}}" ] },
+    { "workstationId": "{{stations.response.body.$[1].id}}", "operationIds": [] }
+  ]
+}
+
+### No station: 422 LineRoute.Empty
+POST {{api}}/nodes/{{node}}/operations/from-line
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "lineId": "{{line.response.body.id}}", "stations": [] }

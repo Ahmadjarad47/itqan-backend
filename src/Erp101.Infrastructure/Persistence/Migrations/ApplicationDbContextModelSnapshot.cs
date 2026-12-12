@@ -3824,6 +3824,84 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Erp101.Domain.Production.StationOperation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer")
+                        .HasColumnName("order");
+
+                    b.Property<decimal>("RunMinutesPerUnit")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("run_minutes_per_unit");
+
+                    b.Property<decimal>("SetupMinutes")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("setup_minutes");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("WorkstationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workstation_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_station_operations");
+
+                    b.HasIndex("WorkstationId", "Order")
+                        .HasDatabaseName("ix_station_operations_workstation_id_order");
+
+                    b.ToTable("station_operations", "production", t =>
+                        {
+                            t.HasCheckConstraint("ck_station_operations_run_minutes_per_unit", "run_minutes_per_unit >= 0");
+
+                            t.HasCheckConstraint("ck_station_operations_setup_minutes", "setup_minutes >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Erp101.Domain.Production.Workstation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5114,6 +5192,16 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasForeignKey("WorkstationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_operations_workstations_workstation_id");
+                });
+
+            modelBuilder.Entity("Erp101.Domain.Production.StationOperation", b =>
+                {
+                    b.HasOne("Erp101.Domain.Production.Workstation", null)
+                        .WithMany()
+                        .HasForeignKey("WorkstationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_station_operations_workstations_workstation_id");
                 });
 
             modelBuilder.Entity("Erp101.Domain.Production.Workstation", b =>

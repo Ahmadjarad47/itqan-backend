@@ -25,6 +25,7 @@ internal sealed class GetWorkstationsQueryHandler(IApplicationDbContext db, Time
                     w.DepartmentId,
                     d.Name,
                     db.Operations.Count(o => o.WorkstationId == w.Id),
+                    db.StationOperations.Count(o => o.WorkstationId == w.Id),
                     w.LineId,
                     line == null ? null : line.Name))
             .ToListAsync(cancellationToken);

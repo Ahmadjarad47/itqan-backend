@@ -46,6 +46,8 @@ public interface IApplicationDbContext
     // Part 04 — production.
     DbSet<Workstation> Workstations { get; }
 
+    DbSet<StationOperation> StationOperations { get; }
+
     DbSet<Line> Lines { get; }
 
     DbSet<OperationGroup> OperationGroups { get; }

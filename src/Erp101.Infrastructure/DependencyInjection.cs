@@ -208,6 +208,7 @@ public static class DependencyInjection
         await TasksSeeder.SeedAsync(services, configuration);
         await CustomFieldsSeeder.SeedAsync(services, configuration);
         await FileTypesSeeder.SeedAsync(services, configuration);
+        await StandardStationsSeeder.SeedAsync(services, configuration);
     }
 
     /// <summary>Applies pending EF Core migrations. Used at startup in development and docker-compose.</summary>

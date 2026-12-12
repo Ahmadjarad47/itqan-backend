@@ -9,5 +9,7 @@ public sealed record WorkstationListItem(
     Guid DepartmentId,
     string DepartmentName,
     int OperationCount,
+    // Spec 21: the operations usually done on it (its list in the station operations table).
+    int StationOperationCount,
     Guid? LineId,
     string? LineName);
