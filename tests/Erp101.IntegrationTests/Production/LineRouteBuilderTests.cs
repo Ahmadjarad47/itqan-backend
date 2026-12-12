@@ -125,6 +125,35 @@ public sealed class LineRouteBuilderTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task S12_operations_are_copied_from_another_station_and_the_originals_stay()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var (source, sourceOps) = await StationAsync(admin, Code("WS"), "مصدر", 10, null, "قص", "ثني", "لحام");
+        var (target, _) = await StationAsync(admin, Code("WS"), "هدف", 10, null, "موجودة");
+        var etag = await ETagOfAsync(admin, $"/api/v1/station-operations/{sourceOps[2]}");
+        await SendAsync(admin, HttpMethod.Put, $"/api/v1/station-operations/{sourceOps[2]}", etag, new { workstationId = source, name = "لحام", setupMinutes = 7, runMinutesPerUnit = 3 });
+
+        // Ticked in any order: copied in the source's order, after what the station already has.
+        var copied = await admin.PostAsJsonAsync(U("/api/v1/station-operations/copy"), new { workstationId = target, operationIds = new[] { sourceOps[2], sourceOps[0] } });
+        Assert.Equal(HttpStatusCode.Created, copied.StatusCode);
+        var copies = (await copied.JsonAsync()).EnumerateArray().ToList();
+        Assert.Equal(["قص", "لحام"], Names(copies));
+        Assert.All(copies, c => Assert.Equal(target, c.GetProperty("workstationId").GetGuid()));
+        Assert.Equal(7m, copies[1].GetProperty("setupMinutes").GetDecimal());
+
+        Assert.Equal(["موجودة", "قص", "لحام"], Names(await StationOperationsAsync(admin, target)));
+        Assert.Equal(["قص", "ثني", "لحام"], Names(await StationOperationsAsync(admin, source))); // the originals stay
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(U("/api/v1/station-operations/copy"), new { workstationId = target, operationIds = Array.Empty<Guid>() })).StatusCode);
+        Assert.Equal(
+            "StationOperation.NotFound",
+            await (await admin.PostAsJsonAsync(U("/api/v1/station-operations/copy"), new { workstationId = target, operationIds = new[] { Guid.NewGuid() } })).ProblemCodeAsync());
+        Assert.Equal(
+            "StationOperation.WorkstationNotFound",
+            await (await admin.PostAsJsonAsync(U("/api/v1/station-operations/copy"), new { workstationId = Guid.NewGuid(), operationIds = new[] { sourceOps[0] } })).ProblemCodeAsync());
+    }
+
+    [Fact]
     public async Task S2_S3_S4_the_picked_stations_add_their_ticked_operations_in_order_at_the_end_of_the_route()
     {
         using var admin = await factory.AdminClientAsync();

@@ -39,6 +39,7 @@ Indexed by `(workstation_id, order)` (not unique, so a move saves two rows in an
 | PUT | `/api/v1/station-operations/{id}` (If-Match) | `{ workstationId, name, setupMinutes?, runMinutesPerUnit? }` | 200; another station = appended last there; minutes not sent stay | routing.edit |
 | PUT | `/api/v1/station-operations/{id}/move` (If-Match) | `{ step: -1 \| 1 }` | 200; swaps with its neighbour, nothing at an end | routing.edit |
 | DELETE | `/api/v1/station-operations/{id}` (If-Match) | — | 204 | routing.edit |
+| POST | `/api/v1/station-operations/copy` | `{ workstationId, operationIds: [] }` | 201 the copies (S12) | routing.edit |
 | GET | `/api/v1/workstations` | — | each row gains `stationOperationCount` | production.view |
 | GET | `/api/v1/production/lines/{id}/stations` | — | 200 `[{ id, code, name, hourlyRate, operations: [...] }]`, stations by code | production.view |
 | POST | `/api/v1/nodes/{nodeId}/operations/from-line` | `{ lineId, stations: [{ workstationId, operationIds: [] }] }` (Idempotency-Key) | 201 `[operation…]` the operations added | routing.edit |
@@ -56,6 +57,7 @@ Indexed by `(workstation_id, order)` (not unique, so a move saves two rows in an
 | S8 | At least one station. | 422 `LineRoute.Empty` |
 | S9 | Every station sent belongs to the line; the line exists. | 422 `LineRoute.StationNotInLine` / 404 `Line.NotFound` |
 | S10 | Every operation id sent belongs to its station. | 422 `LineRoute.OperationNotInStation` |
+| S12 | Operations of any station can be copied to a station (the station dialog «نسخ عمليات من محطة»): name and minutes, at the end of its list, in the source order; the originals stay. | 400 none / 404 `StationOperation.NotFound` / 422 `StationOperation.WorkstationNotFound` |
 
 ## 5. Tests
 Domain: `StationOperation` create / update / move, no negative minutes. Integration: CRUD, move, If-Match 412 / 428, the count on the
