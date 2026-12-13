@@ -17,11 +17,12 @@ public sealed class RoleTests
         Assert.Equal(covered, Permissions.Covers(held, wanted));
 
     [Fact]
-    public void Catalog_has_the_twenty_permissions_of_the_front_end()
+    public void Catalog_has_the_twenty_one_permissions_of_the_front_end()
     {
-        Assert.Equal(20, Permissions.All.Count);
+        Assert.Equal(21, Permissions.All.Count);
         Assert.Equal(Permissions.All.Count, Permissions.All.Distinct().Count());
         Assert.Contains(Permissions.AdminFields, Permissions.All);
+        Assert.Contains(Permissions.AdminAudit, Permissions.All);
     }
 
     [Fact]

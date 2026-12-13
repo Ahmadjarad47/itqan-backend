@@ -1,4 +1,5 @@
 using System.Data.Common;
+using Erp101.Application.Abstractions.Auditing;
 using Erp101.Application.Abstractions.Authentication;
 using Erp101.Application.Abstractions.Backups;
 using Erp101.Application.Abstractions.Caching;
@@ -189,6 +190,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<ApplicationDbContext>());
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
         services.AddScoped<IDbLocks, DbLocks>();
+        services.AddScoped<IAuditLogReader, AuditLogReader>();
         services.AddScoped<INumberSequence, NumberSequence>();
     }
 

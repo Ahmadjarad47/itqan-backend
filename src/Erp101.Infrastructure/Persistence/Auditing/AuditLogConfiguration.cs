@@ -18,5 +18,9 @@ internal sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLogE
         // "History of this record" and "what did this user change".
         builder.HasIndex(e => new { e.Entity, e.EntityId, e.At });
         builder.HasIndex(e => new { e.UserId, e.At });
+
+        // The audit log screen: everything newest first, or one kind of record newest first.
+        builder.HasIndex(e => e.At);
+        builder.HasIndex(e => new { e.Entity, e.At });
     }
 }

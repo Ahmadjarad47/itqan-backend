@@ -5,4 +5,5 @@ internal static class SystemTags
 {
     public const string Backups = "النسخ الاحتياطي";
     public const string Maintenance = "حالة الصيانة";
+    public const string AuditLog = "سجل العمليات";
 }

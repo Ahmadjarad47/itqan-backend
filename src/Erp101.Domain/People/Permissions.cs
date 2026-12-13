@@ -27,6 +27,7 @@ public static class Permissions
     public const string AdminRoles = "admin.roles";
     public const string AdminUsers = "admin.users";
     public const string AdminFields = "admin.fields";
+    public const string AdminAudit = "admin.audit";
 
     public static readonly IReadOnlyList<PermissionGroup> Groups =
     [
@@ -73,6 +74,7 @@ public static class Permissions
             new(AdminRoles, "إدارة الأدوار والصلاحيات", "إنشاء الأدوار وتحديد صلاحياتها"),
             new(AdminUsers, "إدارة المستخدمين", "إضافة المستخدمين وإسناد الأدوار"),
             new(AdminFields, "الحقول المخصصة", "تعريف حقول ديناميكية للكيانات"),
+            new(AdminAudit, "سجل العمليات", "عرض كل إضافة وتعديل وحذف ومن قام به"),
         ]),
     ];
 

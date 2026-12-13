@@ -2602,7 +2602,7 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_roles_color", "color ~ '^#[0-9A-Fa-f]{6}$'");
 
-                            t.HasCheckConstraint("ck_roles_permissions_known", "permissions <@ ARRAY['dashboard.view', 'projects.view', 'projects.manage', 'bom.edit', 'bom.decide', 'costing.view', 'costing.simulate', 'procurement.view', 'procurement.manage', 'suppliers.manage', 'inventory.view', 'inventory.manage', 'warehouses.manage', 'production.view', 'routing.edit', 'tasks.manage', 'tasks.own', 'admin.roles', 'admin.users', 'admin.fields']::text[]");
+                            t.HasCheckConstraint("ck_roles_permissions_known", "permissions <@ ARRAY['dashboard.view', 'projects.view', 'projects.manage', 'bom.edit', 'bom.decide', 'costing.view', 'costing.simulate', 'procurement.view', 'procurement.manage', 'suppliers.manage', 'inventory.view', 'inventory.manage', 'warehouses.manage', 'production.view', 'routing.edit', 'tasks.manage', 'tasks.own', 'admin.roles', 'admin.users', 'admin.fields', 'admin.audit']::text[]");
                         });
                 });
 
@@ -4546,6 +4546,12 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_audit_log");
+
+                    b.HasIndex("At")
+                        .HasDatabaseName("ix_audit_log_at");
+
+                    b.HasIndex("Entity", "At")
+                        .HasDatabaseName("ix_audit_log_entity_at");
 
                     b.HasIndex("UserId", "At")
                         .HasDatabaseName("ix_audit_log_user_id_at");
