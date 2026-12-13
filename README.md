@@ -2,6 +2,8 @@
 
 **From product tree to finished product.** REST API for **Itqan**, a manufacturing planning platform.
 
+> **A Raad product, open source.** Itqan is developed for **Raad** and published under the MIT license. Built by [Ahmad Jarad](https://github.com/Ahmadjarad47).
+
 > Front end: [`itqan-web`](https://github.com/Ahmadjarad47/itqan-web) (Angular 22). The code keeps its original `Erp101.*` project names.
 
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white) ![Redis](https://img.shields.io/badge/Redis-DC382D?logo=redis&logoColor=white) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
