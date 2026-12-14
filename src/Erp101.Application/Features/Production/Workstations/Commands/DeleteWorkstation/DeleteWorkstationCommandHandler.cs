@@ -27,6 +27,12 @@ internal sealed class DeleteWorkstationCommandHandler(IApplicationDbContext db, 
             return WorkstationErrors.InUse(operations); // R13
         }
 
+        var stationOperations = await db.StationOperations.CountAsync(o => o.WorkstationId == workstation.Id, cancellationToken);
+        if (stationOperations > 0)
+        {
+            return WorkstationErrors.HasStationOperations(stationOperations); // spec 21, S13
+        }
+
         db.Workstations.Remove(workstation);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Success();

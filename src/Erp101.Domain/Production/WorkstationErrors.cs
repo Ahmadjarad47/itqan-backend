@@ -26,4 +26,9 @@ public static class WorkstationErrors
     /// <summary>R13: a station used by operations stays.</summary>
     public static Error InUse(int operations) => Error.Conflict(
         "Workstation.InUse", $"لا يمكن حذف محطة العمل لأنها مستخدمة في {operations} عملية. انقل العمليات إلى محطة أخرى أولاً.");
+
+    /// <summary>Spec 21, S13: a station with operations of its own (tab «عمليات المحطات») stays.</summary>
+    public static Error HasStationOperations(int operations) => Error.Conflict(
+        "Workstation.HasStationOperations",
+        $"لا يمكن حذف محطة العمل لأن لها {operations} عملية في «عمليات المحطات». احذف عملياتها أو انقلها إلى محطة أخرى أولاً.");
 }

@@ -147,6 +147,28 @@ public sealed class LineRouteBuilderTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task S13_a_station_with_operations_of_its_own_is_not_deleted()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var (station, operations) = await StationAsync(admin, Code("WS"), "مخرطة", 40, null, "خراطة", "تفريز");
+        var path = $"/api/v1/workstations/{station}";
+
+        var refused = await SendAsync(admin, HttpMethod.Delete, path, await ETagOfAsync(admin, path));
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal("Workstation.HasStationOperations", await refused.ProblemCodeAsync());
+        Assert.Equal(["خراطة", "تفريز"], Names(await StationOperationsAsync(admin, station)));
+
+        // With its operations deleted, the station goes.
+        foreach (var operation in operations)
+        {
+            var opPath = $"/api/v1/station-operations/{operation}";
+            Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(admin, HttpMethod.Delete, opPath, await ETagOfAsync(admin, opPath))).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(admin, HttpMethod.Delete, path, await ETagOfAsync(admin, path))).StatusCode);
+    }
+
+    [Fact]
     public async Task S12_operations_are_copied_from_another_station_and_the_originals_stay()
     {
         using var admin = await factory.AdminClientAsync();

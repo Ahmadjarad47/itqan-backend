@@ -58,6 +58,7 @@ Indexed by `(workstation_id, order)` (not unique, so a move saves two rows in an
 | S9 | Every station sent belongs to the line; the line exists. | 422 `LineRoute.StationNotInLine` / 404 `Line.NotFound` |
 | S10 | Every operation id sent belongs to its station. | 422 `LineRoute.OperationNotInStation` |
 | S12 | Operations of any station can be copied to a station (the station dialog «نسخ عمليات من محطة»): name and minutes, at the end of its list, in the source order; the originals stay. | 400 none / 404 `StationOperation.NotFound` / 422 `StationOperation.WorkstationNotFound` |
+| S13 | A station that still has operations of its own (tab «عمليات المحطات») is not deleted: its operations are deleted or moved to another station first. Added 2026-12-14 after the standard stations were deleted twice on the client server. | 409 `Workstation.HasStationOperations` |
 
 ## 5. Tests
 Domain: `StationOperation` create / update / move, no negative minutes. Integration: CRUD, move, If-Match 412 / 428, the count on the
