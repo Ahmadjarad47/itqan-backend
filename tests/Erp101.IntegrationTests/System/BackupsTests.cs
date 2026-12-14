@@ -154,7 +154,7 @@ public sealed class BackupsTests(BackupApiFactory factory)
     }
 
     [Fact]
-    public async Task S11_the_system_makes_a_scheduled_backup_when_due_and_deletes_only_old_scheduled_ones()
+    public async Task S11_the_system_makes_a_scheduled_backup_when_due_and_keeps_only_the_newest_backups_on_the_server()
     {
         using var admin = await factory.AdminClientAsync();
         var manual = await CreateReadyAsync(admin);
@@ -177,16 +177,18 @@ public sealed class BackupsTests(BackupApiFactory factory)
         await scheduler.TickAsync(TimeSpan.FromHours(12), 14, CancellationToken.None);
         Assert.Single(await ScheduledAsync());
 
-        // B17: beyond the kept number only scheduled backups go; the manual one stays.
-        await scheduler.TickAsync(TimeSpan.FromHours(12), 0, CancellationToken.None);
-        Assert.Empty(await ScheduledAsync());
-        Assert.False(File.Exists(ArchivePath(factory, done)));
-        Assert.Equal("ready", (await GetAsync(admin, manual.GetProperty("id").GetGuid())).GetProperty("status").GetString());
-        Assert.Contains(await AuditRowsAsync(made.Id), r => r.Action == AuditAction.Delete);
+        // B17: the server keeps the newest ready backups of any kind; the older manual one goes (files and all, audited).
+        await scheduler.TickAsync(TimeSpan.FromHours(12), 1, CancellationToken.None);
+        var left = await store.ListAsync(CancellationToken.None);
+        Assert.Equal(made.Id, Assert.Single(left, m => m.IsReady).Id);
+        Assert.False(File.Exists(ArchivePath(factory, manual)));
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(U($"{BasePath}/{manual.GetProperty("id").GetGuid()}"))).StatusCode);
+        Assert.Contains(await AuditRowsAsync(manual.GetProperty("id").GetGuid()), r => r.Action == AuditAction.Delete);
 
-        // B16: with the scheduled backup gone, the next look does not make a new one before the interval: its start is remembered.
+        // B16: the administrator deletes the scheduled backup; the next look does not make a new one before the interval: its start is remembered.
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync(U($"{BasePath}/{made.Id}"))).StatusCode);
         Assert.Equal(made.CreatedAt, await store.LastScheduledAsync(CancellationToken.None));
-        await scheduler.TickAsync(TimeSpan.FromHours(12), 14, CancellationToken.None);
+        await scheduler.TickAsync(TimeSpan.FromHours(12), 3, CancellationToken.None);
         Assert.Empty(await ScheduledAsync());
     }
 

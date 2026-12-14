@@ -29,10 +29,23 @@ public static class BackupSchedule
         return scheduled.Select(b => (DateTimeOffset?)b.CreatedAt).Max() is not { } lastAttempt || now - lastAttempt >= RetryAfter;
     }
 
-    /// <summary>B17: the scheduled backups beyond the newest <paramref name="keep"/> (ready or failed, never running); manual and before-restore ones are never deleted.</summary>
-    public static IReadOnlyList<BackupManifest> ToPrune(IEnumerable<BackupManifest> backups, int keep) =>
-        [.. backups
-            .Where(b => b.Kind == BackupKind.Scheduled && b.Status != BackupStatus.Running)
-            .OrderByDescending(b => b.CreatedAt)
-            .Skip(Math.Max(0, keep))];
+    /// <summary>B17: a failed backup (no archive) is deleted once it is this old.</summary>
+    public static readonly TimeSpan KeepFailed = TimeSpan.FromDays(1);
+
+    /// <summary>
+    /// B17: the server keeps the newest <paramref name="keep"/> ready backups of any kind (manual, scheduled, before-restore); older ready ones
+    /// and failed ones older than <see cref="KeepFailed"/> are deleted. A running backup never is. <paramref name="keep"/> 0 or less keeps everything.
+    /// </summary>
+    public static IReadOnlyList<BackupManifest> ToPrune(IEnumerable<BackupManifest> backups, int keep, DateTimeOffset now)
+    {
+        if (keep <= 0)
+        {
+            return [];
+        }
+
+        var list = backups.ToList();
+        var oldReady = list.Where(b => b.IsReady).OrderByDescending(b => b.CreatedAt).Skip(keep);
+        var oldFailed = list.Where(b => b.Status == BackupStatus.Failed && now - b.CreatedAt >= KeepFailed);
+        return [.. oldReady.Concat(oldFailed).OrderBy(b => b.CreatedAt)];
+    }
 }

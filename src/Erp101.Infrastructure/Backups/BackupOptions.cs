@@ -20,8 +20,8 @@ public sealed class BackupOptions
     /// <summary>B16: hours between scheduled backups (database + every file); 0 turns them off.</summary>
     public int ScheduleHours { get; set; } = 12;
 
-    /// <summary>B17: how many scheduled backups are kept (14 = a week at 12 hours); older ones are deleted.</summary>
-    public int KeepScheduled { get; set; } = 14;
+    /// <summary>B17: how many ready backups (any kind) the server keeps; older ones are deleted (the NAS keeps its copies). 0 keeps everything.</summary>
+    public int KeepOnServer { get; set; } = 3;
 
     /// <summary>B16: how often the scheduler looks whether a backup is due; the first look is one interval after start.</summary>
     public int ScheduleCheckMinutes { get; set; } = 5;

@@ -7,7 +7,7 @@ namespace Erp101.Infrastructure.Backups;
 
 /// <summary>
 /// Spec 20, B16 and B17: every <see cref="BackupOptions.ScheduleCheckMinutes"/> it looks whether a scheduled backup (database + every file) is
-/// due and starts it through <see cref="BackupService"/>, then deletes the scheduled backups beyond <see cref="BackupOptions.KeepScheduled"/>.
+/// due and starts it through <see cref="BackupService"/>, then keeps only the newest <see cref="BackupOptions.KeepOnServer"/> backups on the server (B17).
 /// The first look is one interval after start, so it never races <see cref="BackupRecovery"/>. A busy system or a full disk only waits for the
 /// next look. Public (with an internal constructor) so that the integration tests can drive <see cref="TickAsync"/>.
 /// </summary>
@@ -41,7 +41,7 @@ public sealed class BackupScheduler : BackgroundService
         {
             while (await timer.WaitForNextTickAsync(stoppingToken))
             {
-                await TickAsync(TimeSpan.FromHours(settings.ScheduleHours), settings.KeepScheduled, stoppingToken);
+                await TickAsync(TimeSpan.FromHours(settings.ScheduleHours), settings.KeepOnServer, stoppingToken);
             }
         }
         catch (OperationCanceledException)
@@ -70,10 +70,10 @@ public sealed class BackupScheduler : BackgroundService
                 }
             }
 
-            var pruned = await _backups.PruneScheduledAsync(keep, cancellationToken);
+            var pruned = await _backups.PruneAsync(keep, cancellationToken);
             if (pruned > 0 && _logger.IsEnabled(LogLevel.Information))
             {
-                _logger.LogInformation("Deleted {Count} old scheduled backup(s)", pruned);
+                _logger.LogInformation("Deleted {Count} old backup(s) from the server", pruned);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

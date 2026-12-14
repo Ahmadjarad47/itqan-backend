@@ -4,7 +4,7 @@
 > backup". Owner's choices: the backup is **kept on the server and listed**, it holds **the database and the uploaded files**, only the
 > **system administrator** may use it, and a backup **can be restored from the page**.
 >
-> Status: **implemented, awaiting delivery approval.** Revised 2026-12-14 (owner: "copy the database and SeaweedFS every 12 hours"): scheduled backups, B16 and B17.
+> Status: **implemented, awaiting delivery approval.** Revised 2026-12-14 (owner: "copy the database and SeaweedFS every 12 hours"; "the server should not hold more than three copies, the NAS keeps the rest"): scheduled backups and server retention, B15 to B17.
 
 ## 1. Goal
 An administrator presses **إنشاء نسخة احتياطية** on the users screen; the server writes one archive with the whole database and every uploaded
@@ -59,9 +59,9 @@ role (owner's choice). Anyone else: 403 `Backup.AdministratorOnly`.
 | B12 | After a restore: the whole cache is flushed, every refresh token is revoked and every security stamp changes — **everyone, the administrator included, signs in again**. | — |
 | B13 | Download links are single use and expire after 60 s. | 404 `Backup.LinkInvalid` |
 | B14 | Backup created / downloaded / deleted / restored are written to the audit log; the restore entry is written **after** the restore, so it survives it. | — |
-| B15 | Manual and before-restore backups are never deleted automatically (kept until an administrator deletes them); the list shows the free disk space. | — |
+| B15 | The list shows the free disk space. How many backups stay on the server is B17. | — |
 | B16 | Every `Backups:ScheduleHours` hours (default **12**; 0 turns it off) the system makes a **scheduled** backup, the same archive as a manual one (database + every file of the bucket), by «النظام». The scheduler looks every `Backups:ScheduleCheckMinutes` (5), first one interval after start; it is due when none is running, the last scheduled backup that finished well is at least the interval old, and the last attempt at least an hour old. The start of the last good one is remembered in `schedule.json` beside the backups, so deleting a scheduled backup does not bring the next one forward. Busy (B2) or not enough disk (B4): it waits for the next look. The NAS pulls it like any ready backup. | — |
-| B17 | Only scheduled backups are deleted automatically: beyond the newest `Backups:KeepScheduled` (default **14**, a week), ready or failed, except one a restore is using. Each deletion is audited (B14) as by «النظام». | — |
+| B17 | The server keeps only the newest `Backups:KeepOnServer` (default **3**; 0 keeps all) **ready** backups of any kind (manual, scheduled, before-restore); older ones are deleted automatically at the scheduler's next look (every 5 minutes). Failed ones (no archive) do not take a place and are deleted after a day. A running backup, and one a backup or restore is using, are never deleted. The NAS pulls each backup within 15 minutes and keeps its own copies. Each deletion is audited (B14) as by «النظام». | — |
 
 ## 6. Front end (`/admin/users`)
 A card **النسخ الاحتياطي** under the users table, shown only when the signed-in role is the administrator:
@@ -94,7 +94,7 @@ A card **النسخ الاحتياطي** under the users table, shown only when 
 | S8 | Restore with a wrong `confirmName` → 400; a backup with an unknown last migration → 409 `Backup.NewerVersion`. |
 | S9 | A restore whose dump is broken → database unchanged, status `failed`, maintenance ends. |
 | S10 | Audit log after restore contains the restore entry. |
-| S11 | A due schedule makes one ready `scheduled` backup by «النظام» with the dump and every file; not again within the interval; with keep 0 it is deleted (audited) and the manual backup stays. |
+| S11 | A due schedule makes one ready `scheduled` backup by «النظام» with the dump and every file; not again within the interval; keeping 1 deletes the older manual backup (audited); after the administrator deletes the scheduled one, no new one is made before the interval. |
 
 Front end: card hidden for a non-administrator; create → polling → ready; restore dialog button disabled until the name matches; maintenance overlay.
 
@@ -106,7 +106,7 @@ Front end: card hidden for a non-administrator; create → polling → ready; re
 - D2 A safety `before-restore` backup is always made first (B8), so a wrong restore can be undone by restoring that one.
 - D3 Everyone signs in again after a restore (B12).
 - D4 Download by one-time link so large archives go straight to disk, not through the browser's memory.
-- D5 No automatic deletion of manual backups and no limit on their count; the free disk space is shown so the administrator decides. Scheduled backups rotate (B17).
+- D5 (revised by the owner 2026-12-14) The server keeps the newest three backups (B17); older copies live on the NAS.
 - D6 The backups folder is inside the same volume as the data: it protects against mistakes and bad updates, **not** against losing the disk —
   the administrator should download important backups to another machine.
 

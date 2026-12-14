@@ -32,12 +32,12 @@ internal sealed class BackupService(
     public Task<Result<BackupManifest>> StartScheduledBackupAsync(CancellationToken cancellationToken) =>
         StartAsync(BackupKind.Scheduled, BackupActor.System, cancellationToken);
 
-    /// <summary>B17: deletes the scheduled backups beyond the newest <paramref name="keep"/>; one a restore is using stays. Returns how many went.</summary>
-    public async Task<int> PruneScheduledAsync(int keep, CancellationToken cancellationToken)
+    /// <summary>B17: deletes the backups beyond the newest <paramref name="keep"/> ready ones, and old failed ones; one a backup or restore is using stays. Returns how many went.</summary>
+    public async Task<int> PruneAsync(int keep, CancellationToken cancellationToken)
     {
         var holder = await gate.CurrentAsync();
         var deleted = 0;
-        foreach (var manifest in BackupSchedule.ToPrune(await store.ListAsync(cancellationToken), keep))
+        foreach (var manifest in BackupSchedule.ToPrune(await store.ListAsync(cancellationToken), keep, time.GetUtcNow()))
         {
             if (holder is not null && (holder.BackupId == manifest.Id || holder.SourceId == manifest.Id))
             {

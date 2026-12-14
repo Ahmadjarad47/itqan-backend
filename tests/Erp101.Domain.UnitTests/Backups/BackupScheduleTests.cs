@@ -64,18 +64,31 @@ public sealed class BackupScheduleTests
     }
 
     [Fact]
-    public void Only_scheduled_backups_beyond_the_newest_kept_are_deleted_never_running_manual_or_before_restore_ones()
+    public void The_server_keeps_the_newest_ready_backups_of_any_kind_and_deletes_the_older_ones_oldest_first()
     {
-        var newest = Scheduled(TimeSpan.FromHours(1));
-        var middle = Scheduled(TimeSpan.FromHours(13), BackupStatus.Failed);
+        var scheduled = Scheduled(TimeSpan.FromHours(1));
+        var manual = Backup(BackupKind.Manual, BackupStatus.Ready, TimeSpan.FromHours(2));
+        var safety = Backup(BackupKind.BeforeRestore, BackupStatus.Ready, TimeSpan.FromHours(3));
+        var older = Backup(BackupKind.Manual, BackupStatus.Ready, TimeSpan.FromHours(13));
         var oldest = Scheduled(TimeSpan.FromHours(25));
-        var running = Scheduled(TimeSpan.FromHours(40), BackupStatus.Running);
-        var manual = Backup(BackupKind.Manual, BackupStatus.Ready, TimeSpan.FromDays(30));
-        var safety = Backup(BackupKind.BeforeRestore, BackupStatus.Ready, TimeSpan.FromDays(30));
-        BackupManifest[] all = [oldest, manual, newest, running, safety, middle];
+        BackupManifest[] all = [older, scheduled, oldest, safety, manual];
 
-        Assert.Equal([middle.Id, oldest.Id], BackupSchedule.ToPrune(all, 1).Select(b => b.Id));
-        Assert.Empty(BackupSchedule.ToPrune(all, 3));
-        Assert.Equal(3, BackupSchedule.ToPrune(all, 0).Count);
+        Assert.Equal([oldest.Id, older.Id], BackupSchedule.ToPrune(all, 3, Now).Select(b => b.Id));
+        Assert.Equal([oldest.Id, older.Id, safety.Id, manual.Id], BackupSchedule.ToPrune(all, 1, Now).Select(b => b.Id));
+        Assert.Empty(BackupSchedule.ToPrune(all, 5, Now));
+    }
+
+    [Fact]
+    public void A_running_backup_is_never_deleted_a_failed_one_after_a_day_and_keep_zero_keeps_everything()
+    {
+        var running = Scheduled(TimeSpan.FromHours(40), BackupStatus.Running);
+        var failedToday = Backup(BackupKind.Manual, BackupStatus.Failed, TimeSpan.FromHours(5));
+        var failedYesterday = Scheduled(TimeSpan.FromHours(25), BackupStatus.Failed);
+        var ready = Scheduled(TimeSpan.FromHours(1));
+        BackupManifest[] all = [running, failedToday, failedYesterday, ready];
+
+        // Failed backups hold no archive and do not take a kept place.
+        Assert.Equal([failedYesterday.Id], BackupSchedule.ToPrune(all, 1, Now).Select(b => b.Id));
+        Assert.Empty(BackupSchedule.ToPrune(all, 0, Now));
     }
 }
