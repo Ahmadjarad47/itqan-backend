@@ -93,6 +93,11 @@ internal sealed class BackupRunner(
 
             var ready = manifest.Succeeded(time.GetUtcNow(), dumpBytes, written.FileCount, written.FileBytes);
             await store.SaveAsync(ready, CancellationToken.None);
+            if (ready.Kind == BackupKind.Scheduled)
+            {
+                await store.SaveLastScheduledAsync(ready.CreatedAt, CancellationToken.None); // B16
+            }
+
             await audit.CreatedAsync(ready, CancellationToken.None);
             return ready;
         }

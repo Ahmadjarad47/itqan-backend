@@ -112,6 +112,44 @@ public sealed class BackupStore(IOptions<BackupOptions> options, IHostEnvironmen
 
     public bool NameTaken(string name) => File.Exists(ManifestPath(name)) || File.Exists(ArchivePath(name));
 
+    /// <summary>
+    /// B16: when the last scheduled backup that finished well was started. Kept in its own file (<c>schedule.json</c>, not listed as a backup),
+    /// so deleting that backup does not make the next one due early. Null when there is none or it cannot be read.
+    /// </summary>
+    public async Task<DateTimeOffset?> LastScheduledAsync(CancellationToken cancellationToken)
+    {
+        var path = SchedulePath;
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, useAsync: true);
+            return (await JsonSerializer.DeserializeAsync<ScheduleState>(stream, Json, cancellationToken))?.LastScheduledAt;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "The backup schedule file {File} cannot be read", path);
+            return null;
+        }
+    }
+
+    /// <summary>B16: remembers <paramref name="at"/> as the start of the last scheduled backup that finished well.</summary>
+    public async Task SaveLastScheduledAsync(DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        EnsureDirectory();
+        var path = SchedulePath;
+        var side = path + ".tmp";
+        await File.WriteAllTextAsync(side, JsonSerializer.Serialize(new ScheduleState(at), Json), cancellationToken);
+        File.Move(side, path, overwrite: true);
+    }
+
+    private string SchedulePath => Path.Combine(_directory, "schedule.json");
+
+    private sealed record ScheduleState(DateTimeOffset LastScheduledAt);
+
     /// <summary>The free space of the drive holding the folder (B4, B15).</summary>
     public long FreeBytes()
     {

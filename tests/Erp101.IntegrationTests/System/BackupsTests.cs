@@ -183,6 +183,11 @@ public sealed class BackupsTests(BackupApiFactory factory)
         Assert.False(File.Exists(ArchivePath(factory, done)));
         Assert.Equal("ready", (await GetAsync(admin, manual.GetProperty("id").GetGuid())).GetProperty("status").GetString());
         Assert.Contains(await AuditRowsAsync(made.Id), r => r.Action == AuditAction.Delete);
+
+        // B16: with the scheduled backup gone, the next look does not make a new one before the interval: its start is remembered.
+        Assert.Equal(made.CreatedAt, await store.LastScheduledAsync(CancellationToken.None));
+        await scheduler.TickAsync(TimeSpan.FromHours(12), 14, CancellationToken.None);
+        Assert.Empty(await ScheduledAsync());
     }
 
     [Fact]

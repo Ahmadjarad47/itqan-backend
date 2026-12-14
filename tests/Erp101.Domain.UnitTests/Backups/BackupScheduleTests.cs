@@ -23,23 +23,35 @@ public sealed class BackupScheduleTests
     [Fact]
     public void With_no_scheduled_backup_one_is_due_and_manual_ones_do_not_count()
     {
-        Assert.True(BackupSchedule.IsDue([], Now, Every));
-        Assert.True(BackupSchedule.IsDue([Backup(BackupKind.Manual, BackupStatus.Ready, TimeSpan.FromMinutes(5))], Now, Every));
-        Assert.True(BackupSchedule.IsDue([Backup(BackupKind.BeforeRestore, BackupStatus.Ready, TimeSpan.FromMinutes(5))], Now, Every));
+        Assert.True(BackupSchedule.IsDue([], null, Now, Every));
+        Assert.True(BackupSchedule.IsDue([Backup(BackupKind.Manual, BackupStatus.Ready, TimeSpan.FromMinutes(5))], null, Now, Every));
+        Assert.True(BackupSchedule.IsDue([Backup(BackupKind.BeforeRestore, BackupStatus.Ready, TimeSpan.FromMinutes(5))], null, Now, Every));
     }
 
     [Fact]
     public void A_ready_scheduled_backup_younger_than_the_interval_means_not_due_and_one_as_old_means_due()
     {
-        Assert.False(BackupSchedule.IsDue([Scheduled(TimeSpan.FromHours(11.9))], Now, Every));
-        Assert.True(BackupSchedule.IsDue([Scheduled(TimeSpan.FromHours(12))], Now, Every));
-        Assert.False(BackupSchedule.IsDue([Scheduled(TimeSpan.FromHours(30)), Scheduled(TimeSpan.FromHours(1))], Now, Every));
+        Assert.False(BackupSchedule.IsDue([Scheduled(TimeSpan.FromHours(11.9))], null, Now, Every));
+        Assert.True(BackupSchedule.IsDue([Scheduled(TimeSpan.FromHours(12))], null, Now, Every));
+        Assert.False(BackupSchedule.IsDue([Scheduled(TimeSpan.FromHours(30)), Scheduled(TimeSpan.FromHours(1))], null, Now, Every));
+    }
+
+    [Fact]
+    public void Deleting_the_scheduled_backups_does_not_make_the_next_one_due_early()
+    {
+        // The last good one was 20 minutes ago and has since been deleted: only the remembered time knows it.
+        Assert.False(BackupSchedule.IsDue([], Now - TimeSpan.FromMinutes(20), Now, Every));
+        Assert.False(BackupSchedule.IsDue([Backup(BackupKind.Manual, BackupStatus.Ready, TimeSpan.FromMinutes(1))], Now - TimeSpan.FromHours(11), Now, Every));
+        Assert.True(BackupSchedule.IsDue([], Now - TimeSpan.FromHours(12), Now, Every));
+
+        // The later of the remembered time and the listed backups counts.
+        Assert.False(BackupSchedule.IsDue([Scheduled(TimeSpan.FromHours(2))], Now - TimeSpan.FromHours(30), Now, Every));
     }
 
     [Fact]
     public void A_running_scheduled_backup_means_not_due()
     {
-        Assert.False(BackupSchedule.IsDue([Scheduled(TimeSpan.FromHours(20), BackupStatus.Running)], Now, Every));
+        Assert.False(BackupSchedule.IsDue([Scheduled(TimeSpan.FromHours(20), BackupStatus.Running)], null, Now, Every));
     }
 
     [Fact]
@@ -47,8 +59,8 @@ public sealed class BackupScheduleTests
     {
         var old = Scheduled(TimeSpan.FromHours(13));
 
-        Assert.False(BackupSchedule.IsDue([old, Scheduled(TimeSpan.FromMinutes(20), BackupStatus.Failed)], Now, Every));
-        Assert.True(BackupSchedule.IsDue([old, Scheduled(TimeSpan.FromMinutes(61), BackupStatus.Failed)], Now, Every));
+        Assert.False(BackupSchedule.IsDue([old, Scheduled(TimeSpan.FromMinutes(20), BackupStatus.Failed)], null, Now, Every));
+        Assert.True(BackupSchedule.IsDue([old, Scheduled(TimeSpan.FromMinutes(61), BackupStatus.Failed)], null, Now, Every));
     }
 
     [Fact]

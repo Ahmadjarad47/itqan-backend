@@ -55,7 +55,9 @@ public sealed class BackupScheduler : BackgroundService
     {
         try
         {
-            if (BackupSchedule.IsDue(await _store.ListAsync(cancellationToken), _time.GetUtcNow(), every))
+            var backups = await _store.ListAsync(cancellationToken);
+            var lastScheduled = await _store.LastScheduledAsync(cancellationToken);
+            if (BackupSchedule.IsDue(backups, lastScheduled, _time.GetUtcNow(), every))
             {
                 var started = await _backups.StartScheduledBackupAsync(cancellationToken);
                 if (started.IsFailure && _logger.IsEnabled(LogLevel.Warning))
