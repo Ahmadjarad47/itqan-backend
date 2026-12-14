@@ -16,4 +16,13 @@ public sealed class BackupOptions
 
     /// <summary>B9: how long a restore waits for requests already running before it ends the database sessions.</summary>
     public int DrainSeconds { get; set; } = 10;
+
+    /// <summary>B16: hours between scheduled backups (database + every file); 0 turns them off.</summary>
+    public int ScheduleHours { get; set; } = 12;
+
+    /// <summary>B17: how many scheduled backups are kept (14 = a week at 12 hours); older ones are deleted.</summary>
+    public int KeepScheduled { get; set; } = 14;
+
+    /// <summary>B16: how often the scheduler looks whether a backup is due; the first look is one interval after start.</summary>
+    public int ScheduleCheckMinutes { get; set; } = 5;
 }

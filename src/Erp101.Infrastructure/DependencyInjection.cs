@@ -89,8 +89,16 @@ public static class DependencyInjection
         services.AddSingleton<Backups.BackupQueue>();
         services.AddSingleton<Backups.BackupRunner>();
         services.AddSingleton<Backups.RestoreRunner>();
-        services.AddSingleton<IBackupService, Backups.BackupService>();
+        services.AddSingleton<Backups.BackupService>();
+        services.AddSingleton<IBackupService>(sp => sp.GetRequiredService<Backups.BackupService>());
         services.AddHostedService<Backups.BackupWorker>();
+        services.AddSingleton(sp => new Backups.BackupScheduler( // B16, B17
+            sp.GetRequiredService<Backups.BackupService>(),
+            sp.GetRequiredService<Backups.BackupStore>(),
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<Backups.BackupOptions>>(),
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Backups.BackupScheduler>>()));
+        services.AddHostedService(sp => sp.GetRequiredService<Backups.BackupScheduler>());
     }
 
     /// <summary>Spec 18: the DWG to DXF worker (V1) and the OnlyOffice integration (O1 to O3, validated at start when enabled).</summary>

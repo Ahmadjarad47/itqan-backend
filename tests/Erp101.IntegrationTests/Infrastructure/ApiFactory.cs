@@ -215,6 +215,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Backups:Directory", BackupsDirectory);
         builder.UseSetting("Backups:ToolsDirectory", PostgresToolsDirectory());
         builder.UseSetting("Backups:DownloadLinkSeconds", DownloadLinkSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        builder.UseSetting("Backups:ScheduleHours", "0"); // B16 off: the scheduled-backup tests drive BackupScheduler.TickAsync themselves
         builder.UseSetting("Files:DwgPreviewEnabled", "false");
         builder.UseSetting("OnlyOffice:Enabled", "true");
         builder.UseSetting("OnlyOffice:JwtSecret", OfficeSecret);

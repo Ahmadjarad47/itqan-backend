@@ -25,7 +25,34 @@ internal sealed class BackupService(
     public async Task<BackupList> ListAsync(CancellationToken cancellationToken) =>
         new(await store.ListAsync(cancellationToken), store.FreeBytes(), await gate.BusyAsync()); // B15
 
-    public async Task<Result<BackupManifest>> StartBackupAsync(BackupActor actor, CancellationToken cancellationToken)
+    public Task<Result<BackupManifest>> StartBackupAsync(BackupActor actor, CancellationToken cancellationToken) =>
+        StartAsync(BackupKind.Manual, actor, cancellationToken);
+
+    /// <summary>B16: the scheduled backup, under the same rules as a manual one (B2, B4), by <see cref="BackupActor.System"/>.</summary>
+    public Task<Result<BackupManifest>> StartScheduledBackupAsync(CancellationToken cancellationToken) =>
+        StartAsync(BackupKind.Scheduled, BackupActor.System, cancellationToken);
+
+    /// <summary>B17: deletes the scheduled backups beyond the newest <paramref name="keep"/>; one a restore is using stays. Returns how many went.</summary>
+    public async Task<int> PruneScheduledAsync(int keep, CancellationToken cancellationToken)
+    {
+        var holder = await gate.CurrentAsync();
+        var deleted = 0;
+        foreach (var manifest in BackupSchedule.ToPrune(await store.ListAsync(cancellationToken), keep))
+        {
+            if (holder is not null && (holder.BackupId == manifest.Id || holder.SourceId == manifest.Id))
+            {
+                continue;
+            }
+
+            store.Delete(manifest.Name);
+            await audit.DeletedAsync(manifest, BackupActor.System, cancellationToken);
+            deleted++;
+        }
+
+        return deleted;
+    }
+
+    private async Task<Result<BackupManifest>> StartAsync(BackupKind kind, BackupActor actor, CancellationToken cancellationToken)
     {
         var tooling = await tools.CheckAvailableAsync(cancellationToken);
         if (tooling.IsFailure)
@@ -48,7 +75,7 @@ internal sealed class BackupService(
                 return refused;
             }
 
-            var manifest = await NewManifestAsync(id, BackupKind.Manual, actor, cancellationToken);
+            var manifest = await NewManifestAsync(id, kind, actor, cancellationToken);
             queue.Enqueue(new BackupJob(manifest, null, actor, lease));
             return manifest;
         }

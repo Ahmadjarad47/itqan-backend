@@ -154,6 +154,38 @@ public sealed class BackupsTests(BackupApiFactory factory)
     }
 
     [Fact]
+    public async Task S11_the_system_makes_a_scheduled_backup_when_due_and_deletes_only_old_scheduled_ones()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var manual = await CreateReadyAsync(admin);
+        var scheduler = factory.Services.GetRequiredService<BackupScheduler>();
+        var store = StoreOf(factory);
+        async Task<List<BackupManifest>> ScheduledAsync() => [.. (await store.ListAsync(CancellationToken.None)).Where(m => m.Kind == BackupKind.Scheduled)];
+
+        // B16: due (none yet) → one scheduled backup of the database and every file, by the system.
+        await scheduler.TickAsync(TimeSpan.FromHours(12), 14, CancellationToken.None);
+        var made = Assert.Single(await ScheduledAsync());
+        var done = await WaitUntilDoneAsync(admin, made.Id);
+        Assert.Equal("ready", done.GetProperty("status").GetString());
+        Assert.Equal("scheduled", done.GetProperty("kind").GetString());
+        Assert.Equal("النظام", done.GetProperty("createdBy").GetProperty("name").GetString());
+        var entries = await ReadArchiveAsync(ArchivePath(factory, done));
+        Assert.Contains("database.dump", entries.Keys);
+        Assert.Equal(done.GetProperty("fileCount").GetInt32(), entries.Keys.Count(k => k.StartsWith("files/", StringComparison.Ordinal)));
+
+        // Not due again within the interval.
+        await scheduler.TickAsync(TimeSpan.FromHours(12), 14, CancellationToken.None);
+        Assert.Single(await ScheduledAsync());
+
+        // B17: beyond the kept number only scheduled backups go; the manual one stays.
+        await scheduler.TickAsync(TimeSpan.FromHours(12), 0, CancellationToken.None);
+        Assert.Empty(await ScheduledAsync());
+        Assert.False(File.Exists(ArchivePath(factory, done)));
+        Assert.Equal("ready", (await GetAsync(admin, manual.GetProperty("id").GetGuid())).GetProperty("status").GetString());
+        Assert.Contains(await AuditRowsAsync(made.Id), r => r.Action == AuditAction.Delete);
+    }
+
+    [Fact]
     public async Task S4_a_download_link_works_once_then_is_gone_and_an_expired_one_is_refused()
     {
         using var admin = await factory.AdminClientAsync();
