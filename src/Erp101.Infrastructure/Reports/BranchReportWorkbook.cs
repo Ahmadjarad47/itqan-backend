@@ -259,6 +259,7 @@ public sealed class BranchReportWorkbook : IBranchReportWorkbook
                 ("الإنجاز العام", t.Progress / 100m, ItemColumn.Percent), ("عدد الأصناف", t.Items, ItemColumn.Count), ("منجزة", t.Done, ItemColumn.Count),
                 ("قيد التنفيذ", t.InProgress, ItemColumn.Count), ("لم تبدأ", t.NotStarted, ItemColumn.Count),
                 ("أصناف تصنيع", t.Made, ItemColumn.Count), ("أصناف شراء", t.Bought, ItemColumn.Count),
+                ("أصناف تجميع", t.Assembled, ItemColumn.Count),
             ],
             [
                 ("عمليات منجزة", t.OperationsDone, ItemColumn.Count), ("عمليات متبقية", t.OperationsTotal - t.OperationsDone, ItemColumn.Count),

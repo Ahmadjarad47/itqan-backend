@@ -147,7 +147,7 @@ internal sealed class GetDashboardAnalyticsQueryHandler(
             .ToListAsync(cancellationToken);
         int Of(SourcingDecision? decision) => groups.Where(g => !g.Root && g.Decision == decision).Sum(g => g.Count);
 
-        return new ComponentsSection(groups.Sum(g => g.Count), Of(SourcingDecision.Make), Of(SourcingDecision.Buy), Of(null));
+        return new ComponentsSection(groups.Sum(g => g.Count), Of(SourcingDecision.Make), Of(SourcingDecision.Buy), Of(null), Of(SourcingDecision.Assemble));
     }
 
     private async Task<PurchasesSection> PurchasesAsync(AnalyticsWindow window, CancellationToken cancellationToken)

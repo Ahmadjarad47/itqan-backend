@@ -184,7 +184,7 @@ namespace Erp101.Infrastructure.Persistence.Migrations
 
                     b.ToTable("nodes", "bom", t =>
                         {
-                            t.HasCheckConstraint("ck_nodes_decision", "decision IS NULL OR decision IN ('make', 'buy')");
+                            t.HasCheckConstraint("ck_nodes_decision", "decision IS NULL OR decision IN ('make', 'buy', 'assemble')");
 
                             t.HasCheckConstraint("ck_nodes_discipline", "discipline IN ('mechanical', 'electrical', 'electronic', 'pneumatic', 'hydraulic', 'software', 'other')");
 

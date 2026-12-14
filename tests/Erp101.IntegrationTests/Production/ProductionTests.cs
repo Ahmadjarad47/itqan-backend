@@ -123,6 +123,24 @@ public sealed class ProductionTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task S3b_assembled_components_get_operations_and_join_the_pool()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var (projectId, rootId, _, _) = await CreateProjectAsync(admin);
+        var (nodeId, _, etag) = await Bom.BomApi.AddAsync(admin, rootId);
+
+        var decided = await DecideAsync(admin, nodeId, etag, "assemble");
+        var operation = await AddOperationAsync(admin, nodeId);
+        var node = await (await admin.GetAsync(U($"/api/v1/nodes/{nodeId}"))).JsonAsync();
+        var pool = (await PoolAsync(admin, projectId)).GetProperty("items").EnumerateArray();
+
+        Assert.Equal(HttpStatusCode.OK, decided.StatusCode);
+        Assert.Equal("assemble", node.GetProperty("decision").GetString());
+        Assert.Equal(HttpStatusCode.Created, operation.StatusCode);
+        Assert.Contains(pool, i => i.GetProperty("nodeId").GetGuid() == nodeId);
+    }
+
+    [Fact]
     public async Task S4_duplicate_sequence_and_a_reversed_window_are_refused_R2_R3()
     {
         using var admin = await factory.AdminClientAsync();

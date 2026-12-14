@@ -22,7 +22,7 @@ internal sealed class AddOperationsFromLineCommandHandler(IApplicationDbContext 
             return BomNodeErrors.NotFound;
         }
 
-        if (route.Node.Decision != SourcingDecision.Make)
+        if (!route.Node.Decision.IsInHouse())
         {
             return OperationErrors.NotMakeComponent; // S7
         }

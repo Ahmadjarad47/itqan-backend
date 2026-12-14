@@ -171,6 +171,7 @@ internal static class BranchReportBuilder
             items.Count(i => i.Status == BranchItemStatus.NotStarted),
             items.Count(i => i.Decision == SourcingDecision.Make),
             items.Count(i => i.Decision == SourcingDecision.Buy),
+            items.Count(i => i.Decision == SourcingDecision.Assemble),
             items.Count(i => i.Decision is null),
             ops.Sum(o => o.Total),
             ops.Sum(o => o.Done),
@@ -194,7 +195,7 @@ internal static class BranchReportBuilder
         var parts = new List<string>();
         if (node.Decision is null)
         {
-            parts.Add("لم يُحدَّد التصنيع أو الشراء");
+            parts.Add("لم يُحدَّد قرار التوريد (تصنيع، شراء أو تجميع)");
         }
         else if (node.Decision == SourcingDecision.Buy)
         {

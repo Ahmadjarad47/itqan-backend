@@ -19,7 +19,7 @@ internal sealed class GetProductionPoolQueryHandler(IApplicationDbContext db, Ti
     public async ValueTask<Result<ProductionPoolResponse>> Handle(GetProductionPoolQuery query, CancellationToken cancellationToken)
     {
         var makes = db.BomNodes.AsNoTracking()
-            .Where(n => n.Decision == SourcingDecision.Make && (query.ProjectId == null || n.ProjectId == query.ProjectId));
+            .Where(n => (n.Decision == SourcingDecision.Make || n.Decision == SourcingDecision.Assemble) && (query.ProjectId == null || n.ProjectId == query.ProjectId));
         var operations = await db.Operations.AsNoTracking().Include(o => o.Consumables)
             .Where(o => makes.Any(n => n.Id == o.NodeId))
             .ToListAsync(cancellationToken);

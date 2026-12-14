@@ -9,7 +9,7 @@ public static class OperationErrors
 
     /// <summary>R1.</summary>
     public static readonly Error NotMakeComponent = Error.Failure(
-        "Operation.NotMakeComponent", "مسار التصنيع للمكونات التي قرارها «تصنيع» فقط. غيّر قرار التوريد أولاً.");
+        "Operation.NotMakeComponent", "مسار الإنتاج للمكونات التي قرارها «تصنيع» أو «تجميع» فقط. غيّر قرار التوريد أولاً.");
 
     /// <summary>R2.</summary>
     public static readonly Error SequenceTaken = Error.Conflict("Operation.SequenceTaken", "يوجد في مسار هذا المكوّن عملية بهذا الرقم.");

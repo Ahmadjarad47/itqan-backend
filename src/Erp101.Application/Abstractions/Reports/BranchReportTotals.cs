@@ -9,6 +9,7 @@ public sealed record BranchReportTotals(
     int NotStarted,
     int Made,
     int Bought,
+    int Assembled,
     int Undecided,
     int OperationsTotal,
     int OperationsDone,

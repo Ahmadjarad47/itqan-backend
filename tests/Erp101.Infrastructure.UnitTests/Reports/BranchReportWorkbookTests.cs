@@ -18,7 +18,7 @@ public sealed class BranchReportWorkbookTests
         cost ? Cost : null);
 
     private static BranchReportTotals Totals(bool cost) => new(
-        40m, 3, 0, 3, 0, 2, 1, 0, 6, 2, 2, 2, 12m, 4m, 8m, 1, 0, 1, 2, 1, 1, 1, cost ? Cost : null);
+        40m, 3, 0, 3, 0, 2, 1, 0, 0, 6, 2, 2, 2, 12m, 4m, 8m, 1, 0, 1, 2, 1, 1, 1, cost ? Cost : null);
 
     private static BranchReport Report(bool cost, params string[] childCodes)
     {

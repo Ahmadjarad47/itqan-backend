@@ -21,6 +21,6 @@ internal sealed class SetSourcingDecisionEndpoint : IEndpoint
             .RequireAuthorization(Permissions.BomDecide)
             .WithTags(BomTags.Nodes)
             .WithSummary("قرار التوريد (If-Match)")
-            .WithDescription("decision: make | buy | null. سعر مكوّن الشراء من المواد المعيّنة له من المستودع (ما في سعر يدوي). بنفس الحفظ: buy بيفتح طلب شراء للمكوّن (بالكمية = كمية الإنتاج × كمية المكوّن "
-                + "للمنتج النهائي) إذا ما عنده، و make أو null بيحذفه إذا ما بدأت أي مرحلة (وإلا بيضل). رقم الطلب بيرجع بـ purchaseId.");
+            .WithDescription("decision: make | buy | assemble | null. make و assemble بيروحوا لحوض الإنتاج (مسار عمليات). سعر مكوّن الشراء من المواد المعيّنة له من المستودع (ما في سعر يدوي). بنفس الحفظ: buy بيفتح طلب شراء للمكوّن (بالكمية = كمية الإنتاج × كمية المكوّن "
+                + "للمنتج النهائي) إذا ما عنده، و make أو assemble أو null بيحذفه إذا ما بدأت أي مرحلة (وإلا بيضل). رقم الطلب بيرجع بـ purchaseId.");
 }

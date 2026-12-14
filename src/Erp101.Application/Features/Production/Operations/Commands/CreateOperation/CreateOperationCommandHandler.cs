@@ -20,7 +20,7 @@ internal sealed class CreateOperationCommandHandler(IApplicationDbContext db, IU
             return BomNodeErrors.NotFound;
         }
 
-        if (route.Node.Decision != SourcingDecision.Make)
+        if (!route.Node.Decision.IsInHouse())
         {
             return OperationErrors.NotMakeComponent; // R1
         }

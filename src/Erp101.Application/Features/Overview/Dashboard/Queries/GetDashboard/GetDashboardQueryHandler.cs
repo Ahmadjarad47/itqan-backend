@@ -53,7 +53,7 @@ internal sealed class GetDashboardQueryHandler(IApplicationDbContext db, TimePro
             .ToListAsync(cancellationToken);
         int Of(SourcingDecision? decision) => parts.Where(p => p.Decision == decision).Sum(p => p.Count);
 
-        return new ComponentFigures(total, Of(SourcingDecision.Make), Of(SourcingDecision.Buy), Of(null));
+        return new ComponentFigures(total, Of(SourcingDecision.Make), Of(SourcingDecision.Buy), Of(null), Of(SourcingDecision.Assemble));
     }
 
     private async Task<PurchaseFigures> PurchasesAsync(DateOnly today, CancellationToken cancellationToken)

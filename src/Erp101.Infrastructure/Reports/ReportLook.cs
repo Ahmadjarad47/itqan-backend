@@ -38,6 +38,7 @@ internal static class ReportLook
     {
         SourcingDecision.Make => "تصنيع",
         SourcingDecision.Buy => "شراء",
+        SourcingDecision.Assemble => "تجميع",
         _ => "غير محدد",
     };
 
