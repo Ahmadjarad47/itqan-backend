@@ -10,6 +10,6 @@ internal sealed class GetLinesQueryHandler(IApplicationDbContext db) : IQueryHan
     public async ValueTask<Result<IReadOnlyList<LineListItem>>> Handle(GetLinesQuery query, CancellationToken cancellationToken) =>
         await db.Lines.AsNoTracking()
             .OrderBy(l => l.Code)
-            .Select(l => new LineListItem(l.Id, l.Code, l.Name, db.Workstations.Count(w => w.LineId == l.Id), l.Version))
+            .Select(l => new LineListItem(l.Id, l.Code, l.Name, l.Kind, db.Workstations.Count(w => w.LineId == l.Id), l.Version))
             .ToListAsync(cancellationToken);
 }

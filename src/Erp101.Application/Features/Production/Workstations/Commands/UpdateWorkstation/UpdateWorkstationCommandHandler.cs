@@ -23,8 +23,9 @@ internal sealed class UpdateWorkstationCommandHandler(IApplicationDbContext db, 
             return Error.StaleVersion;
         }
 
-        var code = command.Code.Trim();
-        var check = await WorkstationChecks.CanSaveAsync(db, code, command.DepartmentId, command.LineId, workstation.Id, cancellationToken);
+        // No code sent: the station keeps its own.
+        var code = string.IsNullOrWhiteSpace(command.Code) ? workstation.Code : command.Code.Trim();
+        var check = await WorkstationChecks.CanSaveAsync(db, code, command.Name, command.DepartmentId, command.LineId, workstation.Id, cancellationToken);
         if (check.IsFailure)
         {
             return check.Error;

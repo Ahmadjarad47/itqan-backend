@@ -33,6 +33,7 @@ POST {{api}}/workstations
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
+# code is optional (blank = generated WS-001); the name is unique within its line (409 Workstation.NameTaken)
 { "code": "WS-PNT-01", "name": "كابينة دهان", "hourlyRate": 26, "departmentId": "{{departments.response.body.$[0].id}}" }
 
 ### ─── المتابعة ───────────────────────────────────────────────

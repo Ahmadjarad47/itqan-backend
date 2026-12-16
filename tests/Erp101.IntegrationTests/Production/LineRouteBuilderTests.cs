@@ -21,9 +21,12 @@ public sealed class LineRouteBuilderTests(ApiFactory factory)
 {
     private static string Code(string prefix) => $"{prefix}-{Guid.NewGuid():N}"[..14];
 
+    /// <summary>Names of lines and stations are unique, and the test database is shared, so every test brings its own.</summary>
+    private static string Unique(string name) => $"{name} {Guid.NewGuid():N}"[..(name.Length + 9)];
+
     private static async Task<Guid> LineAsync(HttpClient admin)
     {
-        var response = await admin.PostAsJsonAsync(U("/api/v1/production/lines"), new { code = Code("LN"), name = "خط" });
+        var response = await admin.PostAsJsonAsync(U("/api/v1/production/lines"), new { code = Code("LN"), name = Unique("خط") });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.JsonAsync()).GetProperty("id").GetGuid();
     }
@@ -37,7 +40,7 @@ public sealed class LineRouteBuilderTests(ApiFactory factory)
     {
         var response = await admin.PostAsJsonAsync(U("/api/v1/workstations"), new
         {
-            code, name, hourlyRate = rate, departmentId = await AnyDepartmentIdAsync(admin), lineId,
+            code, name = lineId is null ? Unique(name) : name, hourlyRate = rate, departmentId = await AnyDepartmentIdAsync(admin), lineId,
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var id = (await response.JsonAsync()).GetProperty("id").GetGuid();
@@ -129,7 +132,7 @@ public sealed class LineRouteBuilderTests(ApiFactory factory)
     {
         using var admin = await factory.AdminClientAsync();
         var code = Code("WS");
-        var created = await admin.PostAsJsonAsync(U("/api/v1/workstations"), new { code, name = "بلا قسم", hourlyRate = 5 });
+        var created = await admin.PostAsJsonAsync(U("/api/v1/workstations"), new { code, name = Unique("بلا قسم"), hourlyRate = 5 });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var body = await created.JsonAsync();
         Assert.Equal(JsonValueKind.Null, body.GetProperty("departmentId").ValueKind);
@@ -139,11 +142,11 @@ public sealed class LineRouteBuilderTests(ApiFactory factory)
         var listed = (await (await admin.GetAsync(U("/api/v1/workstations"))).JsonAsync()).EnumerateArray().Single(w => w.GetProperty("id").GetGuid() == id);
         Assert.Equal(JsonValueKind.Null, listed.GetProperty("departmentName").ValueKind);
         var department = await AnyDepartmentIdAsync(admin);
-        var edited = await SendAsync(admin, HttpMethod.Put, $"/api/v1/workstations/{id}", created.Headers.ETag!, new { code, name = "بقسم", departmentId = department });
+        var edited = await SendAsync(admin, HttpMethod.Put, $"/api/v1/workstations/{id}", created.Headers.ETag!, new { code, name = Unique("بقسم"), departmentId = department });
         Assert.Equal(department, (await edited.JsonAsync()).GetProperty("departmentId").GetGuid());
         Assert.Equal(
             "Workstation.DepartmentNotFound",
-            await (await admin.PostAsJsonAsync(U("/api/v1/workstations"), new { code = Code("WS"), name = "x", hourlyRate = 1, departmentId = Guid.NewGuid() })).ProblemCodeAsync());
+            await (await admin.PostAsJsonAsync(U("/api/v1/workstations"), new { code = Code("WS"), name = Unique("x"), hourlyRate = 1, departmentId = Guid.NewGuid() })).ProblemCodeAsync());
     }
 
     [Fact]
@@ -328,5 +331,128 @@ public sealed class LineRouteBuilderTests(ApiFactory factory)
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Equal(1, await db.Workstations.CountAsync(w => w.Code == "ST-SURF"));
+    }
+
+    [Fact]
+    public async Task A_line_has_a_kind_and_an_optional_generated_code_and_a_unique_name()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var name = Unique("مقاول");
+
+        // Kind is text (internal / external); omitted = internal; a blank code is generated as LINE-nnn.
+        var created = await admin.PostAsJsonAsync(U("/api/v1/production/lines"), new { name, kind = "external" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var body = await created.JsonAsync();
+        Assert.Equal("external", body.GetProperty("kind").GetString());
+        Assert.Matches("^LINE-\\d{3,}$", body.GetProperty("code").GetString());
+        var id = body.GetProperty("id").GetGuid();
+        var plain = await (await admin.PostAsJsonAsync(U("/api/v1/production/lines"), new { name = Unique("داخلي") })).JsonAsync();
+        Assert.Equal("internal", plain.GetProperty("kind").GetString());
+        Assert.NotEqual(body.GetProperty("code").GetString(), plain.GetProperty("code").GetString());
+
+        var listed = (await (await admin.GetAsync(U("/api/v1/production/lines"))).JsonAsync()).EnumerateArray().Single(l => l.GetProperty("id").GetGuid() == id);
+        Assert.Equal("external", listed.GetProperty("kind").GetString());
+
+        // The name is unique over all lines, ignoring spaces and case.
+        var again = await admin.PostAsJsonAsync(U("/api/v1/production/lines"), new { name = "  " + name.ToUpperInvariant() + " " });
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        Assert.Equal("Line.NameTaken", await again.ProblemCodeAsync());
+        Assert.Equal("Line.CodeTaken", await (await admin.PostAsJsonAsync(U("/api/v1/production/lines"), new { code = body.GetProperty("code").GetString(), name = Unique("آخر") })).ProblemCodeAsync());
+
+        // An update with no code keeps it, can change the kind, and keeps its own name without clashing.
+        var saved = await SendAsync(admin, HttpMethod.Put, $"/api/v1/production/lines/{id}", created.Headers.ETag!, new { name, kind = "internal" });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        var savedBody = await saved.JsonAsync();
+        Assert.Equal(body.GetProperty("code").GetString(), savedBody.GetProperty("code").GetString());
+        Assert.Equal("internal", savedBody.GetProperty("kind").GetString());
+        var clash = await SendAsync(admin, HttpMethod.Put, $"/api/v1/production/lines/{id}", saved.Headers.ETag!, new { name = plain.GetProperty("name").GetString() });
+        Assert.Equal("Line.NameTaken", await clash.ProblemCodeAsync());
+
+        // Kind omitted on update = unchanged.
+        var external = await SendAsync(admin, HttpMethod.Put, $"/api/v1/production/lines/{id}", saved.Headers.ETag!, new { name, kind = "external" });
+        Assert.Equal("external", (await external.JsonAsync()).GetProperty("kind").GetString());
+        var kept = await SendAsync(admin, HttpMethod.Put, $"/api/v1/production/lines/{id}", external.Headers.ETag!, new { name = Unique("مقاول") });
+        Assert.Equal(HttpStatusCode.OK, kept.StatusCode);
+        Assert.Equal("external", (await kept.JsonAsync()).GetProperty("kind").GetString());
+    }
+
+    [Fact]
+    public async Task A_station_code_is_optional_and_its_name_is_unique_within_its_line_only()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var line = await LineAsync(admin);
+        var otherLine = await LineAsync(admin);
+        var department = await AnyDepartmentIdAsync(admin);
+        Task<HttpResponseMessage> Create(string name, Guid? lineId) =>
+            admin.PostAsJsonAsync(U("/api/v1/workstations"), new { name, hourlyRate = 0, departmentId = department, lineId });
+
+        var first = await Create("  مخرطة  ", line);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        var firstBody = await first.JsonAsync();
+        Assert.Matches("^WS-\\d{3,}$", firstBody.GetProperty("code").GetString());
+        Assert.Equal("مخرطة", firstBody.GetProperty("name").GetString());
+
+        var dup = await Create("مخرطة", line);
+        Assert.Equal(HttpStatusCode.Conflict, dup.StatusCode);
+        Assert.Equal("Workstation.NameTaken", await dup.ProblemCodeAsync());
+        Assert.Equal(HttpStatusCode.Created, (await Create("مخرطة", otherLine)).StatusCode); // another line: fine
+
+        // Moving a station into a line that has its name is refused; an edit with no code keeps the code.
+        var loose = await Create(Unique("طليقة"), null);
+        var looseBody = await loose.JsonAsync();
+        var kept = await SendAsync(admin, HttpMethod.Put, $"/api/v1/workstations/{looseBody.GetProperty("id").GetGuid()}", loose.Headers.ETag!, new { name = looseBody.GetProperty("name").GetString(), departmentId = department });
+        Assert.Equal(HttpStatusCode.OK, kept.StatusCode);
+        Assert.Equal(looseBody.GetProperty("code").GetString(), (await kept.JsonAsync()).GetProperty("code").GetString());
+        var clash = await SendAsync(admin, HttpMethod.Put, $"/api/v1/workstations/{looseBody.GetProperty("id").GetGuid()}", kept.Headers.ETag!, new { name = "مخرطة", departmentId = department, lineId = line });
+        Assert.Equal("Workstation.NameTaken", await clash.ProblemCodeAsync());
+    }
+
+    [Fact]
+    public async Task A_station_operation_name_is_unique_within_its_station_and_a_copy_skips_names_the_station_has()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var (station, ops) = await StationAsync(admin, Code("WS"), "مصدر", 10, null, "قص", "ثني");
+        var (target, targetOps) = await StationAsync(admin, Code("WS"), "هدف", 10, null, "قص");
+
+        var dup = await AddStationOperationAsync(admin, station, " قص ");
+        Assert.Equal(HttpStatusCode.Conflict, dup.StatusCode);
+        Assert.Equal("StationOperation.NameTaken", await dup.ProblemCodeAsync());
+
+        // Renaming onto a sibling's name, and moving into a station that has the name, are refused.
+        var etag = await ETagOfAsync(admin, $"/api/v1/station-operations/{ops[1]}");
+        var rename = await SendAsync(admin, HttpMethod.Put, $"/api/v1/station-operations/{ops[1]}", etag, new { workstationId = station, name = "قص" });
+        Assert.Equal("StationOperation.NameTaken", await rename.ProblemCodeAsync());
+        var move = await SendAsync(admin, HttpMethod.Put, $"/api/v1/station-operations/{ops[0]}", await ETagOfAsync(admin, $"/api/v1/station-operations/{ops[0]}"), new { workstationId = target, name = "قص" });
+        Assert.Equal("StationOperation.NameTaken", await move.ProblemCodeAsync());
+
+        // Copy: «قص» is already on the target, so only «ثني» is added; copying only names it has adds nothing.
+        var copied = await admin.PostAsJsonAsync(U("/api/v1/station-operations/copy"), new { workstationId = target, operationIds = new[] { ops[0], ops[1] } });
+        Assert.Equal(HttpStatusCode.Created, copied.StatusCode);
+        Assert.Equal(["ثني"], Names((await copied.JsonAsync()).EnumerateArray()));
+        Assert.Equal(["قص", "ثني"], Names(await StationOperationsAsync(admin, target)));
+        var none = await admin.PostAsJsonAsync(U("/api/v1/station-operations/copy"), new { workstationId = target, operationIds = new[] { ops[0], ops[1] } });
+        Assert.Equal(HttpStatusCode.Created, none.StatusCode);
+        Assert.Equal(0, (await none.JsonAsync()).GetArrayLength());
+        Assert.Equal(2, (await StationOperationsAsync(admin, target)).Count);
+        Assert.Single(targetOps);
+    }
+
+    [Fact]
+    public async Task An_external_line_builds_external_operations_named_after_the_contractor()
+    {
+        using var admin = await factory.AdminClientAsync();
+        var name = Unique("مقاول خارجي");
+        var line = (await (await admin.PostAsJsonAsync(U("/api/v1/production/lines"), new { name, kind = "external" })).JsonAsync()).GetProperty("id").GetGuid();
+        var (station, ops) = await StationAsync(admin, Code("WS"), "ورشة المقاول", 25, line, "طلاء", "تجميع");
+        var (_, _, nodeId) = await MakeComponentAsync(admin);
+
+        var response = await FromLineAsync(admin, nodeId, line, new { workstationId = station, operationIds = new[] { ops[0] } });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var added = (await response.JsonAsync()).EnumerateArray().Single();
+        Assert.Equal("طلاء", added.GetProperty("name").GetString());
+        Assert.Equal("external", added.GetProperty("location").GetString());
+        Assert.Equal(name, added.GetProperty("subcontractor").GetString());
+        Assert.Equal(0m, added.GetProperty("machineHourlyRate").GetDecimal());
+        Assert.Equal(station, added.GetProperty("workstationId").GetGuid());
     }
 }

@@ -20,17 +20,21 @@ public sealed class Line : AuditableEntity
 
     public string Name { get; private set; } = string.Empty;
 
+    /// <summary>An internal line of the company, or an external contractor (its name is the subcontractor of the operations built from it).</summary>
+    public LineKind Kind { get; private set; } = LineKind.Internal;
+
     /// <summary><paramref name="id"/> is only given by the seed.</summary>
-    public static Line Create(string code, string name, Guid? id = null)
+    public static Line Create(string code, string name, LineKind kind = LineKind.Internal, Guid? id = null)
     {
         var line = id is { } fixedId ? new Line(fixedId) : new Line();
-        line.Update(code, name);
+        line.Update(code, name, kind);
         return line;
     }
 
-    public void Update(string code, string name)
+    public void Update(string code, string name, LineKind kind = LineKind.Internal)
     {
         Code = code.Trim();
         Name = name.Trim();
+        Kind = kind;
     }
 }

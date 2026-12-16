@@ -27,10 +27,14 @@ internal sealed class AddOperationsFromLineCommandHandler(IApplicationDbContext 
             return OperationErrors.NotMakeComponent; // S7
         }
 
-        if (!await db.Lines.AnyAsync(l => l.Id == command.LineId, cancellationToken))
+        var line = await db.Lines.AsNoTracking().SingleOrDefaultAsync(l => l.Id == command.LineId, cancellationToken);
+        if (line is null)
         {
             return LineErrors.NotFound; // S9
         }
+
+        // An external line is a contractor: its operations are done at that subcontractor, named after the line.
+        var external = line.Kind == LineKind.External;
 
         if (command.Stations.Count == 0)
         {
@@ -71,7 +75,7 @@ internal sealed class AddOperationsFromLineCommandHandler(IApplicationDbContext 
                 templates.Add((station.Name, StationOperation.DefaultSetupMinutes, StationOperation.DefaultRunMinutesPerUnit));
             }
 
-            var machineRate = station.RateOn(today); // L4: the station's price of today, kept by the operation
+            var machineRate = external ? 0 : station.RateOn(today); // L4: the station's price of today, kept by the operation; a contractor is paid by unit cost, not by machine
             foreach (var (name, setup, run) in templates)
             {
                 var (start, finish) = Routing.DefaultWindow(whole, today); // R6: chained after the previous one
@@ -79,11 +83,11 @@ internal sealed class AddOperationsFromLineCommandHandler(IApplicationDbContext 
                     Routing.NextSequence(whole), // R2: last + 10
                     name,
                     string.Empty,
-                    OperationLocation.Internal,
+                    external ? OperationLocation.External : OperationLocation.Internal,
                     station.Id,
                     DepartmentId: null,
                     CompanyHourlyRate: 0,
-                    Subcontractor: string.Empty,
+                    Subcontractor: external ? line.Name : string.Empty,
                     ExternalUnitCost: 0,
                     start,
                     finish,

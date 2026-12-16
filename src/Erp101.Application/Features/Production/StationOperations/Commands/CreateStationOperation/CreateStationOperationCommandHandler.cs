@@ -17,6 +17,11 @@ internal sealed class CreateStationOperationCommandHandler(IApplicationDbContext
             return StationOperationErrors.WorkstationNotFound;
         }
 
+        if (await StationOperationReader.NameTakenAsync(db, command.WorkstationId, command.Name, exceptId: null, cancellationToken))
+        {
+            return StationOperationErrors.NameTaken;
+        }
+
         var operation = StationOperation.Create(
             command.WorkstationId,
             await StationOperationReader.NextOrderAsync(db, command.WorkstationId, cancellationToken),

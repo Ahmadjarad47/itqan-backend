@@ -22,13 +22,19 @@ internal sealed class UpdateLineCommandHandler(IApplicationDbContext db, IUnitOf
             return Error.StaleVersion;
         }
 
-        var code = command.Code.Trim();
+        if (await LineChecks.NameTakenAsync(db, command.Name, line.Id, cancellationToken))
+        {
+            return LineErrors.NameTaken;
+        }
+
+        // No code sent: the line keeps its own.
+        var code = string.IsNullOrWhiteSpace(command.Code) ? line.Code : command.Code.Trim();
         if (await db.Lines.AnyAsync(l => l.Code == code && l.Id != line.Id, cancellationToken))
         {
             return LineErrors.CodeTaken; // L1
         }
 
-        line.Update(code, command.Name);
+        line.Update(code, command.Name, command.Kind ?? line.Kind);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return line.ToResponse();
     }

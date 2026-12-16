@@ -22,7 +22,8 @@ POST {{api}}/production/lines
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "code": "LINE-TEST", "name": "خط تجريبي" }
+# code is optional (blank = generated LINE-001); kind: "internal" (default) or "external" (contractor); the name is unique (409 Line.NameTaken)
+{ "code": "LINE-TEST", "name": "خط تجريبي", "kind": "internal" }
 
 ###
 GET {{api}}/production/lines

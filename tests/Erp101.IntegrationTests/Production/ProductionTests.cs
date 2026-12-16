@@ -306,7 +306,7 @@ public sealed class ProductionTests(ApiFactory factory)
         var department = (await newDepartment.JsonAsync()).GetProperty("id").GetGuid();
         var created = await admin.PostAsJsonAsync(U("/api/v1/workstations"), new
         {
-            code = $"WS-{Guid.NewGuid():N}"[..12], name = "محطة اختبار", hourlyRate = 12.5, departmentId = department,
+            code = $"WS-{Guid.NewGuid():N}"[..12], name = $"محطة اختبار {Guid.NewGuid():N}", hourlyRate = 12.5, departmentId = department,
         });
         var stationId = (await created.JsonAsync()).GetProperty("id").GetGuid();
         var (operationId, _, _) = await AddOpAsync(admin, nodeId, new { workstationId = stationId });

@@ -15,9 +15,10 @@ internal sealed class UpdateLineEndpoint : IEndpoint
                     return problem!;
                 }
 
-                return (await sender.Send(new UpdateLineCommand(id, r.Code, r.Name, version), ct)).ToETagResult(http.Response, l => l.Version);
+                return (await sender.Send(new UpdateLineCommand(id, r.Code, r.Name, version, r.Kind), ct)).ToETagResult(http.Response, l => l.Version);
             })
             .RequireAuthorization(Permissions.RoutingEdit)
             .WithTags(ProductionTags.Lines)
-            .WithSummary("تعديل خط إنتاج (If-Match)");
+            .WithSummary("تعديل خط إنتاج (If-Match)")
+            .WithDescription("الرمز لو فاضي بيبقى زي ما هو، وkind لو ما انبعتش بيبقى زي ما هو. الاسم فريد: 409 Line.NameTaken، والرمز: 409 Line.CodeTaken.");
 }

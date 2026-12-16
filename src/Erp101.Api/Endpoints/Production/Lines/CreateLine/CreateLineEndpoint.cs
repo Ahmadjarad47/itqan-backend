@@ -9,10 +9,10 @@ internal sealed class CreateLineEndpoint : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app) =>
         app.MapPost("production/lines", async (CreateLineRequest r, ISender sender, HttpResponse response, CancellationToken ct) =>
-                (await sender.Send(new CreateLineCommand(r.Code, r.Name), ct))
+                (await sender.Send(new CreateLineCommand(r.Code, r.Name, r.Kind), ct))
                     .ToCreatedETagResult(response, l => l.Version, l => $"/api/v1/production/lines/{l.Id}"))
             .RequireAuthorization(Permissions.RoutingEdit)
             .WithTags(ProductionTags.Lines)
             .WithSummary("إضافة خط إنتاج")
-            .WithDescription("الرمز فريد (409 Line.CodeTaken). المحطات بتنضاف للخط من تعديل المحطة (lineId).");
+            .WithDescription("الرمز اختياري (يتولّد LINE-001 لو فاضي) وفريد (409 Line.CodeTaken)، والاسم فريد (409 Line.NameTaken). kind: internal أو external (مقاول خارجي). المحطات بتنضاف للخط من تعديل المحطة (lineId).");
 }

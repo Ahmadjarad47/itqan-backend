@@ -58,6 +58,8 @@ Indexed by `(workstation_id, order)` (not unique, so a move saves two rows in an
 | S9 | Every station sent belongs to the line; the line exists. | 422 `LineRoute.StationNotInLine` / 404 `Line.NotFound` |
 | S10 | Every operation id sent belongs to its station. | 422 `LineRoute.OperationNotInStation` |
 | S12 | Operations of any station can be copied to a station (the station dialog «نسخ عمليات من محطة»): name and minutes, at the end of its list, in the source order; the originals stay. | 400 none / 404 `StationOperation.NotFound` / 422 `StationOperation.WorkstationNotFound` |
+| S14 | A station operation name is unique within its station (case and spaces ignored), on create, rename and move to another station. A copy (S12) skips the names the target station already has (and repeated names among the sources) instead of failing, so it can return an empty list. Added 2026-12-16. | 409 `StationOperation.NameTaken` |
+| S15 | A line of kind `external` (contractor, see part 12 L1b) builds its operations with `location = external`, `subcontractor` = the line name and a machine rate of 0. Added 2026-12-16. | — |
 | S13 | A station that still has operations of its own (tab «عمليات المحطات») is not deleted: its operations are deleted or moved to another station first. Added 2026-12-14 after the standard stations were deleted twice on the client server. | 409 `Workstation.HasStationOperations` |
 
 ## 5. Tests

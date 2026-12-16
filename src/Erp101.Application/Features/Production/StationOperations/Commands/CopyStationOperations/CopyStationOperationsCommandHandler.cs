@@ -24,8 +24,18 @@ internal sealed class CopyStationOperationsCommandHandler(IApplicationDbContext 
             return StationOperationErrors.NotFound;
         }
 
+        // A name the station already has (or an earlier source of this copy has) is skipped, not an error.
+        var taken = (await db.StationOperations.AsNoTracking().Where(o => o.WorkstationId == command.WorkstationId).Select(o => o.Name).ToListAsync(cancellationToken))
+            .Select(n => n.Trim())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var fresh = sources.Where(source => taken.Add(source.Name.Trim())).ToList();
+        if (fresh.Count == 0)
+        {
+            return new List<StationOperationResponse>();
+        }
+
         var order = await StationOperationReader.NextOrderAsync(db, command.WorkstationId, cancellationToken);
-        var copies = sources
+        var copies = fresh
             .Select((source, index) => StationOperation.Create(command.WorkstationId, order + index, source.Name, source.SetupMinutes, source.RunMinutesPerUnit))
             .ToList();
         db.StationOperations.AddRange(copies);

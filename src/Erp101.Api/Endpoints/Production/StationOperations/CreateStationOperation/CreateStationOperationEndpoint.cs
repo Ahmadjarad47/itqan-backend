@@ -14,5 +14,5 @@ internal sealed class CreateStationOperationEndpoint : IEndpoint
             .RequireAuthorization(Permissions.RoutingEdit)
             .WithTags(ProductionTags.StationOperations)
             .WithSummary("إضافة عملية لمحطة")
-            .WithDescription("بتنضاف بآخر قائمة المحطة. setupMinutes وrunMinutesPerUnit اختياريين (15 و30). محطة غير موجودة: 422 StationOperation.WorkstationNotFound.");
+            .WithDescription("بتنضاف بآخر قائمة المحطة. setupMinutes وrunMinutesPerUnit اختياريين (15 و30). محطة غير موجودة: 422 StationOperation.WorkstationNotFound. الاسم فريد داخل المحطة: 409 StationOperation.NameTaken.");
 }

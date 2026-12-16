@@ -10,6 +10,9 @@ public static class WorkstationErrors
     /// <summary>R13.</summary>
     public static readonly Error CodeTaken = Error.Conflict("Workstation.CodeTaken", "توجد محطة عمل بهذا الرمز.");
 
+    /// <summary>A station name is unique within its line (stations under no line count as one group).</summary>
+    public static readonly Error NameTaken = Error.Conflict("Workstation.NameTaken", "توجد محطة عمل بهذا الاسم في نفس الخط.");
+
     public static readonly Error LineNotFound = Error.Failure("Workstation.LineNotFound", "خط الإنتاج المختار غير موجود.");
 
     /// <summary>L3.</summary>

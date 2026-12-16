@@ -22,7 +22,8 @@ POST {{api}}/production/lines
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "code": "LINE-21", "name": "خط تجريبي 21" }
+# code optional (generated), kind "internal" | "external" (an external line builds external operations named after it)
+{ "code": "LINE-21", "name": "خط تجريبي 21", "kind": "internal" }
 
 ###
 # @name department

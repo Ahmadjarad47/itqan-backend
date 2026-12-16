@@ -15,12 +15,15 @@ public sealed class LinesAndPricesTests(ApiFactory factory)
 {
     private static string Code(string prefix) => $"{prefix}-{Guid.NewGuid():N}"[..14];
 
+    /// <summary>Names of lines and stations are unique, and the test database is shared, so every test brings its own.</summary>
+    private static string Unique(string name) => $"{name} {Guid.NewGuid():N}"[..(name.Length + 9)];
+
     private static async Task<(Guid Id, EntityTagHeaderValue ETag, JsonElement Body)> StationAsync(
         HttpClient admin, decimal rate, Guid? lineId = null)
     {
         var response = await admin.PostAsJsonAsync(U("/api/v1/workstations"), new
         {
-            code = Code("WS"), name = "محطة", hourlyRate = rate, departmentId = await AnyDepartmentIdAsync(admin), lineId,
+            code = Code("WS"), name = Unique("محطة"), hourlyRate = rate, departmentId = await AnyDepartmentIdAsync(admin), lineId,
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var body = await response.JsonAsync();
@@ -41,11 +44,11 @@ public sealed class LinesAndPricesTests(ApiFactory factory)
     {
         using var admin = await factory.AdminClientAsync();
         var code = Code("LINE");
-        var created = await admin.PostAsJsonAsync(U("/api/v1/production/lines"), new { code, name = "خط تجميع" });
+        var created = await admin.PostAsJsonAsync(U("/api/v1/production/lines"), new { code, name = Unique("خط تجميع") });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var line = (await created.JsonAsync()).GetProperty("id").GetGuid();
 
-        Assert.Equal("Line.CodeTaken", await (await admin.PostAsJsonAsync(U("/api/v1/production/lines"), new { code, name = "x" })).ProblemCodeAsync());
+        Assert.Equal("Line.CodeTaken", await (await admin.PostAsJsonAsync(U("/api/v1/production/lines"), new { code, name = Unique("x") })).ProblemCodeAsync());
 
         var (station, _, body) = await StationAsync(admin, 20, line);
         Assert.Equal(line, body.GetProperty("lineId").GetGuid());
@@ -60,7 +63,7 @@ public sealed class LinesAndPricesTests(ApiFactory factory)
         var stationEtag = await ETagOfAsync(admin, $"/api/v1/workstations/{station}");
         var moved = await SendAsync(admin, HttpMethod.Put, $"/api/v1/workstations/{station}", stationEtag, new
         {
-            code = body.GetProperty("code").GetString(), name = "محطة", departmentId = body.GetProperty("departmentId").GetGuid(), lineId = (Guid?)null,
+            code = body.GetProperty("code").GetString(), name = Unique("محطة"), departmentId = body.GetProperty("departmentId").GetGuid(), lineId = (Guid?)null,
         });
         Assert.Equal(HttpStatusCode.OK, moved.StatusCode);
         Assert.Equal(

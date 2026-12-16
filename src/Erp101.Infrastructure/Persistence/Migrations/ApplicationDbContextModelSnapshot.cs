@@ -3364,6 +3364,14 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("internal")
+                        .HasColumnName("kind");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -3392,7 +3400,10 @@ namespace Erp101.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_lines_code")
                         .HasFilter("is_deleted = false");
 
-                    b.ToTable("lines", "production");
+                    b.ToTable("lines", "production", t =>
+                        {
+                            t.HasCheckConstraint("ck_lines_kind", "kind IN ('internal', 'external')");
+                        });
                 });
 
             modelBuilder.Entity("Erp101.Domain.Production.OperationConsumable", b =>

@@ -23,13 +23,18 @@ internal sealed class UpdateStationOperationCommandHandler(IApplicationDbContext
             return Error.StaleVersion;
         }
 
+        if (command.WorkstationId != operation.WorkstationId && !await db.Workstations.AnyAsync(w => w.Id == command.WorkstationId, cancellationToken))
+        {
+            return StationOperationErrors.WorkstationNotFound;
+        }
+
+        if (await StationOperationReader.NameTakenAsync(db, command.WorkstationId, command.Name, operation.Id, cancellationToken))
+        {
+            return StationOperationErrors.NameTaken;
+        }
+
         if (command.WorkstationId != operation.WorkstationId)
         {
-            if (!await db.Workstations.AnyAsync(w => w.Id == command.WorkstationId, cancellationToken))
-            {
-                return StationOperationErrors.WorkstationNotFound;
-            }
-
             operation.MoveTo(command.WorkstationId, await StationOperationReader.NextOrderAsync(db, command.WorkstationId, cancellationToken));
         }
 

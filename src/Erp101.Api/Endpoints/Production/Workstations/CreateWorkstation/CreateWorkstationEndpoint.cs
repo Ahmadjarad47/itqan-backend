@@ -14,5 +14,5 @@ internal sealed class CreateWorkstationEndpoint : IEndpoint
             .RequireAuthorization(Permissions.RoutingEdit)
             .WithTags(ProductionTags.Workstations)
             .WithSummary("إضافة محطة عمل")
-            .WithDescription("الرمز فريد. hourlyRate ≥ 0 هو أول سعر للمحطة، والأسعار بعدين بتنضاف بـ POST /workstations/{id}/rates. lineId اختياري.");
+            .WithDescription("الرمز اختياري (يتولّد WS-001 لو فاضي) وفريد، واسم المحطة فريد داخل الخط (409 Workstation.NameTaken). hourlyRate ≥ 0 هو أول سعر للمحطة، والأسعار بعدين بتنضاف بـ POST /workstations/{id}/rates. lineId اختياري.");
 }

@@ -28,7 +28,7 @@ public static class ProductionSeeder
             .Select((w, index) => (w.Key, Station: Workstation.Create(w.Code, w.Name, w.Rate, DepartmentId(w.Department), lineId: null, id: WorkstationId(index + 1))))
             .ToDictionary(w => w.Key, w => w.Station);
         // Spec 12: the two lines of the front end's demo. The stations are not placed under them: the company does that as its machines arrive.
-        var lines = DemoProduction.Lines.Select((l, index) => Line.Create(l.Code, l.Name, LineId(index + 1))).ToList();
+        var lines = DemoProduction.Lines.Select((l, index) => Line.Create(l.Code, l.Name, id: LineId(index + 1))).ToList();
         var knownLines = await db.Lines.IgnoreQueryFilters().Select(l => l.Id).ToListAsync(cancellationToken);
         db.Lines.AddRange(lines.Where(l => !knownLines.Contains(l.Id)));
         var existing = await db.Workstations.IgnoreQueryFilters().Select(w => w.Id).ToListAsync(cancellationToken);

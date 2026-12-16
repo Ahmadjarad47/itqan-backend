@@ -21,5 +21,5 @@ internal sealed class UpdateStationOperationEndpoint : IEndpoint
             .RequireAuthorization(Permissions.RoutingEdit)
             .WithTags(ProductionTags.StationOperations)
             .WithSummary("تعديل عملية محطة (If-Match)")
-            .WithDescription("محطة تانية بتنقل العملية لآخر قائمتها.");
+            .WithDescription("محطة تانية بتنقل العملية لآخر قائمتها. الاسم فريد داخل المحطة (المحطة الجديدة عند النقل): 409 StationOperation.NameTaken.");
 }

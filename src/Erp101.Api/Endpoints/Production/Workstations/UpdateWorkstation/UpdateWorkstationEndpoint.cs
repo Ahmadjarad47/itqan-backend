@@ -20,5 +20,6 @@ internal sealed class UpdateWorkstationEndpoint : IEndpoint
             })
             .RequireAuthorization(Permissions.RoutingEdit)
             .WithTags(ProductionTags.Workstations)
-            .WithSummary("تعديل محطة عمل (If-Match)");
+            .WithSummary("تعديل محطة عمل (If-Match)")
+            .WithDescription("الرمز لو فاضي بيبقى زي ما هو. اسم المحطة فريد داخل الخط: 409 Workstation.NameTaken، والرمز: 409 Workstation.CodeTaken.");
 }
